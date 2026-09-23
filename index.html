@@ -2,7 +2,7 @@
 <html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Personal Expense Tracker</title>
   <link rel="manifest" href="/manifest.json">
   <meta name="theme-color" content="#4f46e5">
@@ -58,6 +58,19 @@
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      touch-action: manipulation;
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+      overscroll-behavior-y: none;
+    }
+
+    input, textarea, select {
+      -webkit-user-select: auto;
+      user-select: auto;
+    }
 
     body {
       background: var(--bg-gradient);
@@ -594,21 +607,17 @@
         <div class="brand-icon"><i class="fa-solid fa-wallet"></i></div>
         <div class="brand-text">
           <h1>Personal Expense Tracker</h1>
-          <p>Full-Stack Web Application • MSSQL Connected</p>
+          <p>Smart Financial Management</p>
         </div>
       </div>
       
       <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-        <span class="cat-badge" style="background:rgba(16,185,129,0.2); color:#34d399; font-size:11px; padding:6px 12px;">
-          <i class="fa-solid fa-database"></i> MonsterASP MSSQL
-        </span>
-        
         <button class="ios-btn ios-btn-primary" onclick="openBroadcastModal()">
           <i class="fa-solid fa-tower-broadcast"></i> ⚡ Broadcast Alert
         </button>
 
         <button class="ios-btn" onclick="requestBrowserNotificationPermission()">
-          <i class="fa-solid fa-bell"></i> Desktop Popups
+          <i class="fa-solid fa-bell"></i> Push Alerts
         </button>
 
         <button class="ios-btn" onclick="toggleTheme()" id="btn-theme-header">
@@ -828,6 +837,22 @@
               <div class="profile-avatar"><i class="fa-solid fa-user"></i></div>
               <h3 style="font-size:16px; font-weight:800; color:var(--text-main);" id="profile-username">+91 9876543210</h3>
               <p style="font-size:11px; color:var(--text-muted); margin-top:2px;">Individual Member • Session Saved Locally</p>
+            </div>
+
+            <div class="section-header">
+              <span class="section-title">Push & Alert System Controls</span>
+            </div>
+
+            <div class="profile-card" style="text-align:left; padding:16px;">
+              <div style="display:flex; flex-direction:column; gap:12px;">
+                <button class="ios-btn ios-btn-primary" style="width:100%; justify-content:center; padding:14px;" onclick="openBroadcastModal()">
+                  <i class="fa-solid fa-tower-broadcast"></i> ⚡ Broadcast Alert to All Systems
+                </button>
+
+                <button class="ios-btn" style="width:100%; justify-content:center; padding:14px; background:rgba(99,102,241,0.15); border-color:var(--primary); color:var(--primary);" onclick="requestBrowserNotificationPermission()">
+                  <i class="fa-solid fa-bell"></i> 🔔 Enable Lock Screen & Desktop Push
+                </button>
+              </div>
             </div>
 
             <div class="section-header">
