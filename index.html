@@ -1,0 +1,1981 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Personal Expense Tracker - Perfect Alignment</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    :root[data-theme="dark"] {
+      --bg-gradient: radial-gradient(circle at top center, #1e1b4b 0%, #090d16 60%, #020617 100%);
+      --header-bg: rgba(15, 23, 42, 0.85);
+      --phone-bg: #090d16;
+      --phone-border: #1e293b;
+      --card-bg: rgba(30, 41, 59, 0.75);
+      --card-border: rgba(255, 255, 255, 0.08);
+      --card-hover: rgba(47, 63, 86, 0.9);
+      --input-bg: rgba(30, 41, 59, 0.9);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-subtle: #64748b;
+      --nav-bg: rgba(15, 23, 42, 0.94);
+      --primary: #6366f1;
+      --primary-hover: #4f46e5;
+      --primary-glow: rgba(99, 102, 241, 0.35);
+      --accent-green: #10b981;
+      --accent-red: #f43f5e;
+      --shadow-lg: 0 20px 25px -5px rgba(0, 0, 0, 0.5);
+    }
+
+    :root[data-theme="light"] {
+      --bg-gradient: radial-gradient(circle at top center, #e0e7ff 0%, #f1f5f9 60%, #e2e8f0 100%);
+      --header-bg: rgba(255, 255, 255, 0.9);
+      --phone-bg: #f8fafc;
+      --phone-border: #cbd5e1;
+      --card-bg: rgba(255, 255, 255, 0.95);
+      --card-border: rgba(0, 0, 0, 0.08);
+      --card-hover: rgba(241, 245, 249, 1);
+      --input-bg: #f1f5f9;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --text-subtle: #94a3b8;
+      --nav-bg: rgba(255, 255, 255, 0.95);
+      --primary: #4f46e5;
+      --primary-hover: #4338ca;
+      --primary-glow: rgba(79, 70, 229, 0.25);
+      --accent-green: #059669;
+      --accent-red: #e11d48;
+      --shadow-lg: 0 20px 25px -5px rgba(0, 0, 0, 0.1);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Plus Jakarta Sans', -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      background: var(--bg-gradient);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 20px 10px 40px;
+      overflow-x: hidden;
+    }
+
+    .header-bar {
+      width: 100%;
+      max-width: 1100px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 16px 24px;
+      background: var(--header-bg);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--card-border);
+      border-radius: 22px;
+      margin-bottom: 24px;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .brand-title { display: flex; align-items: center; gap: 12px; }
+    .brand-icon { width: 42px; height: 42px; background: linear-gradient(135deg, #6366f1, #a855f7); border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 20px; color: white; }
+    .brand-text h1 { font-size: 18px; font-weight: 800; color: var(--text-main); }
+    .brand-text p { font-size: 12px; color: var(--text-muted); }
+
+    .ios-btn {
+      padding: 10px 18px;
+      border-radius: 9999px;
+      border: 1px solid var(--card-border);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+    }
+    .ios-btn:hover { background: rgba(255, 255, 255, 0.15); }
+    .ios-btn-primary { background: linear-gradient(135deg, var(--primary), #8b5cf6); border: none; color: white; }
+    .ios-btn-danger { background: rgba(244, 63, 94, 0.15); border: 1px solid rgba(244, 63, 94, 0.3); color: var(--accent-red); }
+
+    .app-viewport { display: flex; gap: 40px; align-items: flex-start; justify-content: center; width: 100%; max-width: 1100px; }
+
+    .phone-container {
+      width: 380px;
+      height: 780px;
+      background: #000000;
+      border-radius: 48px;
+      padding: 12px;
+      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.8), 0 0 0 10px var(--phone-border);
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .phone-notch { position: absolute; top: 20px; left: 50%; transform: translateX(-50%); width: 115px; height: 28px; background: #000; border-radius: 20px; z-index: 100; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; }
+    .phone-camera { width: 10px; height: 10px; background: #0f172a; border-radius: 50%; border: 1px solid #334155; }
+    .phone-screen { width: 100%; height: 100%; background: var(--phone-bg); border-radius: 38px; overflow: hidden; display: flex; flex-direction: column; position: relative; }
+    .status-bar { height: 48px; padding: 12px 24px 0; display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 700; color: var(--text-main); z-index: 90; }
+    .status-icons { display: flex; gap: 6px; align-items: center; font-size: 11px; }
+
+    .push-notification-banner {
+      position: absolute; top: 50px; left: 12px; right: 12px;
+      background: var(--header-bg); backdrop-filter: blur(20px); border: 1px solid var(--primary);
+      border-radius: 18px; padding: 14px 16px; z-index: 200; box-shadow: var(--shadow-lg);
+      display: flex; gap: 12px; align-items: flex-start; transform: translateY(-150%); opacity: 0; transition: all 0.4s ease;
+    }
+    .push-notification-banner.active { transform: translateY(0); opacity: 1; }
+
+    .notif-app-icon { width: 36px; height: 36px; background: linear-gradient(135deg, #6366f1, #a855f7); border-radius: 10px; display: flex; align-items: center; justify-content: center; color: white; font-size: 16px; flex-shrink: 0; }
+    .notif-content { flex: 1; }
+    .notif-header { display: flex; justify-content: space-between; margin-bottom: 2px; }
+    .notif-title { font-size: 13px; font-weight: 700; color: var(--text-main); }
+    .notif-time { font-size: 10px; color: var(--text-subtle); }
+    .notif-body { font-size: 12px; color: var(--text-muted); line-height: 1.4; }
+
+    .app-content { flex: 1; overflow-y: auto; padding: 16px 16px 80px; position: relative; }
+    .app-content::-webkit-scrollbar { width: 4px; }
+    .app-content::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.1); border-radius: 4px; }
+
+    .view-pane { display: none; animation: fadeIn 0.3s ease forwards; }
+    .view-pane.active { display: block; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+
+    /* Login */
+    .login-container { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 30px 10px; text-align: center; }
+    .login-avatar { width: 74px; height: 74px; background: linear-gradient(135deg, var(--primary), #a855f7); border-radius: 24px; display: flex; align-items: center; justify-content: center; color: white; font-size: 32px; margin-bottom: 16px; }
+    .login-title { font-size: 22px; font-weight: 800; color: var(--text-main); margin-bottom: 6px; }
+    .login-sub { font-size: 12px; color: var(--text-muted); margin-bottom: 24px; }
+    .login-card { width: 100%; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 22px; padding: 22px 18px; text-align: left; }
+
+    /* PERFECT ALIGNED HERO BALANCE CARD */
+    .balance-card {
+      background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 50%, #9333ea 100%);
+      border-radius: 22px;
+      padding: 20px 18px;
+      margin-bottom: 20px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 12px 24px rgba(79, 70, 229, 0.35);
+    }
+    .card-label { font-size: 11px; font-weight: 600; color: rgba(255, 255, 255, 0.8); text-transform: uppercase; letter-spacing: 0.8px; }
+    
+    .balance-amount {
+      font-size: 24px;
+      font-weight: 800;
+      color: #ffffff;
+      margin: 6px 0 16px;
+      letter-spacing: -0.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 100%;
+    }
+
+    .stats-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      background: rgba(0, 0, 0, 0.25);
+      backdrop-filter: blur(10px);
+      padding: 10px 12px;
+      border-radius: 14px;
+    }
+
+    .stat-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .stat-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      flex-shrink: 0;
+    }
+    .stat-icon.inc { background: rgba(16, 185, 129, 0.25); color: #34d399; }
+    .stat-icon.exp { background: rgba(244, 63, 94, 0.25); color: #fb7185; }
+
+    .stat-info {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .stat-info span { display: block; font-size: 10px; color: rgba(255, 255, 255, 0.7); }
+    .stat-info strong {
+      font-size: 12px;
+      font-weight: 700;
+      color: #fff;
+      display: block;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .section-header { display: flex; justify-content: space-between; align-items: center; margin: 20px 0 12px; }
+    .section-title { font-size: 15px; font-weight: 700; color: var(--text-main); }
+    .see-all { font-size: 12px; color: var(--primary); font-weight: 600; cursor: pointer; text-decoration: none; }
+
+    /* PERFECT ALIGNED TRANSACTION ITEM CARDS */
+    .transaction-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      padding: 10px 12px;
+      border-radius: 16px;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+    .transaction-item:hover { background: var(--card-hover); }
+
+    .tx-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .tx-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      flex-shrink: 0;
+    }
+
+    .tx-details {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .tx-details h4 {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tx-details p {
+      font-size: 11px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .tx-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .tx-amount {
+      font-size: 13px;
+      font-weight: 700;
+      text-align: right;
+      white-space: nowrap;
+    }
+    .tx-amount.exp { color: var(--accent-red); }
+    .tx-amount.inc { color: var(--accent-green); }
+
+    .tx-actions { display: flex; gap: 4px; flex-shrink: 0; }
+    
+    .action-icon-btn {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: rgba(0,0,0,0.08);
+      border: 1px solid var(--card-border);
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+    .action-icon-btn:hover { color: var(--primary); background: rgba(99, 102, 241, 0.15); }
+    .action-icon-btn.delete:hover { color: var(--accent-red); background: rgba(244, 63, 94, 0.15); }
+
+    /* Category Cards */
+    .category-card {
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--card-bg); border: 1px solid var(--card-border);
+      padding: 12px 14px; border-radius: 16px; margin-bottom: 10px;
+    }
+    .cat-badge { padding: 4px 10px; border-radius: 9999px; font-size: 10px; font-weight: 800; }
+
+    /* Vault Cards */
+    .vault-item-card {
+      background: var(--card-bg); border: 1px solid var(--card-border);
+      padding: 12px 14px; border-radius: 16px; margin-bottom: 10px;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .vault-key { font-size: 10px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 2px; }
+    .vault-val { font-size: 13px; font-weight: 800; color: var(--text-main); font-family: var(--font-mono); }
+
+    /* Profile Card */
+    .profile-card {
+      background: var(--card-bg); border: 1px solid var(--card-border);
+      border-radius: 20px; padding: 18px; margin-bottom: 16px; text-align: center;
+    }
+    .profile-avatar { width: 60px; height: 60px; background: linear-gradient(135deg, var(--primary), #a855f7); border-radius: 18px; display: flex; align-items: center; justify-content: center; color: white; font-size: 24px; margin: 0 auto 10px; }
+
+    /* Month Selector */
+    .analytics-filter-box { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 18px; padding: 14px; margin-bottom: 16px; }
+    .month-segmented-scroll { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; scrollbar-width: none; }
+    .month-segmented-scroll::-webkit-scrollbar { display: none; }
+    .month-chip { padding: 8px 14px; border-radius: 12px; background: var(--input-bg); border: 1px solid var(--card-border); color: var(--text-muted); font-size: 12px; font-weight: 700; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+    .month-chip.active { background: linear-gradient(135deg, var(--primary), #8b5cf6); color: white; border-color: transparent; }
+
+    .analytics-stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 16px; }
+    .stat-card-mini { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 14px; padding: 12px 14px; }
+    .stat-card-mini span { display: block; font-size: 10px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; margin-bottom: 4px; }
+    .stat-card-mini strong { font-size: 14px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+
+    /* iOS Category Selector Trigger */
+    .ios-select-trigger {
+      width: 100%; padding: 12px 14px; background: var(--input-bg);
+      border: 1px solid var(--card-border); border-radius: 14px;
+      color: var(--text-main); font-size: 14px; font-weight: 600;
+      display: flex; justify-content: space-between; align-items: center; cursor: pointer;
+    }
+
+    .ios-category-picker-item {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; background: var(--card-bg); border-radius: 14px;
+      margin-bottom: 8px; cursor: pointer; border: 1px solid var(--card-border);
+    }
+    .ios-category-picker-item.selected { border-color: var(--primary); background: rgba(99, 102, 241, 0.15); }
+
+    /* Bottom Nav Bar */
+    .bottom-nav {
+      position: absolute; bottom: 0; left: 0; right: 0; height: 68px;
+      background: var(--nav-bg); backdrop-filter: blur(16px);
+      border-top: 1px solid var(--card-border); display: flex;
+      justify-content: space-around; align-items: center; padding: 0 4px; z-index: 80;
+    }
+
+    .nav-item { display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--text-subtle); font-size: 9px; font-weight: 700; cursor: pointer; border: none; background: none; width: 50px; }
+    .nav-item i { font-size: 17px; }
+    .nav-item.active { color: var(--primary); }
+
+    .nav-add-btn {
+      width: 44px; height: 44px; background: linear-gradient(135deg, var(--primary), #8b5cf6);
+      border-radius: 50%; color: white; display: flex; align-items: center;
+      justify-content: center; font-size: 18px; box-shadow: 0 6px 16px var(--primary-glow);
+      cursor: pointer; transform: translateY(-12px); border: 3px solid var(--phone-bg);
+    }
+
+    /* Modals */
+    .modal-overlay { position: absolute; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.75); backdrop-filter: blur(8px); z-index: 150; display: none; align-items: flex-end; }
+    .modal-overlay.active { display: flex; }
+
+    .modal-sheet {
+      width: 100%; background: var(--phone-bg); border-top: 1px solid var(--card-border);
+      border-radius: 28px 28px 0 0; padding: 24px 20px 30px; animation: slideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      max-height: 90%; overflow-y: auto;
+    }
+    @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+    .modal-title { font-size: 16px; font-weight: 800; color: var(--text-main); }
+    .form-group { margin-bottom: 14px; text-align: left; }
+    .form-label { display: block; font-size: 11px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase; }
+
+    .form-input, .form-select {
+      width: 100%; padding: 12px 14px; background: var(--input-bg);
+      border: 1px solid var(--card-border); border-radius: 14px;
+      color: var(--text-main); font-size: 14px; outline: none;
+    }
+
+    .type-selector { display: flex; gap: 10px; margin-bottom: 16px; }
+    .type-btn { flex: 1; padding: 10px; border-radius: 14px; border: 1px solid var(--card-border); background: var(--input-bg); color: var(--text-muted); font-weight: 700; font-size: 13px; cursor: pointer; text-align: center; }
+    .type-btn.active.exp { background: rgba(244, 63, 94, 0.2); border-color: var(--accent-red); color: var(--accent-red); }
+    .type-btn.active.inc { background: rgba(16, 185, 129, 0.2); border-color: var(--accent-green); color: var(--accent-green); }
+
+    .info-pane {
+      flex: 1; background: var(--header-bg); backdrop-filter: blur(16px);
+      border: 1px solid var(--card-border); border-radius: 22px; padding: 24px;
+      box-shadow: var(--shadow-lg); display: flex; flex-direction: column; gap: 20px;
+    }
+    .info-pane h3 { font-size: 16px; font-weight: 800; color: var(--text-main); display: flex; align-items: center; gap: 8px; }
+    .feature-list { list-style: none; display: flex; flex-direction: column; gap: 12px; }
+    .feature-item { display: flex; align-items: flex-start; gap: 12px; font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+    .feature-item i { color: var(--accent-green); font-size: 16px; margin-top: 2px; }
+  </style>
+</head>
+<body>
+
+  <!-- Viewport: Standalone Mobile Application -->
+  <main class="app-viewport">
+    
+    <!-- Phone Container -->
+    <div class="phone-container" id="phoneContainer">
+      <div class="phone-notch">
+        <div class="phone-camera"></div>
+      </div>
+      
+      <div class="phone-screen">
+        <!-- Status Bar -->
+        <div class="status-bar">
+          <span id="current-time">9:41</span>
+          <div class="status-icons">
+            <i class="fa-solid fa-signal"></i>
+            <i class="fa-solid fa-wifi"></i>
+            <i class="fa-solid fa-battery-full"></i>
+          </div>
+        </div>
+
+        <!-- Push Banner -->
+        <div class="push-notification-banner" id="notifBanner">
+          <div class="notif-app-icon"><i class="fa-solid fa-clock"></i></div>
+          <div class="notif-content">
+            <div class="notif-header">
+              <span class="notif-title" id="notifTitle">Expense Reminder</span>
+              <span class="notif-time">Just now</span>
+            </div>
+            <div class="notif-body" id="notifBody">Time to update your daily logs!</div>
+          </div>
+        </div>
+
+        <!-- App Screen Content -->
+        <div class="app-content">
+
+          <!-- VIEW 0: LOGIN SCREEN -->
+          <div class="view-pane active" id="view-login">
+            <div class="login-container">
+              <div class="login-avatar"><i class="fa-solid fa-user-lock"></i></div>
+              <h2 class="login-title">Sign In</h2>
+              <p class="login-sub">Enter phone number or username to continue</p>
+
+              <div class="login-card">
+                <div class="form-group">
+                  <label class="form-label">Username or Phone Number</label>
+                  <input type="text" id="login-identifier" class="form-input" value="+91 9876543210">
+                </div>
+
+                <div class="form-group">
+                  <label class="form-label">Password</label>
+                  <input type="password" id="login-password" class="form-input" value="password123">
+                </div>
+
+                <button class="ios-btn ios-btn-primary" style="width:100%; justify-content:center; padding:13px; margin-top:10px;" onclick="performLogin()">
+                  Sign In
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- VIEW 1: DASHBOARD -->
+          <div class="view-pane" id="view-dashboard">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+              <div>
+            <!-- Persistent Due Confirmation Alert Banner -->
+            <div id="due-confirmations-banner" style="display:none; background:rgba(245, 158, 11, 0.15); border:1px solid rgba(245, 158, 11, 0.3); border-radius:18px; padding:14px; margin-bottom:16px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <i class="fa-solid fa-triangle-exclamation" style="color:#f59e0b; font-size:16px;"></i>
+                  <span style="font-size:13px; font-weight:800; color:var(--text-main);">Due Date Confirmations</span>
+                </div>
+                <span class="cat-badge" style="background:rgba(245, 158, 11, 0.25); color:#f59e0b;" id="due-banner-count">Pending</span>
+              </div>
+              <p style="font-size:11px; color:var(--text-muted); margin-bottom:10px;">Confirm whether EMIs were debited or salaries credited for the month:</p>
+              <div id="due-banner-items" style="display:flex; flex-direction:column; gap:8px;"></div>
+            </div>
+
+            <!-- Perfect Aligned Balance Card -->
+            <div class="balance-card">
+              <span class="card-label">Total Net Balance</span>
+              <div class="balance-amount" id="lbl-balance">₹63,705.00</div>
+              <div class="stats-row">
+                <div class="stat-item">
+                  <div class="stat-icon inc"><i class="fa-solid fa-arrow-down"></i></div>
+                  <div class="stat-info">
+                    <span>Income</span>
+                    <strong id="lbl-income">₹65,000.00</strong>
+                  </div>
+                </div>
+                <div class="stat-item">
+                  <div class="stat-icon exp"><i class="fa-solid fa-arrow-up"></i></div>
+                  <div class="stat-info">
+                    <span>Expenses</span>
+                    <strong id="lbl-expenses">₹1,295.00</strong>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="section-header">
+              <span class="section-title">Recent Transactions</span>
+              <a href="#" class="see-all" onclick="switchTab('analytics')">View Analytics</a>
+            </div>
+
+            <div id="transactions-list"></div>
+          </div>
+
+          <!-- VIEW 2: ANALYTICS -->
+          <div class="view-pane" id="view-analytics">
+            <div class="section-header">
+              <span class="section-title">Month Analytics (₹)</span>
+              <select id="analytics-year-select" class="form-select" style="width:auto; padding:4px 10px; font-size:12px; font-weight:700;" onchange="changeAnalyticsYear(this.value)">
+                <option value="2026" selected>2026</option>
+                <option value="2025">2025</option>
+                <option value="2024">2024</option>
+              </select>
+            </div>
+
+            <div class="analytics-filter-box">
+              <div class="month-segmented-scroll" id="month-chips-container"></div>
+            </div>
+
+            <div class="analytics-stats-grid">
+              <div class="stat-card-mini">
+                <span>Month Expense</span>
+                <strong style="color:var(--accent-red);" id="an-month-exp">₹1,295.00</strong>
+              </div>
+              <div class="stat-card-mini">
+                <span>Month Income</span>
+                <strong style="color:var(--accent-green);" id="an-month-inc">₹65,000.00</strong>
+              </div>
+              <div class="stat-card-mini">
+                <span>Net Savings</span>
+                <strong style="color:var(--primary);" id="an-month-savings">₹63,705.00</strong>
+              </div>
+              <div class="stat-card-mini">
+                <span>Top Category</span>
+                <strong style="color:var(--text-main);" id="an-top-cat">Food & Dining</strong>
+              </div>
+            </div>
+
+            <div class="section-header">
+              <span class="section-title">Category Distribution</span>
+            </div>
+            <div id="category-analytics-list"></div>
+          </div>
+
+          <!-- VIEW 3: LOANS & DEBTS TRACKER -->
+          <div class="view-pane" id="view-loans">
+            <!-- Mini Stats Grid for Liabilities & Income -->
+            <div class="analytics-stats-grid" style="grid-template-columns: 1fr 1fr 1fr; gap: 6px; margin-bottom: 14px;">
+              <div class="stat-card-mini" style="padding: 10px 8px;">
+                <span style="font-size: 9px;">Total Debt</span>
+                <strong style="color:var(--accent-red); font-size:12px;" id="lbl-total-debt">₹34,000.00</strong>
+              </div>
+              <div class="stat-card-mini" style="padding: 10px 8px;">
+                <span style="font-size: 9px;">Owed To Me</span>
+                <strong style="color:var(--accent-green); font-size:12px;" id="lbl-total-lent">₹3,500.00</strong>
+              </div>
+              <div class="stat-card-mini" style="padding: 10px 8px;">
+                <span style="font-size: 9px;">Monthly EMI</span>
+                <strong style="color:var(--primary); font-size:12px;" id="lbl-monthly-emi">₹5,200.00</strong>
+              </div>
+            </div>
+
+            <!-- SECTION 1: MONTHLY INCOME SOURCES (1st - 5th Confirmation) -->
+            <div class="section-header">
+              <span class="section-title">Income Sources & Salary (1st-5th)</span>
+              <button class="ios-btn ios-btn-primary" style="padding:4px 10px; font-size:11px;" onclick="openAddIncomeModal()">
+                <i class="fa-solid fa-plus"></i> Add Income
+              </button>
+            </div>
+            <div id="income-sources-list" style="margin-bottom: 18px;"></div>
+
+            <!-- SECTION 2: LOANS & BORROWINGS TRACKER -->
+            <div class="section-header">
+              <span class="section-title">Loans, Cards & Friends</span>
+              <button class="ios-btn ios-btn-primary" style="padding:4px 10px; font-size:11px;" onclick="openAddLoanModal()">
+                <i class="fa-solid fa-plus"></i> New Loan/Debt
+              </button>
+            </div>
+            <div id="loans-debts-list"></div>
+          </div>
+
+          <!-- VIEW 4: CATEGORIES -->
+          <div class="view-pane" id="view-categories">
+            <div class="section-header">
+              <span class="section-title">My Custom Categories</span>
+              <button class="ios-btn ios-btn-primary" style="padding:6px 12px; font-size:11px;" onclick="openAddCategoryModal()">
+                <i class="fa-solid fa-plus"></i> New Category
+              </button>
+            </div>
+            <div id="custom-categories-list"></div>
+          </div>
+
+          <!-- VIEW 4: PERSONAL VAULT -->
+          <div class="view-pane" id="view-vault">
+            <div class="section-header">
+              <span class="section-title">Personal Details Vault</span>
+              <button class="ios-btn ios-btn-primary" style="padding:6px 12px; font-size:11px;" onclick="openAddVaultModal()">
+                <i class="fa-solid fa-plus"></i> Add Key-Value
+              </button>
+            </div>
+            <div id="vault-items-list"></div>
+          </div>
+
+          <!-- VIEW 5: PROFILE & NOTIFICATION SETTINGS -->
+          <div class="view-pane" id="view-profile">
+            <div class="profile-card">
+              <div class="profile-avatar"><i class="fa-solid fa-user"></i></div>
+              <h3 style="font-size:16px; font-weight:800; color:var(--text-main);" id="profile-username">+91 9876543210</h3>
+              <p style="font-size:11px; color:var(--text-muted); margin-top:2px;">Individual Member • Session Saved Locally</p>
+            </div>
+
+            <div class="section-header">
+              <span class="section-title">Push Notification Frequency</span>
+            </div>
+
+            <div class="profile-card" style="text-align:left; padding:16px;">
+              <div class="form-group">
+                <label class="form-label">Notification Interval</label>
+                <select id="notif-interval-select" class="form-select" onchange="changeNotifInterval(this.value)">
+                  <option value="1">Every 1 Minute (Testing Mode)</option>
+                  <option value="5">Every 5 Minutes</option>
+                  <option value="15">Every 15 Minutes</option>
+                  <option value="60" selected>Every 1 Hour</option>
+                  <option value="1440">Daily (9:00 PM)</option>
+                </select>
+              </div>
+
+              <div style="background:rgba(16, 185, 129, 0.15); padding:10px 12px; border-radius:12px; border:1px solid rgba(16, 185, 129, 0.3);">
+                <span style="font-size:12px; color:#34d399; font-weight:700;" id="notif-ticker-status">Active Interval: Every 1 Hour</span>
+              </div>
+            </div>
+
+            <div class="section-header">
+              <span class="section-title">Theme & Appearance</span>
+            </div>
+
+            <div class="profile-card" style="text-align:left; padding:16px;">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <div>
+                  <h4 style="font-size:13px; font-weight:700;">Theme Selection</h4>
+                  <p style="font-size:11px; color:var(--text-muted);">Toggle Dark and White/Light theme</p>
+                </div>
+                <button class="ios-btn" onclick="toggleTheme()" id="btn-theme-profile">
+                  <i class="fa-solid fa-sun"></i> Light Theme
+                </button>
+              </div>
+            </div>
+
+            <button class="ios-btn ios-btn-danger" style="width:100%; justify-content:center; padding:14px; margin-top:16px;" onclick="logout()">
+              <i class="fa-solid fa-right-from-bracket"></i> Logout
+            </button>
+          </div>
+
+        </div>
+
+        <!-- iOS Custom Alert & Confirm Dialog Sheet Modal -->
+        <div class="modal-overlay" id="iosDialogModal">
+          <div class="modal-sheet" style="text-align: center; padding: 26px 20px 24px;">
+            <div id="ios-dialog-icon-bg" style="width: 58px; height: 58px; border-radius: 20px; background: rgba(244, 63, 94, 0.15); color: var(--accent-red); display: flex; align-items: center; justify-content: center; font-size: 26px; margin: 0 auto 14px;">
+              <i id="ios-dialog-icon" class="fa-solid fa-triangle-exclamation"></i>
+            </div>
+            <h3 id="ios-dialog-title" style="font-size: 17px; font-weight: 800; color: var(--text-main); margin-bottom: 6px;">Title</h3>
+            <p id="ios-dialog-message" style="font-size: 13px; color: var(--text-muted); line-height: 1.4; margin-bottom: 22px;">Message</p>
+            
+            <div id="ios-dialog-actions" style="display: flex; gap: 10px;">
+              <button class="ios-btn" id="ios-dialog-cancel-btn" style="flex: 1; justify-content: center; padding: 13px;" onclick="closeIOSDialog()">Cancel</button>
+              <button class="ios-btn ios-btn-danger" id="ios-dialog-confirm-btn" style="flex: 1; justify-content: center; padding: 13px;">Confirm</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Add / Edit Transaction Sheet -->
+        <div class="modal-overlay" id="addModal">
+          <div class="modal-sheet">
+            <div class="modal-header">
+              <span class="modal-title" id="modal-tx-title">New Entry</span>
+              <i class="fa-solid fa-xmark" style="cursor:pointer; font-size:18px;" onclick="closeAddModal()"></i>
+            </div>
+
+            <input type="hidden" id="edit-tx-id" value="">
+            
+            <div class="type-selector">
+              <div class="type-btn active exp" id="btn-type-exp" onclick="setTxType('Expense')">Expense</div>
+              <div class="type-btn inc" id="btn-type-inc" onclick="setTxType('Income')">Income</div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Amount (₹)</label>
+              <input type="number" id="inp-amount" class="form-input" inputmode="decimal" step="0.01" placeholder="0.00" style="font-size:22px; font-weight:800; color:var(--primary);">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Selected Category</label>
+              <div class="ios-select-trigger" onclick="openCategoryPickerSheet()">
+                <span id="selected-cat-name">🍔 Food & Dining</span>
+                <i class="fa-solid fa-chevron-right" style="font-size:12px; color:var(--text-muted);"></i>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Title / Note</label>
+              <input type="text" id="inp-title" class="form-input" placeholder="e.g. Grocery Store, Gasoline">
+            </div>
+
+            <button class="ios-btn ios-btn-primary" style="width:100%; justify-content:center; padding:14px;" onclick="saveTransaction()">
+              Save Entry
+            </button>
+          </div>
+        </div>
+
+        <!-- iOS Category Picker Sheet -->
+        <div class="modal-overlay" id="catPickerModal">
+          <div class="modal-sheet">
+            <div class="modal-header">
+              <span class="modal-title">Select Category</span>
+              <i class="fa-solid fa-xmark" style="cursor:pointer; font-size:18px;" onclick="closeCategoryPickerSheet()"></i>
+            </div>
+            <div id="ios-category-options-list"></div>
+          </div>
+        </div>
+
+        <!-- Add Category Sheet -->
+        <div class="modal-overlay" id="addCategoryModal">
+          <div class="modal-sheet">
+            <div class="modal-header">
+              <span class="modal-title">New Category</span>
+              <i class="fa-solid fa-xmark" style="cursor:pointer; font-size:18px;" onclick="closeAddCategoryModal()"></i>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Category Name</label>
+              <input type="text" id="cat-name-input" class="form-input" placeholder="e.g. Gym & Fitness, Subscriptions">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Type</label>
+              <select id="cat-type-select" class="form-select">
+                <option value="Expense">Expense</option>
+                <option value="Income">Income</option>
+              </select>
+            </div>
+
+            <button class="ios-btn ios-btn-primary" style="width:100%; justify-content:center; padding:14px;" onclick="saveNewCategory()">
+              Create Category
+            </button>
+          </div>
+        </div>
+
+        <!-- Add Vault Sheet -->
+        <div class="modal-overlay" id="addVaultModal">
+          <div class="modal-sheet">
+            <div class="modal-header">
+              <span class="modal-title">New Personal Detail</span>
+              <i class="fa-solid fa-xmark" style="cursor:pointer; font-size:18px;" onclick="closeAddVaultModal()"></i>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Detail Name (Key)</label>
+              <input type="text" id="vault-key-input" class="form-input" placeholder="e.g. Aadhaar Number, PAN Card">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Detail Value</label>
+              <input type="text" id="vault-val-input" class="form-input" placeholder="e.g. 5432-8765-1092">
+            </div>
+
+            <button class="ios-btn ios-btn-primary" style="width:100%; justify-content:center; padding:14px;" onclick="saveVaultDetail()">
+              Save to Vault
+            </button>
+          </div>
+        </div>
+
+        <!-- Add Loan / Debt Sheet -->
+        <div class="modal-overlay" id="addLoanModal">
+          <div class="modal-sheet">
+            <div class="modal-header">
+              <span class="modal-title">New Loan / Debt Entry</span>
+              <i class="fa-solid fa-xmark" style="cursor:pointer; font-size:18px;" onclick="closeAddLoanModal()"></i>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Title / Name</label>
+              <input type="text" id="loan-title-input" class="form-input" placeholder="e.g. Education Loan, HDFC Card, Lent to Rahul">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Type / Category</label>
+              <select id="loan-type-select" class="form-select" onchange="toggleLoanFields(this.value)">
+                <option value="Bank Loan">Bank Loan / EMI</option>
+                <option value="Credit Card">Credit Card Outstanding</option>
+                <option value="Lent to Friend">Lent to Friend (Money Owed To Me)</option>
+                <option value="Borrowed from Friend">Borrowed from Friend (Money I Owe)</option>
+                <option value="Vehicle Loan">Vehicle Loan / EMI</option>
+                <option value="Home Loan">Home Loan / EMI</option>
+                <option value="OTHER_CUSTOM">+ Add Custom Category...</option>
+              </select>
+            </div>
+
+            <div class="form-group" id="group-custom-loan-type" style="display:none;">
+              <label class="form-label" style="color:var(--primary);">Custom Category Name</label>
+              <input type="text" id="loan-custom-type-input" class="form-input" placeholder="e.g. Gold Loan, Medical Debt, Business Loan">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Total Amount (₹)</label>
+              <input type="number" id="loan-total-input" class="form-input" inputmode="decimal" placeholder="25000">
+            </div>
+
+            <div class="form-group" id="group-loan-emi">
+              <label class="form-label">Monthly EMI (₹)</label>
+              <input type="number" id="loan-emi-input" class="form-input" inputmode="decimal" placeholder="5200">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Current Outstanding Balance (₹)</label>
+              <input type="number" id="loan-out-input" class="form-input" inputmode="decimal" placeholder="19800">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">EMI / Credit Due Day of Month</label>
+              <select id="loan-due-day-select" class="form-select">
+                <option value="1st of month">1st of every month</option>
+                <option value="5th of month" selected>5th of every month</option>
+                <option value="10th of month">10th of every month</option>
+                <option value="15th of month">15th of every month</option>
+                <option value="20th of month">20th of every month</option>
+                <option value="25th of month">25th of every month</option>
+                <option value="End of month">Last day of month</option>
+              </select>
+            </div>
+
+            <button class="ios-btn ios-btn-primary" style="width:100%; justify-content:center; padding:14px;" onclick="saveNewLoan()">
+              Create Loan / Debt Record
+            </button>
+          </div>
+        </div>
+
+        <!-- Add Income Source Sheet -->
+        <div class="modal-overlay" id="addIncomeModal">
+          <div class="modal-sheet">
+            <div class="modal-header">
+              <span class="modal-title">New Income Source</span>
+              <i class="fa-solid fa-xmark" style="cursor:pointer; font-size:18px;" onclick="closeAddIncomeModal()"></i>
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Income Source Name</label>
+              <input type="text" id="inc-title-input" class="form-input" placeholder="e.g. Primary Salary, Freelance Work">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Monthly Amount (₹)</label>
+              <input type="number" id="inc-amount-input" class="form-input" inputmode="decimal" placeholder="65000">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">Expected Credit Window</label>
+              <input type="text" id="inc-window-input" class="form-input" placeholder="e.g. 1st - 5th of every month">
+            </div>
+
+            <button class="ios-btn ios-btn-primary" style="width:100%; justify-content:center; padding:14px;" onclick="saveNewIncome()">
+              Save Income Source
+            </button>
+          </div>
+        </div>
+
+        <!-- Update Outstanding Balance Sheet -->
+        <div class="modal-overlay" id="updateBalanceModal">
+          <div class="modal-sheet">
+            <div class="modal-header">
+              <span class="modal-title">Update Outstanding Balance</span>
+              <i class="fa-solid fa-xmark" style="cursor:pointer; font-size:18px;" onclick="closeUpdateBalanceModal()"></i>
+            </div>
+
+            <input type="hidden" id="update-loan-id" value="">
+
+            <div class="form-group">
+              <label class="form-label">Record Title</label>
+              <input type="text" id="update-loan-title" class="form-input" readonly style="opacity:0.7;">
+            </div>
+
+            <div class="form-group">
+              <label class="form-label">New Outstanding Balance (₹)</label>
+              <input type="number" id="update-loan-balance-input" class="form-input" inputmode="decimal" placeholder="0.00" style="font-size:20px; font-weight:800; color:var(--primary);">
+            </div>
+
+            <button class="ios-btn ios-btn-primary" style="width:100%; justify-content:center; padding:14px;" onclick="saveUpdatedBalance()">
+              Update Balance
+            </button>
+          </div>
+        </div>
+
+        <!-- Bottom Navigation Bar (6 Tabs) -->
+        <nav class="bottom-nav" id="appBottomNav" style="display:none; justify-content:space-between; padding:0 4px;">
+          <button class="nav-item active" id="nav-dashboard" onclick="switchTab('dashboard')" style="width:40px;">
+            <i class="fa-solid fa-house"></i>
+            <span>Home</span>
+          </button>
+          <button class="nav-item" id="nav-analytics" onclick="switchTab('analytics')" style="width:40px;">
+            <i class="fa-solid fa-chart-pie"></i>
+            <span>Analytics</span>
+          </button>
+
+          <button class="nav-item" id="nav-loans" onclick="switchTab('loans')" style="width:40px;">
+            <i class="fa-solid fa-hand-holding-dollar"></i>
+            <span>Loans</span>
+          </button>
+          
+          <button class="nav-add-btn" onclick="openAddModal()">
+            <i class="fa-solid fa-plus"></i>
+          </button>
+
+          <button class="nav-item" id="nav-vault" onclick="switchTab('vault')" style="width:40px;">
+            <i class="fa-solid fa-vault"></i>
+            <span>Vault</span>
+          </button>
+          <button class="nav-item" id="nav-profile" onclick="switchTab('profile')" style="width:40px;">
+            <i class="fa-solid fa-user"></i>
+            <span>Profile</span>
+          </button>
+        </nav>
+
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const monthsList = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+    let selectedMonth = 9; // Default September
+    let selectedYear = 2026;
+    let currentTxType = 'Expense';
+    let selectedCategoryName = 'Food & Dining';
+
+    let vaultItems = [
+      { id: 1, key: 'Aadhaar Number', value: '5432-8765-1092' },
+      { id: 2, key: 'PAN Card', value: 'ABCDE1234F' },
+      { id: 3, key: 'Emergency Phone', value: '+91 9876543210' }
+    ];
+
+    let userCategories = [
+      { id: 1, name: 'Food & Dining', icon: 'fa-utensils', color: '#f87171', bg: 'rgba(248, 113, 113, 0.2)', type: 'Expense' },
+      { id: 2, name: 'Transport & Gas', icon: 'fa-gas-pump', color: '#fbbf24', bg: 'rgba(251, 191, 36, 0.2)', type: 'Expense' },
+      { id: 3, name: 'Shopping & Tech', icon: 'fa-bag-handle', color: '#c084fc', bg: 'rgba(192, 132, 252, 0.2)', type: 'Expense' },
+      { id: 4, name: 'Bills & Utilities', icon: 'fa-bolt', color: '#818cf8', bg: 'rgba(129, 140, 248, 0.2)', type: 'Expense' },
+      { id: 5, name: 'Salary & Bonus', icon: 'fa-money-bill-wave', color: '#34d399', bg: 'rgba(52, 211, 153, 0.2)', type: 'Income' }
+    ];
+
+    // Rich multi-month dataset for live dynamic Analytics
+    let transactions = [
+      // Sep 2026
+      { id: 1, title: 'Grocery Store', category: 'Food & Dining', icon: 'fa-utensils', bg: 'rgba(248, 113, 113, 0.2)', color: '#f87171', amount: 845.00, type: 'Expense', month: 9, year: 2026, date: '23 Sep' },
+      { id: 2, title: 'Monthly Salary', category: 'Salary & Bonus', icon: 'fa-money-bill-wave', bg: 'rgba(52, 211, 153, 0.2)', color: '#34d399', amount: 65000.00, type: 'Income', month: 9, year: 2026, date: '01 Sep' },
+      { id: 3, title: 'Gasoline Refill', category: 'Transport & Gas', icon: 'fa-gas-pump', bg: 'rgba(251, 191, 36, 0.2)', color: '#fbbf24', amount: 450.00, type: 'Expense', month: 9, year: 2026, date: '21 Sep' },
+      { id: 4, title: 'Electricity & Wifi', category: 'Bills & Utilities', icon: 'fa-bolt', bg: 'rgba(129, 140, 248, 0.2)', color: '#818cf8', amount: 2400.00, type: 'Expense', month: 9, year: 2026, date: '10 Sep' },
+
+      // Aug 2026
+      { id: 5, title: 'Salary Deposit', category: 'Salary & Bonus', icon: 'fa-money-bill-wave', bg: 'rgba(52, 211, 153, 0.2)', color: '#34d399', amount: 65000.00, type: 'Income', month: 8, year: 2026, date: '01 Aug' },
+      { id: 6, title: 'Supermarket Shopping', category: 'Food & Dining', icon: 'fa-utensils', bg: 'rgba(248, 113, 113, 0.2)', color: '#f87171', amount: 4200.00, type: 'Expense', month: 8, year: 2026, date: '15 Aug' },
+      { id: 7, title: 'New Smartphone', category: 'Shopping & Tech', icon: 'fa-bag-handle', bg: 'rgba(192, 132, 252, 0.2)', color: '#c084fc', amount: 18500.00, type: 'Expense', month: 8, year: 2026, date: '20 Aug' },
+
+      // Jul 2026
+      { id: 8, title: 'Salary Deposit', category: 'Salary & Bonus', icon: 'fa-money-bill-wave', bg: 'rgba(52, 211, 153, 0.2)', color: '#34d399', amount: 65000.00, type: 'Income', month: 7, year: 2026, date: '01 Jul' },
+      { id: 9, title: 'Restaurant Dining', category: 'Food & Dining', icon: 'fa-utensils', bg: 'rgba(248, 113, 113, 0.2)', color: '#f87171', amount: 1650.00, type: 'Expense', month: 7, year: 2026, date: '12 Jul' },
+      { id: 10, title: 'Vehicle Service', category: 'Transport & Gas', icon: 'fa-gas-pump', bg: 'rgba(251, 191, 36, 0.2)', color: '#fbbf24', amount: 3200.00, type: 'Expense', month: 7, year: 2026, date: '25 Jul' },
+
+      // May 2026
+      { id: 11, title: 'Salary Deposit', category: 'Salary & Bonus', icon: 'fa-money-bill-wave', bg: 'rgba(52, 211, 153, 0.2)', color: '#34d399', amount: 65000.00, type: 'Income', month: 5, year: 2026, date: '01 May' },
+      { id: 12, title: 'Tech Accessories', category: 'Shopping & Tech', icon: 'fa-bag-handle', bg: 'rgba(192, 132, 252, 0.2)', color: '#c084fc', amount: 5400.00, type: 'Expense', month: 5, year: 2026, date: '18 May' },
+
+      // Jan 2026
+      { id: 13, title: 'Salary Deposit', category: 'Salary & Bonus', icon: 'fa-money-bill-wave', bg: 'rgba(52, 211, 153, 0.2)', color: '#34d399', amount: 62000.00, type: 'Income', month: 1, year: 2026, date: '01 Jan' },
+      { id: 14, title: 'New Year Party', category: 'Food & Dining', icon: 'fa-utensils', bg: 'rgba(248, 113, 113, 0.2)', color: '#f87171', amount: 3800.00, type: 'Expense', month: 1, year: 2026, date: '02 Jan' },
+      { id: 15, title: 'Internet Broadband', category: 'Bills & Utilities', icon: 'fa-bolt', bg: 'rgba(129, 140, 248, 0.2)', color: '#818cf8', amount: 1199.00, type: 'Expense', month: 1, year: 2026, date: '10 Jan' }
+    ];
+
+    // Format Rupee Currency Cleanly
+    function formatINR(val) {
+      if (isNaN(val)) return '₹0.00';
+      return '₹' + Math.abs(val).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    /* CUSTOM MOBILE / IOS ALERT & CONFIRM DIALOG SYSTEM */
+    function showIOSAlert(title, message, iconClass = 'fa-circle-info') {
+      document.getElementById('ios-dialog-title').innerText = title;
+      document.getElementById('ios-dialog-message').innerText = message;
+      document.getElementById('ios-dialog-icon').className = `fa-solid ${iconClass}`;
+      
+      const iconBg = document.getElementById('ios-dialog-icon-bg');
+      iconBg.style.background = 'rgba(99, 102, 241, 0.15)';
+      iconBg.style.color = 'var(--primary)';
+
+      const cancelBtn = document.getElementById('ios-dialog-cancel-btn');
+      cancelBtn.style.display = 'none';
+
+      const confirmBtn = document.getElementById('ios-dialog-confirm-btn');
+      confirmBtn.className = 'ios-btn ios-btn-primary';
+      confirmBtn.innerText = 'OK';
+      confirmBtn.onclick = () => closeIOSDialog();
+
+      document.getElementById('iosDialogModal').classList.add('active');
+    }
+
+    function showIOSConfirm(title, message, onConfirm, isDanger = true, iconClass = 'fa-triangle-exclamation') {
+      document.getElementById('ios-dialog-title').innerText = title;
+      document.getElementById('ios-dialog-message').innerText = message;
+      document.getElementById('ios-dialog-icon').className = `fa-solid ${iconClass}`;
+
+      const iconBg = document.getElementById('ios-dialog-icon-bg');
+      if (isDanger) {
+        iconBg.style.background = 'rgba(244, 63, 94, 0.15)';
+        iconBg.style.color = 'var(--accent-red)';
+      } else {
+        iconBg.style.background = 'rgba(99, 102, 241, 0.15)';
+        iconBg.style.color = 'var(--primary)';
+      }
+
+      const cancelBtn = document.getElementById('ios-dialog-cancel-btn');
+      cancelBtn.style.display = 'inline-flex';
+      cancelBtn.onclick = () => closeIOSDialog();
+
+      const confirmBtn = document.getElementById('ios-dialog-confirm-btn');
+      confirmBtn.className = isDanger ? 'ios-btn ios-btn-danger' : 'ios-btn ios-btn-primary';
+      confirmBtn.innerText = isDanger ? 'Delete' : 'Confirm';
+      
+      confirmBtn.onclick = () => {
+        closeIOSDialog();
+        if (typeof onConfirm === 'function') onConfirm();
+      };
+
+      document.getElementById('iosDialogModal').classList.add('active');
+    }
+
+    function closeIOSDialog() {
+      document.getElementById('iosDialogModal').classList.remove('active');
+    }
+
+    function checkSavedSession() {
+      const savedUser = localStorage.getItem('user_session');
+      if (savedUser) {
+        document.getElementById('user-display-name').innerText = savedUser;
+        document.getElementById('profile-username').innerText = savedUser;
+        document.getElementById('appBottomNav').style.display = 'flex';
+        switchTab('dashboard');
+      }
+    }
+
+    function performLogin() {
+      const idInput = document.getElementById('login-identifier').value;
+      if (!idInput.trim()) return;
+
+      localStorage.setItem('user_session', idInput);
+      document.getElementById('user-display-name').innerText = idInput;
+      document.getElementById('profile-username').innerText = idInput;
+      document.getElementById('appBottomNav').style.display = 'flex';
+      switchTab('dashboard');
+      triggerTestNotification('Session Saved', `Logged in as ${idInput}`);
+    }
+
+    function logout() {
+      showIOSConfirm(
+        'Log Out?',
+        'Are you sure you want to end your current session?',
+        () => {
+          localStorage.removeItem('user_session');
+          document.getElementById('appBottomNav').style.display = 'none';
+          switchTab('login');
+          triggerTestNotification('Logged Out', 'Session cleared.');
+        },
+        true,
+        'fa-right-from-bracket'
+      );
+    }
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      html.setAttribute('data-theme', next);
+      
+      const themeText = next === 'dark' ? 'Light Theme' : 'Dark Theme';
+      document.getElementById('theme-text').innerText = themeText;
+      const btnProf = document.getElementById('btn-theme-profile');
+      if (btnProf) btnProf.innerHTML = `<i class="fa-solid ${next === 'dark' ? 'fa-sun' : 'fa-moon'}"></i> ${themeText}`;
+    }
+
+    function changeNotifInterval(val) {
+      const labelMap = { 1: 'Every 1 Minute', 5: 'Every 5 Minutes', 15: 'Every 15 Minutes', 60: 'Every 1 Hour', 1440: 'Daily (9:00 PM)' };
+      document.getElementById('notif-ticker-status').innerText = `Active Interval: ${labelMap[val] || val + ' Mins'}`;
+      triggerTestNotification('Interval Set', `Pushes set for ${labelMap[val]}`);
+    }
+
+    function openCategoryPickerSheet() {
+      const list = document.getElementById('ios-category-options-list');
+      if (!list) return;
+      list.innerHTML = '';
+
+      userCategories.forEach(cat => {
+        const item = document.createElement('div');
+        item.className = `ios-category-picker-item ${cat.name === selectedCategoryName ? 'selected' : ''}`;
+        item.innerHTML = `
+          <div class="tx-left">
+            <div class="tx-icon" style="background:${cat.bg}; color:${cat.color};"><i class="fa-solid ${cat.icon}"></i></div>
+            <span style="font-weight:700; color:var(--text-main); font-size:14px;">${cat.name} (${cat.type})</span>
+          </div>
+          ${cat.name === selectedCategoryName ? '<i class="fa-solid fa-check" style="color:var(--primary);"></i>' : ''}
+        `;
+        item.onclick = () => {
+          selectedCategoryName = cat.name;
+          document.getElementById('selected-cat-name').innerText = cat.name;
+          closeCategoryPickerSheet();
+        };
+        list.appendChild(item);
+      });
+
+      document.getElementById('catPickerModal').classList.add('active');
+    }
+
+    function closeCategoryPickerSheet() {
+      document.getElementById('catPickerModal').classList.remove('active');
+    }
+
+    function openAddCategoryModal() { document.getElementById('addCategoryModal').classList.add('active'); }
+    function closeAddCategoryModal() { document.getElementById('addCategoryModal').classList.remove('active'); }
+
+    function saveNewCategory() {
+      const name = document.getElementById('cat-name-input').value;
+      const type = document.getElementById('cat-type-select').value;
+      if (!name.trim()) return;
+
+      userCategories.push({
+        id: Date.now(), name: name.trim(), icon: 'fa-shapes',
+        color: '#6366f1', bg: 'rgba(99, 102, 241, 0.2)', type: type
+      });
+
+      renderCategories();
+      closeAddCategoryModal();
+      document.getElementById('cat-name-input').value = '';
+      triggerTestNotification('Category Created', `Added "${name}".`);
+    }
+
+    function renderCategories() {
+      const list = document.getElementById('custom-categories-list');
+      if (!list) return;
+      list.innerHTML = '';
+
+      userCategories.forEach(cat => {
+        const card = document.createElement('div');
+        card.className = 'category-card';
+        card.innerHTML = `
+          <div class="tx-left">
+            <div class="tx-icon" style="background:${cat.bg}; color:${cat.color};"><i class="fa-solid ${cat.icon}"></i></div>
+            <div class="tx-details">
+              <h4>${cat.name}</h4>
+              <span class="cat-badge" style="background:${cat.bg}; color:${cat.color};">${cat.type}</span>
+            </div>
+          </div>
+          <button class="action-icon-btn delete" onclick="deleteCategory(${cat.id})"><i class="fa-solid fa-trash-can"></i></button>
+        `;
+        list.appendChild(card);
+      });
+    }
+
+    function deleteCategory(id) {
+      const cat = userCategories.find(c => c.id === id);
+      if (!cat) return;
+
+      showIOSConfirm(
+        'Delete Category?',
+        `Are you sure you want to delete "${cat.name}" category?`,
+        () => {
+          userCategories = userCategories.filter(c => c.id !== id);
+          renderCategories();
+          triggerTestNotification('Category Deleted', `Removed "${cat.name}".`);
+        },
+        true,
+        'fa-shapes'
+      );
+    }
+
+    function renderVaultItems() {
+      const container = document.getElementById('vault-items-list');
+      if (!container) return;
+      container.innerHTML = '';
+
+      vaultItems.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'vault-item-card';
+        card.innerHTML = `
+          <div style="min-width:0; flex:1;">
+            <div class="vault-key">${item.key}</div>
+            <div class="vault-val" style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${item.value}</div>
+          </div>
+          <div class="tx-actions">
+            <button class="action-icon-btn" onclick="navigator.clipboard.writeText('${item.value}'); triggerTestNotification('Copied', 'Copied to clipboard');"><i class="fa-solid fa-copy"></i></button>
+            <button class="action-icon-btn delete" onclick="deleteVaultItem(${item.id})"><i class="fa-solid fa-trash-can"></i></button>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function openAddVaultModal() { document.getElementById('addVaultModal').classList.add('active'); }
+    function closeAddVaultModal() { document.getElementById('addVaultModal').classList.remove('active'); }
+
+    function saveVaultDetail() {
+      const key = document.getElementById('vault-key-input').value;
+      const val = document.getElementById('vault-val-input').value;
+      if (!key.trim() || !val.trim()) return;
+
+      vaultItems.push({ id: Date.now(), key: key, value: val });
+      renderVaultItems();
+      closeAddVaultModal();
+      document.getElementById('vault-key-input').value = '';
+      document.getElementById('vault-val-input').value = '';
+    }
+
+    function deleteVaultItem(id) {
+      const item = vaultItems.find(v => v.id === id);
+      if (!item) return;
+
+      showIOSConfirm(
+        'Delete Vault Detail?',
+        `Are you sure you want to remove "${item.key}" from vault?`,
+        () => {
+          vaultItems = vaultItems.filter(v => v.id !== id);
+          renderVaultItems();
+          triggerTestNotification('Detail Removed', `Deleted "${item.key}".`);
+        },
+        true,
+        'fa-vault'
+      );
+    }
+
+    // PERFECT ALIGNED TRANSACTIONS LIST
+    function renderTransactions() {
+      const container = document.getElementById('transactions-list');
+      if (!container) return;
+      container.innerHTML = '';
+
+      let totalIncome = 0, totalExpense = 0;
+
+      transactions.forEach(tx => {
+        if (tx.type === 'Income') totalIncome += tx.amount;
+        else totalExpense += tx.amount;
+
+        const item = document.createElement('div');
+        item.className = 'transaction-item';
+        item.innerHTML = `
+          <div class="tx-left">
+            <div class="tx-icon" style="background:${tx.bg}; color:${tx.color};"><i class="fa-solid ${tx.icon}"></i></div>
+            <div class="tx-details">
+              <h4>${tx.title}</h4>
+              <p>${tx.category} • ${tx.date}</p>
+            </div>
+          </div>
+          <div class="tx-right">
+            <div class="tx-amount ${tx.type === 'Income' ? 'inc' : 'exp'}">
+              ${tx.type === 'Income' ? '+' : '-'}${formatINR(tx.amount)}
+            </div>
+            <div class="tx-actions">
+              <button class="action-icon-btn" onclick="openEditModal(${tx.id})" title="Edit"><i class="fa-solid fa-pen"></i></button>
+              <button class="action-icon-btn delete" onclick="deleteTransaction(${tx.id})" title="Delete"><i class="fa-solid fa-trash-can"></i></button>
+            </div>
+          </div>
+        `;
+        container.appendChild(item);
+      });
+
+      const net = totalIncome - totalExpense;
+      document.getElementById('lbl-balance').innerText = (net < 0 ? '-' : '') + formatINR(Math.abs(net));
+      document.getElementById('lbl-income').innerText = formatINR(totalIncome);
+      document.getElementById('lbl-expenses').innerText = formatINR(totalExpense);
+    }
+
+    function deleteTransaction(id) {
+      const tx = transactions.find(t => t.id === id);
+      if (!tx) return;
+
+      showIOSConfirm(
+        'Delete Entry?',
+        `Are you sure you want to delete "${tx.title}" (${formatINR(tx.amount)})?`,
+        () => {
+          transactions = transactions.filter(t => t.id !== id);
+          renderTransactions();
+          updateAnalyticsFilter();
+          triggerTestNotification('Transaction Deleted', 'Entry removed.');
+        },
+        true,
+        'fa-trash-can'
+      );
+    }
+
+    function openEditModal(id) {
+      const tx = transactions.find(t => t.id === id);
+      if (!tx) return;
+
+      document.getElementById('edit-tx-id').value = tx.id;
+      document.getElementById('modal-tx-title').innerText = 'Edit Entry';
+      document.getElementById('inp-amount').value = tx.amount;
+      document.getElementById('inp-title').value = tx.title;
+      selectedCategoryName = tx.category;
+      document.getElementById('selected-cat-name').innerText = selectedCategoryName;
+      setTxType(tx.type);
+
+      document.getElementById('addModal').classList.add('active');
+    }
+
+    function openAddModal() {
+      document.getElementById('edit-tx-id').value = '';
+      document.getElementById('modal-tx-title').innerText = 'New Entry';
+      document.getElementById('inp-amount').value = '';
+      document.getElementById('inp-title').value = '';
+      document.getElementById('addModal').classList.add('active');
+    }
+
+    function closeAddModal() { document.getElementById('addModal').classList.remove('active'); }
+
+    function setTxType(type) {
+      currentTxType = type;
+      document.getElementById('btn-type-exp').className = type === 'Expense' ? 'type-btn active exp' : 'type-btn exp';
+      document.getElementById('btn-type-inc').className = type === 'Income' ? 'type-btn active inc' : 'type-btn inc';
+    }
+
+    function saveTransaction() {
+      const editId = document.getElementById('edit-tx-id').value;
+      const amount = parseFloat(document.getElementById('inp-amount').value);
+      const title = document.getElementById('inp-title').value || selectedCategoryName;
+
+      if (isNaN(amount) || amount <= 0) {
+        showIOSAlert('Invalid Amount', 'Please enter a valid amount greater than ₹0.00', 'fa-circle-exclamation');
+        return;
+      }
+
+      const catObj = userCategories.find(c => c.name === selectedCategoryName) || { icon: 'fa-receipt', color: '#6366f1', bg: 'rgba(99,102,241,0.2)' };
+
+      if (editId) {
+        const idx = transactions.findIndex(t => t.id == editId);
+        if (idx !== -1) {
+          transactions[idx].amount = amount;
+          transactions[idx].title = title;
+          transactions[idx].category = selectedCategoryName;
+          transactions[idx].type = currentTxType;
+        }
+        triggerTestNotification('Transaction Updated', `Updated entry ${formatINR(amount)}.`);
+      } else {
+        const now = new Date();
+        transactions.unshift({
+          id: Date.now(), title: title, category: selectedCategoryName, icon: catObj.icon,
+          bg: catObj.bg, color: catObj.color, amount: amount, type: currentTxType,
+          month: selectedMonth, year: selectedYear, date: 'Just now'
+        });
+        triggerTestNotification('Transaction Saved', `Logged ${formatINR(amount)}.`);
+      }
+
+      renderTransactions();
+      updateAnalyticsFilter();
+      closeAddModal();
+    }
+
+    function changeAnalyticsYear(val) {
+      selectedYear = parseInt(val);
+      updateAnalyticsFilter();
+    }
+
+    function renderMonthChips() {
+      const container = document.getElementById('month-chips-container');
+      if (!container) return;
+      container.innerHTML = '';
+
+      monthsList.forEach((mName, index) => {
+        const mNum = index + 1;
+        const chip = document.createElement('div');
+        chip.className = `month-chip ${mNum === selectedMonth ? 'active' : ''}`;
+        chip.innerText = mName;
+        chip.onclick = () => {
+          selectedMonth = mNum;
+          document.querySelectorAll('.month-chip').forEach(c => c.classList.remove('active'));
+          chip.classList.add('active');
+          updateAnalyticsFilter();
+        };
+        container.appendChild(chip);
+      });
+    }
+
+    function updateAnalyticsFilter() {
+      const filtered = transactions.filter(t => t.month === selectedMonth && t.year === selectedYear);
+      let mExp = 0, mInc = 0;
+      const catTotals = {};
+
+      filtered.forEach(t => {
+        if (t.type === 'Expense') {
+          mExp += t.amount;
+          catTotals[t.category] = (catTotals[t.category] || 0) + t.amount;
+        } else {
+          mInc += t.amount;
+        }
+      });
+
+      let topCat = 'None', maxAmt = 0;
+      Object.keys(catTotals).forEach(c => {
+        if (catTotals[c] > maxAmt) { maxAmt = catTotals[c]; topCat = c; }
+      });
+
+      document.getElementById('an-month-exp').innerText = formatINR(mExp);
+      document.getElementById('an-month-inc').innerText = formatINR(mInc);
+      document.getElementById('an-month-savings').innerText = formatINR(mInc - mExp);
+      document.getElementById('an-top-cat').innerText = topCat;
+
+      renderCategoryAnalytics(filtered, mExp);
+    }
+
+    function renderCategoryAnalytics(filteredTxs, totalMonthExpense) {
+      const container = document.getElementById('category-analytics-list');
+      if (!container) return;
+      container.innerHTML = '';
+
+      if (filteredTxs.length === 0) {
+        container.innerHTML = `
+          <div style="text-align:center; padding:30px 10px; color:var(--text-muted);">
+            <i class="fa-solid fa-folder-open" style="font-size:32px; margin-bottom:8px; opacity:0.5;"></i>
+            <p style="font-size:12px;">No transactions recorded for ${monthsList[selectedMonth - 1]} ${selectedYear}.</p>
+          </div>
+        `;
+        return;
+      }
+
+      userCategories.forEach(cat => {
+        const catAmount = filteredTxs
+          .filter(t => t.category === cat.name && t.type === 'Expense')
+          .reduce((sum, t) => sum + t.amount, 0);
+
+        const pct = totalMonthExpense > 0 ? ((catAmount / totalMonthExpense) * 100).toFixed(0) : 0;
+
+        const card = document.createElement('div');
+        card.className = 'category-card';
+        card.style.flexDirection = 'column';
+        card.style.alignItems = 'stretch';
+        card.style.gap = '8px';
+        card.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div class="tx-left">
+              <div class="tx-icon" style="background:${cat.bg}; color:${cat.color};"><i class="fa-solid ${cat.icon}"></i></div>
+              <div class="tx-details">
+                <h4>${cat.name}</h4>
+                <p style="font-size:11px; color:var(--text-muted);">${cat.type} • ${pct}% of expenses</p>
+              </div>
+            </div>
+            <div class="tx-amount exp">${formatINR(catAmount)}</div>
+          </div>
+          <div style="width:100%; height:6px; background:var(--input-bg); border-radius:999px; overflow:hidden;">
+            <div style="width:${pct}%; height:100%; background:${cat.color}; border-radius:999px; transition:width 0.4s ease;"></div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll('.view-pane').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+
+      document.getElementById(`view-${tabName}`).classList.add('active');
+      const navBtn = document.getElementById(`nav-${tabName}`);
+      if (navBtn) navBtn.classList.add('active');
+
+      if (tabName === 'categories') renderCategories();
+      if (tabName === 'vault') renderVaultItems();
+      if (tabName === 'loans') { renderIncomeSources(); renderLoansAndDebts(); }
+      if (tabName === 'analytics') { renderMonthChips(); updateAnalyticsFilter(); }
+    }
+
+    /* LOANS, DEBTS & INCOME SOURCES SYSTEM */
+    let loansAndDebts = [
+      {
+        id: 1,
+        title: 'Education Loan (SBI)',
+        type: 'Bank Loan',
+        totalAmount: 25000.00,
+        monthlyEMI: 5200.00,
+        outstandingBalance: 19800.00,
+        dueDate: '5th of month',
+        isPaidThisMonth: false,
+        icon: 'fa-graduation-cap',
+        color: '#6366f1',
+        bg: 'rgba(99, 102, 241, 0.2)'
+      },
+      {
+        id: 2,
+        title: 'HDFC Credit Card',
+        type: 'Credit Card',
+        totalAmount: 18500.00,
+        monthlyEMI: 0,
+        outstandingBalance: 14200.00,
+        dueDate: '15th of month',
+        isPaidThisMonth: true,
+        icon: 'fa-credit-card',
+        color: '#ec4899',
+        bg: 'rgba(236, 72, 153, 0.2)'
+      },
+      {
+        id: 3,
+        title: 'Lent to Rahul',
+        type: 'Lent to Friend',
+        totalAmount: 5000.00,
+        monthlyEMI: 0,
+        outstandingBalance: 3500.00,
+        dueDate: 'End of month',
+        isPaidThisMonth: false,
+        icon: 'fa-hand-holding-dollar',
+        color: '#10b981',
+        bg: 'rgba(16, 185, 129, 0.2)'
+      },
+      {
+        id: 4,
+        title: 'Borrowed from Priya',
+        type: 'Borrowed from Friend',
+        totalAmount: 2000.00,
+        monthlyEMI: 0,
+        outstandingBalance: 2000.00,
+        dueDate: '10th of month',
+        isPaidThisMonth: false,
+        icon: 'fa-hand-holding-hand',
+        color: '#f59e0b',
+        bg: 'rgba(245, 158, 11, 0.2)'
+      }
+    ];
+
+    let incomeSources = [
+      {
+        id: 1,
+        title: 'Primary Salary',
+        amount: 65000.00,
+        expectedWindow: '1st - 5th of month',
+        isCreditedThisMonth: true,
+        icon: 'fa-briefcase',
+        color: '#34d399',
+        bg: 'rgba(52, 211, 153, 0.2)'
+      },
+      {
+        id: 2,
+        title: 'Freelance Work',
+        amount: 15000.00,
+        expectedWindow: '15th - 20th of month',
+        isCreditedThisMonth: false,
+        icon: 'fa-laptop-code',
+        color: '#818cf8',
+        bg: 'rgba(129, 140, 248, 0.2)'
+      }
+    ];
+
+    function renderIncomeSources() {
+      const container = document.getElementById('income-sources-list');
+      if (!container) return;
+      container.innerHTML = '';
+
+      incomeSources.forEach(inc => {
+        const card = document.createElement('div');
+        card.className = 'transaction-item';
+        card.innerHTML = `
+          <div class="tx-left">
+            <div class="tx-icon" style="background:${inc.bg}; color:${inc.color};"><i class="fa-solid ${inc.icon}"></i></div>
+            <div class="tx-details">
+              <h4>${inc.title}</h4>
+              <p>Expected: ${inc.expectedWindow} • ${formatINR(inc.amount)}</p>
+            </div>
+          </div>
+          <div class="tx-right">
+            ${inc.isCreditedThisMonth 
+              ? `<span class="cat-badge" style="background:rgba(16,185,129,0.2); color:#34d399;"><i class="fa-solid fa-check"></i> Credited</span>`
+              : `<button class="ios-btn ios-btn-primary" style="padding:6px 10px; font-size:11px;" onclick="confirmIncomeCredited(${inc.id})"><i class="fa-solid fa-circle-check"></i> Confirm</button>`
+            }
+            <button class="action-icon-btn delete" onclick="deleteIncomeSource(${inc.id})"><i class="fa-solid fa-trash-can"></i></button>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function confirmIncomeCredited(id) {
+      const inc = incomeSources.find(i => i.id === id);
+      if (!inc) return;
+
+      showIOSConfirm(
+        'Confirm Income Credited?',
+        `Confirm receipt of ${formatINR(inc.amount)} for "${inc.title}"? This will log an Income transaction and update your total balance.`,
+        () => {
+          inc.isCreditedThisMonth = true;
+          transactions.unshift({
+            id: Date.now(), title: `Salary: ${inc.title}`, category: 'Salary & Bonus',
+            icon: inc.icon, bg: inc.bg, color: inc.color, amount: inc.amount,
+            type: 'Income', month: selectedMonth, year: selectedYear, date: 'Today'
+          });
+
+          renderIncomeSources();
+          renderTransactions();
+          updateAnalyticsFilter();
+          checkDueConfirmations();
+          triggerTestNotification('Income Confirmed', `${formatINR(inc.amount)} credited for ${inc.title}!`);
+        },
+        false,
+        'fa-circle-check'
+      );
+    }
+
+    function openAddIncomeModal() { document.getElementById('addIncomeModal').classList.add('active'); }
+    function closeAddIncomeModal() { document.getElementById('addIncomeModal').classList.remove('active'); }
+
+    function saveNewIncome() {
+      const title = document.getElementById('inc-title-input').value;
+      const amount = parseFloat(document.getElementById('inc-amount-input').value);
+      const windowStr = document.getElementById('inc-window-input').value || '1st - 5th of month';
+
+      if (!title.trim() || isNaN(amount) || amount <= 0) {
+        showIOSAlert('Invalid Income Source', 'Please enter a valid title and monthly amount.', 'fa-circle-exclamation');
+        return;
+      }
+
+      incomeSources.push({
+        id: Date.now(), title: title.trim(), amount: amount,
+        expectedWindow: windowStr, isCreditedThisMonth: false,
+        icon: 'fa-money-bill-trend-up', color: '#34d399', bg: 'rgba(52, 211, 153, 0.2)'
+      });
+
+      renderIncomeSources();
+      checkDueConfirmations();
+      closeAddIncomeModal();
+      document.getElementById('inc-title-input').value = '';
+      document.getElementById('inc-amount-input').value = '';
+      triggerTestNotification('Income Source Added', `Saved "${title}".`);
+    }
+
+    function deleteIncomeSource(id) {
+      const inc = incomeSources.find(i => i.id === id);
+      if (!inc) return;
+
+      showIOSConfirm(
+        'Delete Income Source?',
+        `Remove "${inc.title}" from your income sources list?`,
+        () => {
+          incomeSources = incomeSources.filter(i => i.id !== id);
+          renderIncomeSources();
+          checkDueConfirmations();
+          triggerTestNotification('Removed', `Deleted income source.`);
+        },
+        true,
+        'fa-trash-can'
+      );
+    }
+
+    function renderLoansAndDebts() {
+      const container = document.getElementById('loans-debts-list');
+      if (!container) return;
+      container.innerHTML = '';
+
+      let totalDebt = 0, totalLent = 0, monthlyEMI = 0;
+
+      loansAndDebts.forEach(loan => {
+        if (loan.type === 'Bank Loan' || loan.type === 'Credit Card' || loan.type === 'Borrowed from Friend' || loan.type.includes('Loan')) {
+          totalDebt += loan.outstandingBalance;
+          if (loan.monthlyEMI) monthlyEMI += loan.monthlyEMI;
+        } else if (loan.type === 'Lent to Friend') {
+          totalLent += loan.outstandingBalance;
+        }
+
+        const card = document.createElement('div');
+        card.className = 'category-card';
+        card.style.flexDirection = 'column';
+        card.style.alignItems = 'stretch';
+        card.style.gap = '8px';
+        card.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <div class="tx-left">
+              <div class="tx-icon" style="background:${loan.bg}; color:${loan.color};"><i class="fa-solid ${loan.icon}"></i></div>
+              <div class="tx-details">
+                <h4>${loan.title}</h4>
+                <p style="font-size:11px; color:var(--text-muted);">${loan.type} • Due: ${loan.dueDate}</p>
+              </div>
+            </div>
+            <div style="text-align:right;">
+              <span style="font-size:10px; color:var(--text-muted); display:block;">Outstanding</span>
+              <strong style="font-size:13px; color:${loan.type === 'Lent to Friend' ? 'var(--accent-green)' : 'var(--accent-red)'};">${formatINR(loan.outstandingBalance)}</strong>
+            </div>
+          </div>
+          
+          <div style="display:flex; justify-content:space-between; align-items:center; background:var(--input-bg); padding:8px 12px; border-radius:12px;">
+            <span style="font-size:11px; color:var(--text-muted);">
+              ${loan.monthlyEMI > 0 ? `EMI: <strong>${formatINR(loan.monthlyEMI)}</strong>` : `Total: <strong>${formatINR(loan.totalAmount)}</strong>`}
+            </span>
+
+            <div class="tx-actions">
+              ${loan.monthlyEMI > 0 
+                ? (loan.isPaidThisMonth 
+                    ? `<span class="cat-badge" style="background:rgba(16,185,129,0.2); color:#34d399;"><i class="fa-solid fa-check"></i> Paid</span>`
+                    : `<button class="ios-btn ios-btn-primary" style="padding:4px 10px; font-size:10px;" onclick="markEMIPaid(${loan.id})"><i class="fa-solid fa-receipt"></i> Pay EMI</button>`)
+                : ''
+              }
+              <button class="action-icon-btn" onclick="openUpdateBalanceModal(${loan.id})" title="Update Balance"><i class="fa-solid fa-pen-to-square"></i></button>
+              <button class="action-icon-btn delete" onclick="deleteLoan(${loan.id})" title="Delete"><i class="fa-solid fa-trash-can"></i></button>
+            </div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+
+      document.getElementById('lbl-total-debt').innerText = formatINR(totalDebt);
+      document.getElementById('lbl-total-lent').innerText = formatINR(totalLent);
+      document.getElementById('lbl-monthly-emi').innerText = formatINR(monthlyEMI);
+    }
+
+    function markEMIPaid(id) {
+      const loan = loansAndDebts.find(l => l.id === id);
+      if (!loan) return;
+
+      showIOSConfirm(
+        'Confirm EMI Payment?',
+        `Pay monthly EMI of ${formatINR(loan.monthlyEMI)} for "${loan.title}"? This will log an Expense transaction and reduce outstanding balance to ${formatINR(Math.max(0, loan.outstandingBalance - loan.monthlyEMI))}.`,
+        () => {
+          loan.isPaidThisMonth = true;
+          loan.outstandingBalance = Math.max(0, loan.outstandingBalance - loan.monthlyEMI);
+
+          transactions.unshift({
+            id: Date.now(), title: `EMI: ${loan.title}`, category: 'Bills & Utilities',
+            icon: loan.icon, bg: loan.bg, color: loan.color, amount: loan.monthlyEMI,
+            type: 'Expense', month: selectedMonth, year: selectedYear, date: 'Today'
+          });
+
+          renderLoansAndDebts();
+          renderTransactions();
+          updateAnalyticsFilter();
+          checkDueConfirmations();
+          triggerTestNotification('EMI Paid', `Paid ${formatINR(loan.monthlyEMI)} for ${loan.title}.`);
+        },
+        false,
+        'fa-receipt'
+      );
+    }
+
+    function toggleLoanFields(type) {
+      const emiGroup = document.getElementById('group-loan-emi');
+      const customGroup = document.getElementById('group-custom-loan-type');
+
+      if (type === 'OTHER_CUSTOM') {
+        if (customGroup) customGroup.style.display = 'block';
+      } else {
+        if (customGroup) customGroup.style.display = 'none';
+      }
+
+      if (type === 'Bank Loan' || type === 'Vehicle Loan' || type === 'Home Loan' || type === 'OTHER_CUSTOM' || type.includes('Loan')) {
+        emiGroup.style.display = 'block';
+      } else {
+        emiGroup.style.display = 'none';
+      }
+    }
+
+    function openAddLoanModal() { document.getElementById('addLoanModal').classList.add('active'); }
+    function closeAddLoanModal() { document.getElementById('addLoanModal').classList.remove('active'); }
+
+    function saveNewLoan() {
+      const title = document.getElementById('loan-title-input').value;
+      let type = document.getElementById('loan-type-select').value;
+
+      if (type === 'OTHER_CUSTOM') {
+        const customVal = document.getElementById('loan-custom-type-input').value.trim();
+        if (!customVal) {
+          showIOSAlert('Custom Category Required', 'Please enter a name for your custom loan category.', 'fa-circle-exclamation');
+          return;
+        }
+        type = customVal;
+
+        // Dynamically insert new custom category into select dropdown options for database & future selection
+        const selectEl = document.getElementById('loan-type-select');
+        const newOpt = document.createElement('option');
+        newOpt.value = customVal;
+        newOpt.innerText = `${customVal} / EMI`;
+        newOpt.selected = true;
+        selectEl.insertBefore(newOpt, selectEl.querySelector('option[value="OTHER_CUSTOM"]'));
+      }
+
+      const total = parseFloat(document.getElementById('loan-total-input').value) || 0;
+      const emi = parseFloat(document.getElementById('loan-emi-input').value) || 0;
+      const out = parseFloat(document.getElementById('loan-out-input').value) || total;
+      const dueDay = document.getElementById('loan-due-day-select').value || '5th of month';
+
+      if (!title.trim() || out <= 0) {
+        showIOSAlert('Invalid Entry', 'Please enter a valid title and balance amount.', 'fa-circle-exclamation');
+        return;
+      }
+
+      let icon = 'fa-building-columns', color = '#6366f1', bg = 'rgba(99, 102, 241, 0.2)';
+      if (type.includes('Card')) { icon = 'fa-credit-card'; color = '#ec4899'; bg = 'rgba(236, 72, 153, 0.2)'; }
+      else if (type.includes('Lent')) { icon = 'fa-hand-holding-dollar'; color = '#10b981'; bg = 'rgba(16, 185, 129, 0.2)'; }
+      else if (type.includes('Borrowed')) { icon = 'fa-hand-holding-hand'; color = '#f59e0b'; bg = 'rgba(245, 158, 11, 0.2)'; }
+      else if (type.includes('Vehicle') || type.includes('Car') || type.includes('Bike')) { icon = 'fa-car'; color = '#fbbf24'; bg = 'rgba(251, 191, 36, 0.2)'; }
+      else if (type.includes('Home') || type.includes('House')) { icon = 'fa-house-chimney'; color = '#38bdf8'; bg = 'rgba(56, 189, 248, 0.2)'; }
+
+      loansAndDebts.push({
+        id: Date.now(), title: title.trim(), type: type, totalAmount: total,
+        monthlyEMI: emi, outstandingBalance: out, dueDate: dueDay, isPaidThisMonth: false,
+        icon: icon, color: color, bg: bg
+      });
+
+      renderLoansAndDebts();
+      checkDueConfirmations();
+      closeAddLoanModal();
+
+      document.getElementById('loan-title-input').value = '';
+      document.getElementById('loan-custom-type-input').value = '';
+      document.getElementById('loan-total-input').value = '';
+      document.getElementById('loan-emi-input').value = '';
+      document.getElementById('loan-out-input').value = '';
+      if (document.getElementById('group-custom-loan-type')) {
+        document.getElementById('group-custom-loan-type').style.display = 'none';
+      }
+
+      triggerTestNotification('Record Created', `Saved "${title}" (${type}). Added to loan options!`);
+    }
+
+    /* PERSISTENT DUE DATE CONFIRMATION BANNER SYSTEM */
+    function checkDueConfirmations() {
+      const banner = document.getElementById('due-confirmations-banner');
+      const itemsContainer = document.getElementById('due-banner-items');
+      const countBadge = document.getElementById('due-banner-count');
+      if (!banner || !itemsContainer) return;
+
+      itemsContainer.innerHTML = '';
+      let pendingCount = 0;
+
+      // Unpaid Loan EMIs
+      loansAndDebts.forEach(loan => {
+        if ((loan.monthlyEMI > 0 || loan.type.includes('Loan')) && !loan.isPaidThisMonth) {
+          pendingCount++;
+          const item = document.createElement('div');
+          item.style.cssText = 'display:flex; justify-content:space-between; align-items:center; background:var(--card-bg); padding:10px 12px; border-radius:12px; border:1px solid var(--card-border); gap:8px;';
+          item.innerHTML = `
+            <div style="min-width:0; flex:1;">
+              <strong style="font-size:12px; color:var(--text-main); display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${loan.title} (EMI: ${formatINR(loan.monthlyEMI)})</strong>
+              <span style="font-size:10px; color:var(--text-muted);">Due: ${loan.dueDate} • Debited from bank?</span>
+            </div>
+            <button class="ios-btn ios-btn-primary" style="padding:5px 10px; font-size:10px; flex-shrink:0;" onclick="markEMIPaid(${loan.id})">
+              <i class="fa-solid fa-check"></i> Yes, Debited
+            </button>
+          `;
+          itemsContainer.appendChild(item);
+        }
+      });
+
+      // Uncredited Income Sources
+      incomeSources.forEach(inc => {
+        if (!inc.isCreditedThisMonth) {
+          pendingCount++;
+          const item = document.createElement('div');
+          item.style.cssText = 'display:flex; justify-content:space-between; align-items:center; background:var(--card-bg); padding:10px 12px; border-radius:12px; border:1px solid var(--card-border); gap:8px;';
+          item.innerHTML = `
+            <div style="min-width:0; flex:1;">
+              <strong style="font-size:12px; color:var(--text-main); display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${inc.title} (${formatINR(inc.amount)})</strong>
+              <span style="font-size:10px; color:var(--text-muted);">Expected: ${inc.expectedWindow} • Credited?</span>
+            </div>
+            <button class="ios-btn ios-btn-primary" style="padding:5px 10px; font-size:10px; background:linear-gradient(135deg, #10b981, #059669); flex-shrink:0;" onclick="confirmIncomeCredited(${inc.id})">
+              <i class="fa-solid fa-check"></i> Yes, Credited
+            </button>
+          `;
+          itemsContainer.appendChild(item);
+        }
+      });
+
+      if (pendingCount > 0) {
+        if (countBadge) countBadge.innerText = `${pendingCount} Pending`;
+        banner.style.display = 'block';
+      } else {
+        banner.style.display = 'none';
+      }
+    }
+
+    function openUpdateBalanceModal(id) {
+      const loan = loansAndDebts.find(l => l.id === id);
+      if (!loan) return;
+
+      document.getElementById('update-loan-id').value = loan.id;
+      document.getElementById('update-loan-title').value = loan.title;
+      document.getElementById('update-loan-balance-input').value = loan.outstandingBalance;
+      document.getElementById('updateBalanceModal').classList.add('active');
+    }
+
+    function closeUpdateBalanceModal() {
+      document.getElementById('updateBalanceModal').classList.remove('active');
+    }
+
+    function saveUpdatedBalance() {
+      const id = document.getElementById('update-loan-id').value;
+      const newBal = parseFloat(document.getElementById('update-loan-balance-input').value);
+
+      if (isNaN(newBal) || newBal < 0) {
+        showIOSAlert('Invalid Balance', 'Please enter a valid non-negative balance.', 'fa-circle-exclamation');
+        return;
+      }
+
+      const loan = loansAndDebts.find(l => l.id == id);
+      if (loan) {
+        loan.outstandingBalance = newBal;
+        renderLoansAndDebts();
+        triggerTestNotification('Balance Updated', `${loan.title} outstanding set to ${formatINR(newBal)}.`);
+      }
+
+      closeUpdateBalanceModal();
+    }
+
+    function deleteLoan(id) {
+      const loan = loansAndDebts.find(l => l.id === id);
+      if (!loan) return;
+
+      showIOSConfirm(
+        'Delete Record?',
+        `Remove "${loan.title}" from your loans & debts tracker?`,
+        () => {
+          loansAndDebts = loansAndDebts.filter(l => l.id !== id);
+          renderLoansAndDebts();
+          triggerTestNotification('Removed', `Deleted loan record.`);
+        },
+        true,
+        'fa-trash-can'
+      );
+    }
+
+    function triggerTestNotification(title, body) {
+      const banner = document.getElementById('notifBanner');
+      document.getElementById('notifTitle').innerText = title;
+      document.getElementById('notifBody').innerText = body;
+      banner.classList.add('active');
+      setTimeout(() => banner.classList.remove('active'), 4500);
+    }
+
+    setInterval(() => {
+      document.getElementById('current-time').innerText = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }, 1000);
+
+    // Boot
+    checkSavedSession();
+    renderTransactions();
+    renderCategories();
+    renderVaultItems();
+    renderIncomeSources();
+    renderLoansAndDebts();
+    renderMonthChips();
+    updateAnalyticsFilter();
+    checkDueConfirmations();
+  </script>
+</body>
+</html>
+

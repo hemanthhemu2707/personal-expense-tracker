@@ -1,0 +1,349 @@
+const express = require('express');
+const cors = require('cors');
+const sql = require('mssql');
+const path = require('path');
+
+const app = express();
+app.use(cors());
+app.use(express.json());
+app.use(express.static(__dirname));
+
+// MonsterASP MSSQL Configuration
+const dbConfig = {
+  server: 'db68614.public.databaseasp.net',
+  port: 1433,
+  database: 'db68614',
+  user: 'db68614',
+  password: 'W13#/\\Nk7x2N=',
+  options: {
+    encrypt: true,
+    trustServerCertificate: true,
+    enableArithAbort: true
+  },
+  connectionTimeout: 15000,
+  requestTimeout: 15000
+};
+
+let pool = null;
+let isDbConnected = false;
+
+// Fallback in-memory storage if DB connection is unavailable
+let memTransactions = [
+  { id: 1, title: 'Grocery Store', category: 'Food & Dining', icon: 'fa-utensils', bg: 'rgba(248, 113, 113, 0.2)', color: '#f87171', amount: 845.00, type: 'Expense', month: 9, year: 2026, date: '23 Sep' },
+  { id: 2, title: 'Monthly Salary', category: 'Salary & Bonus', icon: 'fa-money-bill-wave', bg: 'rgba(52, 211, 153, 0.2)', color: '#34d399', amount: 65000.00, type: 'Income', month: 9, year: 2026, date: '01 Sep' },
+  { id: 3, title: 'Gasoline Refill', category: 'Transport & Gas', icon: 'fa-gas-pump', bg: 'rgba(251, 191, 36, 0.2)', color: '#fbbf24', amount: 450.00, type: 'Expense', month: 9, year: 2026, date: '21 Sep' },
+  { id: 4, title: 'Electricity & Wifi', category: 'Bills & Utilities', icon: 'fa-bolt', bg: 'rgba(129, 140, 248, 0.2)', color: '#818cf8', amount: 2400.00, type: 'Expense', month: 9, year: 2026, date: '10 Sep' }
+];
+
+let memCategories = [
+  { id: 1, name: 'Food & Dining', icon: 'fa-utensils', color: '#f87171', bg: 'rgba(248, 113, 113, 0.2)', type: 'Expense' },
+  { id: 2, name: 'Transport & Gas', icon: 'fa-gas-pump', color: '#fbbf24', bg: 'rgba(251, 191, 36, 0.2)', type: 'Expense' },
+  { id: 3, name: 'Shopping & Tech', icon: 'fa-bag-handle', color: '#c084fc', bg: 'rgba(192, 132, 252, 0.2)', type: 'Expense' },
+  { id: 4, name: 'Bills & Utilities', icon: 'fa-bolt', color: '#818cf8', bg: 'rgba(129, 140, 248, 0.2)', type: 'Expense' },
+  { id: 5, name: 'Salary & Bonus', icon: 'fa-money-bill-wave', color: '#34d399', bg: 'rgba(52, 211, 153, 0.2)', type: 'Income' }
+];
+
+let memLoans = [
+  { id: 1, title: 'Education Loan (SBI)', type: 'Bank Loan', totalAmount: 25000.00, monthlyEMI: 5200.00, outstandingBalance: 19800.00, dueDate: '5th of month', isPaidThisMonth: false, icon: 'fa-graduation-cap', color: '#6366f1', bg: 'rgba(99, 102, 241, 0.2)' },
+  { id: 2, title: 'HDFC Credit Card', type: 'Credit Card', totalAmount: 18500.00, monthlyEMI: 0, outstandingBalance: 14200.00, dueDate: '15th of month', isPaidThisMonth: true, icon: 'fa-credit-card', color: '#ec4899', bg: 'rgba(236, 72, 153, 0.2)' },
+  { id: 3, title: 'Lent to Rahul', type: 'Lent to Friend', totalAmount: 5000.00, monthlyEMI: 0, outstandingBalance: 3500.00, dueDate: 'End of month', isPaidThisMonth: false, icon: 'fa-hand-holding-dollar', color: '#10b981', bg: 'rgba(16, 185, 129, 0.2)' },
+  { id: 4, title: 'Borrowed from Priya', type: 'Borrowed from Friend', totalAmount: 2000.00, monthlyEMI: 0, outstandingBalance: 2000.00, dueDate: '10th of month', isPaidThisMonth: false, icon: 'fa-hand-holding-hand', color: '#f59e0b', bg: 'rgba(245, 158, 11, 0.2)' }
+];
+
+let memIncome = [
+  { id: 1, title: 'Primary Salary', amount: 65000.00, expectedWindow: '1st - 5th of month', isCreditedThisMonth: true, icon: 'fa-briefcase', color: '#34d399', bg: 'rgba(52, 211, 153, 0.2)' },
+  { id: 2, title: 'Freelance Work', amount: 15000.00, expectedWindow: '15th - 20th of month', isCreditedThisMonth: false, icon: 'fa-laptop-code', color: '#818cf8', bg: 'rgba(129, 140, 248, 0.2)' }
+];
+
+let memVault = [
+  { id: 1, key: 'Aadhaar Number', value: '5432-8765-1092' },
+  { id: 2, key: 'PAN Card', value: 'ABCDE1234F' },
+  { id: 3, key: 'Emergency Phone', value: '+91 9876543210' }
+];
+
+async function initDB() {
+  try {
+    pool = await sql.connect(dbConfig);
+    isDbConnected = true;
+    console.log('✅ Connected successfully to MonsterASP MSSQL Server:', dbConfig.server);
+
+    // Auto-create MSSQL Database Tables
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'Categories')
+      BEGIN
+        CREATE TABLE Categories (
+          CategoryID INT IDENTITY(1,1) PRIMARY KEY,
+          Name NVARCHAR(100) NOT NULL,
+          Icon NVARCHAR(50),
+          ColorHex NVARCHAR(20),
+          Type NVARCHAR(20)
+        );
+      END
+
+      IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'Transactions')
+      BEGIN
+        CREATE TABLE Transactions (
+          TransactionID INT IDENTITY(1,1) PRIMARY KEY,
+          Title NVARCHAR(200) NOT NULL,
+          Amount DECIMAL(18, 2) NOT NULL,
+          Type NVARCHAR(20) NOT NULL,
+          CategoryName NVARCHAR(100),
+          MonthVal INT,
+          YearVal INT,
+          DateStr NVARCHAR(50),
+          CreatedAt DATETIME DEFAULT GETDATE()
+        );
+      END
+
+      IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'LoansAndDebts')
+      BEGIN
+        CREATE TABLE LoansAndDebts (
+          LoanID INT IDENTITY(1,1) PRIMARY KEY,
+          Title NVARCHAR(200) NOT NULL,
+          Type NVARCHAR(100) NOT NULL,
+          TotalAmount DECIMAL(18, 2),
+          MonthlyEMI DECIMAL(18, 2),
+          OutstandingBalance DECIMAL(18, 2),
+          DueDate NVARCHAR(100),
+          IsPaidThisMonth BIT DEFAULT 0
+        );
+      END
+
+      IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'IncomeSources')
+      BEGIN
+        CREATE TABLE IncomeSources (
+          IncomeID INT IDENTITY(1,1) PRIMARY KEY,
+          Title NVARCHAR(200) NOT NULL,
+          Amount DECIMAL(18, 2) NOT NULL,
+          ExpectedWindow NVARCHAR(100),
+          IsCreditedThisMonth BIT DEFAULT 0
+        );
+      END
+
+      IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'PersonalVault')
+      BEGIN
+        CREATE TABLE PersonalVault (
+          VaultID INT IDENTITY(1,1) PRIMARY KEY,
+          DetailKey NVARCHAR(100) NOT NULL,
+          DetailValue NVARCHAR(500) NOT NULL
+        );
+      END
+    `);
+    console.log('✅ MSSQL Database Schema Initialized');
+  } catch (err) {
+    console.log('⚠️ MSSQL Remote Connection Notice:', err.message);
+    isDbConnected = false;
+  }
+}
+
+initDB();
+
+// API ROUTES
+
+// Health & Status
+app.get('/api/health', (req, res) => {
+  res.json({
+    status: 'online',
+    database: isDbConnected ? 'MonsterASP MSSQL Connected' : 'In-Memory Engine (MSSQL Offline)',
+    serverTime: new Date().toISOString()
+  });
+});
+
+// Transactions
+app.get('/api/transactions', async (req, res) => {
+  if (isDbConnected && pool) {
+    try {
+      const result = await pool.request().query('SELECT * FROM Transactions ORDER BY TransactionID DESC');
+      return res.json(result.recordset);
+    } catch (e) { console.error(e); }
+  }
+  res.json(memTransactions);
+});
+
+app.post('/api/transactions', async (req, res) => {
+  const { title, amount, type, category, month, year, date } = req.body;
+  const newTx = {
+    id: Date.now(),
+    title: title || 'Expense Entry',
+    amount: parseFloat(amount) || 0,
+    type: type || 'Expense',
+    category: category || 'General',
+    month: parseInt(month) || (new Date().getMonth() + 1),
+    year: parseInt(year) || new Date().getFullYear(),
+    date: date || 'Today'
+  };
+
+  if (isDbConnected && pool) {
+    try {
+      await pool.request()
+        .input('Title', sql.NVarChar, newTx.title)
+        .input('Amount', sql.Decimal(18, 2), newTx.amount)
+        .input('Type', sql.NVarChar, newTx.type)
+        .input('CategoryName', sql.NVarChar, newTx.category)
+        .input('MonthVal', sql.Int, newTx.month)
+        .input('YearVal', sql.Int, newTx.year)
+        .input('DateStr', sql.NVarChar, newTx.date)
+        .query('INSERT INTO Transactions (Title, Amount, Type, CategoryName, MonthVal, YearVal, DateStr) VALUES (@Title, @Amount, @Type, @CategoryName, @MonthVal, @YearVal, @DateStr)');
+    } catch (e) { console.error(e); }
+  }
+
+  memTransactions.unshift(newTx);
+  res.json({ success: true, data: newTx });
+});
+
+app.delete('/api/transactions/:id', async (req, res) => {
+  const id = parseInt(req.params.id);
+  if (isDbConnected && pool) {
+    try {
+      await pool.request().input('ID', sql.Int, id).query('DELETE FROM Transactions WHERE TransactionID = @ID');
+    } catch (e) { console.error(e); }
+  }
+  memTransactions = memTransactions.filter(t => t.id !== id);
+  res.json({ success: true });
+});
+
+// Categories
+app.get('/api/categories', async (req, res) => {
+  if (isDbConnected && pool) {
+    try {
+      const result = await pool.request().query('SELECT * FROM Categories');
+      if (result.recordset.length > 0) return res.json(result.recordset);
+    } catch (e) { console.error(e); }
+  }
+  res.json(memCategories);
+});
+
+app.post('/api/categories', async (req, res) => {
+  const { name, type } = req.body;
+  const newCat = {
+    id: Date.now(),
+    name: name,
+    type: type || 'Expense',
+    icon: 'fa-shapes',
+    color: '#6366f1',
+    bg: 'rgba(99, 102, 241, 0.2)'
+  };
+  memCategories.push(newCat);
+  res.json({ success: true, data: newCat });
+});
+
+// Loans & Debts
+app.get('/api/loans', async (req, res) => {
+  if (isDbConnected && pool) {
+    try {
+      const result = await pool.request().query('SELECT * FROM LoansAndDebts');
+      if (result.recordset.length > 0) return res.json(result.recordset);
+    } catch (e) { console.error(e); }
+  }
+  res.json(memLoans);
+});
+
+app.post('/api/loans', async (req, res) => {
+  const { title, type, totalAmount, monthlyEMI, outstandingBalance, dueDate } = req.body;
+  const newLoan = {
+    id: Date.now(),
+    title: title,
+    type: type,
+    totalAmount: parseFloat(totalAmount) || 0,
+    monthlyEMI: parseFloat(monthlyEMI) || 0,
+    outstandingBalance: parseFloat(outstandingBalance) || parseFloat(totalAmount) || 0,
+    dueDate: dueDate || '5th of month',
+    isPaidThisMonth: false,
+    icon: 'fa-building-columns',
+    color: '#6366f1',
+    bg: 'rgba(99, 102, 241, 0.2)'
+  };
+  memLoans.push(newLoan);
+  res.json({ success: true, data: newLoan });
+});
+
+app.post('/api/loans/:id/pay-emi', (req, res) => {
+  const id = parseInt(req.params.id);
+  const loan = memLoans.find(l => l.id == id);
+  if (loan) {
+    loan.isPaidThisMonth = true;
+    loan.outstandingBalance = Math.max(0, loan.outstandingBalance - loan.monthlyEMI);
+    
+    // Auto add expense transaction
+    memTransactions.unshift({
+      id: Date.now(),
+      title: `EMI: ${loan.title}`,
+      category: 'Bills & Utilities',
+      icon: 'fa-receipt',
+      bg: 'rgba(99,102,241,0.2)',
+      color: '#6366f1',
+      amount: loan.monthlyEMI,
+      type: 'Expense',
+      month: new Date().getMonth() + 1,
+      year: new Date().getFullYear(),
+      date: 'Today'
+    });
+  }
+  res.json({ success: true, data: loan });
+});
+
+// Income Sources
+app.get('/api/income-sources', async (req, res) => {
+  res.json(memIncome);
+});
+
+app.post('/api/income-sources', (req, res) => {
+  const { title, amount, expectedWindow } = req.body;
+  const newInc = {
+    id: Date.now(),
+    title: title,
+    amount: parseFloat(amount) || 0,
+    expectedWindow: expectedWindow || '1st - 5th of month',
+    isCreditedThisMonth: false,
+    icon: 'fa-briefcase',
+    color: '#34d399',
+    bg: 'rgba(52, 211, 153, 0.2)'
+  };
+  memIncome.push(newInc);
+  res.json({ success: true, data: newInc });
+});
+
+app.post('/api/income-sources/:id/confirm', (req, res) => {
+  const id = parseInt(req.params.id);
+  const inc = memIncome.find(i => i.id == id);
+  if (inc) {
+    inc.isCreditedThisMonth = true;
+    memTransactions.unshift({
+      id: Date.now(),
+      title: `Salary: ${inc.title}`,
+      category: 'Salary & Bonus',
+      icon: 'fa-briefcase',
+      bg: 'rgba(52,211,153,0.2)',
+      color: '#34d399',
+      amount: inc.amount,
+      type: 'Income',
+      month: new Date().getMonth() + 1,
+      year: new Date().getFullYear(),
+      date: 'Today'
+    });
+  }
+  res.json({ success: true, data: inc });
+});
+
+// Vault
+app.get('/api/vault', (req, res) => res.json(memVault));
+app.post('/api/vault', (req, res) => {
+  const { key, value } = req.body;
+  const newItem = { id: Date.now(), key, value };
+  memVault.push(newItem);
+  res.json({ success: true, data: newItem });
+});
+app.delete('/api/vault/:id', (req, res) => {
+  memVault = memVault.filter(v => v.id != req.params.id);
+  res.json({ success: true });
+});
+
+// Catch-all route to serve mobile application UI
+app.get('*', (req, res) => {
+  res.sendFile(path.join(__dirname, 'index.html'));
+});
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+  console.log(`🚀 Personal Expense Tracker Express API Server running on port ${PORT}`);
+});
