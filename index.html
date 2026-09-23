@@ -228,73 +228,74 @@
       display: none;
     }
 
-    @media (max-width: 768px) {
+    @media (max-width: 1024px) {
       body {
-        padding-bottom: 90px;
+        padding-bottom: 90px !important;
       }
 
       .mobile-bottom-bar {
-        display: flex;
-        position: fixed;
-        bottom: 0;
-        left: 0;
-        right: 0;
-        height: 66px;
-        background: var(--nav-bg);
-        backdrop-filter: blur(20px);
-        border-top: 1px solid var(--card-border);
-        justify-content: space-around;
-        align-items: center;
-        padding: 0 4px calc(4px + env(safe-area-inset-bottom));
-        z-index: 9999;
-        box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.5);
+        display: flex !important;
+        position: fixed !important;
+        bottom: 0 !important;
+        left: 0 !important;
+        right: 0 !important;
+        height: 68px !important;
+        background: var(--nav-bg) !important;
+        backdrop-filter: blur(24px) !important;
+        -webkit-backdrop-filter: blur(24px) !important;
+        border-top: 1px solid var(--card-border) !important;
+        justify-content: space-around !important;
+        align-items: center !important;
+        padding: 0 4px calc(6px + env(safe-area-inset-bottom)) !important;
+        z-index: 9999999 !important;
+        box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.6) !important;
       }
 
       .mobile-nav-item {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 3px;
-        color: var(--text-subtle);
-        font-size: 10px;
-        font-weight: 700;
-        cursor: pointer;
-        border: none;
-        background: none;
-        flex: 1;
-        padding: 6px 0;
-        transition: all 0.2s ease;
+        display: flex !important;
+        flex-direction: column !important;
+        align-items: center !important;
+        gap: 3px !important;
+        color: var(--text-subtle) !important;
+        font-size: 10px !important;
+        font-weight: 700 !important;
+        cursor: pointer !important;
+        border: none !important;
+        background: none !important;
+        flex: 1 !important;
+        padding: 6px 0 !important;
+        transition: all 0.2s ease !important;
       }
 
       .mobile-nav-item i {
-        font-size: 18px;
+        font-size: 18px !important;
       }
 
       .mobile-nav-item.active {
-        color: var(--primary);
+        color: var(--primary) !important;
       }
 
       .mobile-nav-add-btn {
-        width: 44px;
-        height: 44px;
-        background: linear-gradient(135deg, var(--primary), #8b5cf6);
-        border-radius: 50%;
-        color: white;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 19px;
-        box-shadow: 0 6px 16px var(--primary-glow);
-        cursor: pointer;
-        transform: translateY(-10px);
-        border: 3px solid var(--header-bg);
+        width: 46px !important;
+        height: 46px !important;
+        background: linear-gradient(135deg, var(--primary), #8b5cf6) !important;
+        border-radius: 50% !important;
+        color: white !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        font-size: 20px !important;
+        box-shadow: 0 6px 18px var(--primary-glow) !important;
+        cursor: pointer !important;
+        transform: translateY(-12px) !important;
+        border: 3px solid var(--header-bg) !important;
       }
 
       .app-nav-bar {
         display: none !important;
       }
       .app-content-wrapper {
-        padding: 16px 14px;
+        padding: 16px 12px !important;
       }
     }
 
@@ -1162,34 +1163,37 @@
         <button class="ios-btn ios-btn-primary" style="width:100%; justify-content:center; padding:14px; margin-top:8px;" onclick="sendGlobalBroadcast()">
           <i class="fa-solid fa-paper-plane"></i> Broadcast Alert Now
         </button>
-    <!-- Mobile Bottom Navigation Bar -->
-    <nav class="mobile-bottom-bar" id="mobileBottomNav" style="display:none;">
-      <button class="mobile-nav-item active" id="mobile-nav-dashboard" onclick="switchTab('dashboard')">
-        <i class="fa-solid fa-house"></i>
-        <span>Home</span>
-      </button>
-      <button class="mobile-nav-item" id="mobile-nav-loans" onclick="switchTab('loans')">
-        <i class="fa-solid fa-hand-holding-dollar"></i>
-        <span>Loans</span>
-      </button>
-      <button class="mobile-nav-add-btn" onclick="openAddModal()">
-        <i class="fa-solid fa-plus"></i>
-      </button>
-      <button class="mobile-nav-item" id="mobile-nav-vault" onclick="switchTab('vault')">
-        <i class="fa-solid fa-vault"></i>
-        <span>Vault</span>
-      </button>
-      <button class="mobile-nav-item" id="mobile-nav-analytics" onclick="switchTab('analytics')">
-        <i class="fa-solid fa-chart-pie"></i>
-        <span>Analytics</span>
-      </button>
-      <button class="mobile-nav-item" id="mobile-nav-profile" onclick="switchTab('profile')">
-        <i class="fa-solid fa-sliders"></i>
-        <span>Settings</span>
-      </button>
-    </nav>
+      </div>
+    </div>
 
   </div>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav class="mobile-bottom-bar" id="mobileBottomNav">
+    <button class="mobile-nav-item active" id="mobile-nav-dashboard" onclick="switchTab('dashboard')">
+      <i class="fa-solid fa-house"></i>
+      <span>Home</span>
+    </button>
+    <button class="mobile-nav-item" id="mobile-nav-loans" onclick="switchTab('loans')">
+      <i class="fa-solid fa-hand-holding-dollar"></i>
+      <span>Loans</span>
+    </button>
+    <button class="mobile-nav-add-btn" onclick="openAddModal()">
+      <i class="fa-solid fa-plus"></i>
+    </button>
+    <button class="mobile-nav-item" id="mobile-nav-vault" onclick="switchTab('vault')">
+      <i class="fa-solid fa-vault"></i>
+      <span>Vault</span>
+    </button>
+    <button class="mobile-nav-item" id="mobile-nav-analytics" onclick="switchTab('analytics')">
+      <i class="fa-solid fa-chart-pie"></i>
+      <span>Analytics</span>
+    </button>
+    <button class="mobile-nav-item" id="mobile-nav-profile" onclick="switchTab('profile')">
+      <i class="fa-solid fa-sliders"></i>
+      <span>Settings</span>
+    </button>
+  </nav>
 
   <script>
     const monthsList = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
