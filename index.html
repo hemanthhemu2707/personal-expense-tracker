@@ -3,7 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Personal Expense Tracker - Perfect Alignment</title>
+  <title>Personal Expense Tracker</title>
+  <link rel="manifest" href="/manifest.json">
+  <meta name="theme-color" content="#4f46e5">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ExpenseTracker">
+  <link rel="apple-touch-icon" href="/icon-192.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -1254,22 +1260,62 @@
       triggerTestNotification('Interval Activated', `Notifications scheduled for ${labelMap[val]}.`);
     }
 
-    function requestBrowserNotificationPermission() {
+    function urlBase64ToUint8Array(base64String) {
+      const padding = '='.repeat((4 - base64String.length % 4) % 4);
+      const base64 = (base64String + padding).replace(/\-/g, '+').replace(/_/g, '/');
+      const rawData = window.atob(base64);
+      const outputArray = new Uint8Array(rawData.length);
+      for (let i = 0; i < rawData.length; ++i) {
+        outputArray[i] = rawData.charCodeAt(i);
+      }
+      return outputArray;
+    }
+
+    async function requestBrowserNotificationPermission() {
       if (!("Notification" in window)) {
-        showIOSAlert("Not Supported", "Native desktop notifications are not supported in this browser.");
+        showIOSAlert("Not Supported", "Web Push Notifications are not supported in this browser.");
         return;
       }
-      Notification.requestPermission().then(permission => {
-        if (permission === "granted") {
-          new Notification("Desktop Popups Enabled 🔔", {
-            body: "You will now receive native system notifications across all devices!",
-            icon: "https://cdn-icons-png.flaticon.com/512/3135/3135715.png"
-          });
-          showIOSAlert("Permission Granted!", "Native desktop notifications are now active!");
-        } else {
-          showIOSAlert("Permission Blocked", "Please enable notification permissions in your browser settings.");
+
+      const permission = await Notification.requestPermission();
+      if (permission !== "granted") {
+        showIOSAlert("Permission Blocked", "Please enable notification permissions in your device settings.");
+        return;
+      }
+
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+      const isStandalone = window.navigator.standalone || window.matchMedia('(display-mode: standalone)').matches;
+
+      if (isIOS && !isStandalone) {
+        showIOSAlert(
+          "📲 iPhone Lock Screen Setup",
+          "For notifications on your iPhone LOCK SCREEN:\n\n1. Tap the Share icon [↑] in Safari.\n2. Tap 'Add to Home Screen'.\n3. Open Expense Tracker from your Home Screen to get lock screen alerts!",
+          "fa-mobile-screen-button"
+        );
+      }
+
+      if ('serviceWorker' in navigator) {
+        try {
+          const reg = await navigator.serviceWorker.ready;
+          const res = await fetch('/api/push/vapid-public-key');
+          const data = await res.json();
+          if (data.publicKey) {
+            const sub = await reg.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: urlBase64ToUint8Array(data.publicKey)
+            });
+            await fetch('/api/push/subscribe', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(sub)
+            });
+            showIOSAlert("Lock Screen Push Active! 🔔", "This device is registered for iOS lock screen notifications.");
+          }
+        } catch(e) {
+          console.log('Push subscription notice:', e);
+          showIOSAlert("Notifications Enabled 🔔", "Native desktop & app alerts are now active.");
         }
-      });
+      }
     }
 
     function openBroadcastModal() {
@@ -2177,6 +2223,16 @@
     }
 
     // Boot
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').then(reg => {
+          console.log('✅ Service Worker registered with scope:', reg.scope);
+        }).catch(err => {
+          console.log('⚠️ Service Worker registration failed:', err);
+        });
+      });
+    }
+
     checkSavedSession();
     renderTransactions();
     renderCategories();

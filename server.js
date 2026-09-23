@@ -338,6 +338,56 @@ app.delete('/api/vault/:id', (req, res) => {
   res.json({ success: true });
 });
 
+const webpush = require('web-push');
+
+// Dynamic VAPID Key Generation for Apple APNs & Web Push
+let vapidKeys = {
+  publicKey: '',
+  privateKey: ''
+};
+
+try {
+  vapidKeys = webpush.generateVAPIDKeys();
+} catch(e) {
+  console.log('VAPID key init error:', e);
+}
+
+if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
+  vapidKeys.publicKey = process.env.VAPID_PUBLIC_KEY;
+  vapidKeys.privateKey = process.env.VAPID_PRIVATE_KEY;
+}
+
+try {
+  webpush.setVapidDetails(
+    'mailto:hemanth944821@gmail.com',
+    vapidKeys.publicKey,
+    vapidKeys.privateKey
+  );
+} catch(e) {
+  console.log('webpush details set error:', e);
+}
+
+let pushSubscriptions = [];
+
+// Get VAPID Public Key for client browser PushManager subscription
+app.get('/api/push/vapid-public-key', (req, res) => {
+  res.json({ publicKey: vapidKeys.publicKey });
+});
+
+// Save client Push Subscription
+app.post('/api/push/subscribe', (req, res) => {
+  const subscription = req.body;
+  if (subscription && subscription.endpoint) {
+    const exists = pushSubscriptions.some(s => s.endpoint === subscription.endpoint);
+    if (!exists) {
+      pushSubscriptions.push(subscription);
+    }
+    res.status(201).json({ success: true, count: pushSubscriptions.length });
+  } else {
+    res.status(400).json({ error: 'Invalid subscription object' });
+  }
+});
+
 // Global Broadcast Notifications Store
 let memNotifications = [
   {
@@ -349,7 +399,7 @@ let memNotifications = [
   }
 ];
 
-// Broadcast notification to all connected systems
+// Broadcast notification to all connected systems & iPhone Lock Screens
 app.post('/api/notifications/broadcast', (req, res) => {
   const { title, body, sender } = req.body;
   const newNotif = {
@@ -360,11 +410,25 @@ app.post('/api/notifications/broadcast', (req, res) => {
     sender: sender || 'User'
   };
   memNotifications.push(newNotif);
-  // Keep only last 50 notifications in memory
   if (memNotifications.length > 50) {
     memNotifications.shift();
   }
-  res.json({ success: true, data: newNotif });
+
+  // Send real Web Push payload to all registered Service Workers (iPhone lock screens & desktop OS)
+  const pushPayload = JSON.stringify({
+    title: newNotif.title,
+    body: newNotif.body,
+    icon: '/icon-192.png',
+    timestamp: newNotif.timestamp
+  });
+
+  pushSubscriptions.forEach(sub => {
+    webpush.sendNotification(sub, pushPayload).catch(err => {
+      console.log('Web push delivery notice:', err.statusCode || err.message);
+    });
+  });
+
+  res.json({ success: true, data: newNotif, activePushSubscribers: pushSubscriptions.length });
 });
 
 // Poll unread notifications since given timestamp
