@@ -338,7 +338,47 @@ app.delete('/api/vault/:id', (req, res) => {
   res.json({ success: true });
 });
 
-// Catch-all route to serve mobile application UI
+// Global Broadcast Notifications Store
+let memNotifications = [
+  {
+    id: 1,
+    title: 'System Initialized',
+    body: 'Personal Expense Tracker connected to MonsterASP MSSQL.',
+    timestamp: Date.now() - 300000,
+    sender: 'System'
+  }
+];
+
+// Broadcast notification to all connected systems
+app.post('/api/notifications/broadcast', (req, res) => {
+  const { title, body, sender } = req.body;
+  const newNotif = {
+    id: Date.now(),
+    title: title || 'Global Alert',
+    body: body || 'Broadcast message received from server.',
+    timestamp: Date.now(),
+    sender: sender || 'User'
+  };
+  memNotifications.push(newNotif);
+  // Keep only last 50 notifications in memory
+  if (memNotifications.length > 50) {
+    memNotifications.shift();
+  }
+  res.json({ success: true, data: newNotif });
+});
+
+// Poll unread notifications since given timestamp
+app.get('/api/notifications/poll', (req, res) => {
+  const since = parseInt(req.query.since) || 0;
+  const newNotifs = memNotifications.filter(n => n.timestamp > since);
+  res.json({
+    success: true,
+    serverTime: Date.now(),
+    notifications: newNotifs
+  });
+});
+
+// Catch-all route to serve application UI
 app.get('*', (req, res) => {
   res.sendFile(path.join(__dirname, 'index.html'));
 });
