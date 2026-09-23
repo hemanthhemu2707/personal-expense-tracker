@@ -876,11 +876,15 @@
               <div class="form-group">
                 <label class="form-label">Notification Interval</label>
                 <select id="notif-interval-select" class="form-select" onchange="changeNotifInterval(this.value)">
-                  <option value="1">Every 1 Minute (Testing Mode)</option>
-                  <option value="5">Every 5 Minutes</option>
-                  <option value="15">Every 15 Minutes</option>
-                  <option value="60" selected>Every 1 Hour</option>
-                  <option value="1440">Daily (9:00 PM)</option>
+                  <option value="2">⚡ Every 2 Seconds (Ultra Fast Test)</option>
+                  <option value="5">⚡ Every 5 Seconds (Fast Test)</option>
+                  <option value="10">⚡ Every 10 Seconds</option>
+                  <option value="30">⏱️ Every 30 Seconds</option>
+                  <option value="60">⏱️ Every 1 Minute</option>
+                  <option value="300"> Every 5 Minutes</option>
+                  <option value="900"> Every 15 Minutes</option>
+                  <option value="3600" selected> Every 1 Hour</option>
+                  <option value="86400"> Daily (24 Hours)</option>
                 </select>
               </div>
 
@@ -2455,17 +2459,35 @@
 
     function initScheduledReminderEngine() {
       if (notifIntervalTimer) clearInterval(notifIntervalTimer);
-      const intervalMinutes = parseInt(localStorage.getItem('notif_interval_min')) || 60;
-      const intervalMs = intervalMinutes * 60 * 1000;
+
+      const intervalSec = parseInt(localStorage.getItem('notif_interval_sec')) || 3600;
+      const intervalMs = intervalSec * 1000;
+
+      const selEl = document.getElementById('notif-interval-select');
+      if (selEl) selEl.value = String(intervalSec);
 
       const tickerEl = document.getElementById('notif-ticker-status');
       if (tickerEl) {
-        tickerEl.innerText = `Active Interval: Every ${intervalMinutes === 1 ? '1 Minute (Testing Mode)' : intervalMinutes + ' Minutes'}`;
+        let label = `Every ${intervalSec} Seconds (Ultra Fast Test Mode)`;
+        if (intervalSec >= 60 && intervalSec < 3600) {
+          label = `Every ${Math.floor(intervalSec / 60)} Minute(s)`;
+        } else if (intervalSec >= 3600) {
+          label = `Every ${Math.floor(intervalSec / 3600)} Hour(s)`;
+        }
+        tickerEl.innerText = `Active Notification Interval: ${label}`;
       }
 
       notifIntervalTimer = setInterval(() => {
         pollServerNotifications();
         checkDueConfirmations();
+
+        // For fast test modes (interval <= 60 seconds), ALWAYS fire audio chime & top banner alert on every tick!
+        if (intervalSec <= 60) {
+          triggerTestNotification(
+            "⏰ Scheduled Expense Alert",
+            `[${intervalSec}s Auto Chime] Time to record daily expenses & track budget status!`
+          );
+        }
       }, intervalMs);
     }
 
@@ -2483,9 +2505,18 @@
     }
 
     function changeNotifInterval(val) {
-      localStorage.setItem('notif_interval_min', val);
+      const intervalSec = parseInt(val) || 60;
+      localStorage.setItem('notif_interval_sec', intervalSec);
       initScheduledReminderEngine();
-      triggerTestNotification('Frequency Updated', `Alert interval set to every ${val} minute(s).`);
+
+      let label = `${intervalSec} second(s)`;
+      if (intervalSec >= 60 && intervalSec < 3600) {
+        label = `${Math.floor(intervalSec / 60)} minute(s)`;
+      } else if (intervalSec >= 3600) {
+        label = `${Math.floor(intervalSec / 3600)} hour(s)`;
+      }
+
+      triggerTestNotification('Frequency Updated ⚡', `Alert timer interval set to every ${label}!`);
     }
 
     document.addEventListener('visibilitychange', () => {
