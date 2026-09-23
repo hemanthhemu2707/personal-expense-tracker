@@ -492,7 +492,10 @@
           <div class="view-pane" id="view-dashboard">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
               <div>
-            <!-- Persistent Due Confirmation Alert Banner -->
+                <span style="font-size:11px; color:var(--text-muted);">Welcome back,</span>
+                <h3 style="font-size:16px; font-weight:800; color:var(--text-main);" id="user-display-name">+91 9876543210</h3>
+              </div>
+            </div>
             <div id="due-confirmations-banner" style="display:none; background:rgba(245, 158, 11, 0.15); border:1px solid rgba(245, 158, 11, 0.3); border-radius:18px; padding:14px; margin-bottom:16px;">
               <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
                 <div style="display:flex; align-items:center; gap:8px;">
@@ -1070,8 +1073,10 @@
     function checkSavedSession() {
       const savedUser = localStorage.getItem('user_session');
       if (savedUser) {
-        document.getElementById('user-display-name').innerText = savedUser;
-        document.getElementById('profile-username').innerText = savedUser;
+        const elUser = document.getElementById('user-display-name');
+        if (elUser) elUser.innerText = savedUser;
+        const elProf = document.getElementById('profile-username');
+        if (elProf) elProf.innerText = savedUser;
         document.getElementById('appBottomNav').style.display = 'flex';
         switchTab('dashboard');
       }
@@ -1082,8 +1087,10 @@
       if (!idInput.trim()) return;
 
       localStorage.setItem('user_session', idInput);
-      document.getElementById('user-display-name').innerText = idInput;
-      document.getElementById('profile-username').innerText = idInput;
+      const elUser = document.getElementById('user-display-name');
+      if (elUser) elUser.innerText = idInput;
+      const elProf = document.getElementById('profile-username');
+      if (elProf) elProf.innerText = idInput;
       document.getElementById('appBottomNav').style.display = 'flex';
       switchTab('dashboard');
       triggerTestNotification('Session Saved', `Logged in as ${idInput}`);
