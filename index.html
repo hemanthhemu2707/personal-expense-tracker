@@ -853,6 +853,14 @@
                 <button class="ios-btn" style="width:100%; justify-content:center; padding:14px; background:rgba(99,102,241,0.15); border-color:var(--primary); color:var(--primary);" onclick="requestBrowserNotificationPermission()">
                   <i class="fa-solid fa-bell"></i> 🔔 Enable Lock Screen & Desktop Push
                 </button>
+
+                <button class="ios-btn" style="width:100%; justify-content:center; padding:14px; background:rgba(16, 185, 129, 0.15); border-color:#34d399; color:#34d399;" onclick="testDirectPush()">
+                  <i class="fa-solid fa-paper-plane"></i> 🧪 Test Direct iOS Push (App Closed)
+                </button>
+
+                <button class="ios-btn" style="width:100%; justify-content:center; padding:14px; background:rgba(245, 158, 11, 0.15); border-color:#f59e0b; color:#f59e0b;" onclick="showIOSSettingsHelp()">
+                  <i class="fa-solid fa-sliders"></i> 📲 iPhone Lock Screen Checklist
+                </button>
               </div>
             </div>
 
@@ -1450,6 +1458,37 @@
           showIOSAlert("Notifications Enabled 🔔", "Native desktop & app alerts are now active.");
         }
       }
+    }
+
+    async function testDirectPush() {
+      try {
+        showIOSAlert("Sending Direct APNs Push...", "Contacting push server to trigger immediate Lock Screen notification...", "fa-paper-plane");
+        const res = await fetch('/api/push/test', { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+          showIOSAlert(
+            "Lock Screen Push Sent! 🔔",
+            `${data.message}\n\n📲 NOW: Close the app completely or lock your iPhone!\nThe push notification will appear on your lock screen within 2-5 seconds.`,
+            "fa-circle-check"
+          );
+        } else {
+          showIOSAlert(
+            "Push Subscription Required",
+            `${data.message}\n\nPlease click "Enable Lock Screen & Desktop Push" first to register this device.`,
+            "fa-triangle-exclamation"
+          );
+        }
+      } catch(e) {
+        showIOSAlert("Push Test Error", "Failed to connect to push server: " + e.message, "fa-circle-exclamation");
+      }
+    }
+
+    function showIOSSettingsHelp() {
+      showIOSAlert(
+        "📲 iPhone Lock Screen Checklist",
+        "To ensure notifications appear on your Lock Screen 24/7 when the app is CLOSED:\n\n1. Open iPhone 'Settings' -> 'Notifications'\n2. Find 'Expense Tracker'\n3. Turn ON 'Allow Notifications'\n4. Check 'Lock Screen', 'Notification Center', and 'Banners'\n5. Turn ON 'Sounds' & 'Badges'",
+        "fa-sliders"
+      );
     }
 
     function openBroadcastModal() {

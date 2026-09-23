@@ -30,6 +30,8 @@ self.addEventListener('push', (event) => {
     vibrate: [200, 100, 200],
     tag: 'expense-tracker-push-' + Date.now(),
     renotify: true,
+    requireInteraction: true,
+    silent: false,
     data: {
       url: '/'
     }

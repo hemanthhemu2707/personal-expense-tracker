@@ -418,6 +418,84 @@ let memNotifications = [
   }
 ];
 
+const pushOptions = {
+  headers: {
+    'apns-push-type': 'alert',
+    'apns-priority': '10'
+  },
+  TTL: 86400,
+  urgency: 'high'
+};
+
+// Direct Diagnostic iOS Push Test Endpoint
+app.post('/api/push/test', async (req, res) => {
+  const pushPayload = JSON.stringify({
+    title: '🍎 Apple Lock Screen Push Test',
+    body: 'If you see this notification on your iPhone Lock Screen while the app is CLOSED, 24/7 Push is working perfectly!',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    timestamp: Date.now(),
+    url: '/'
+  });
+
+  let allSubs = [...pushSubscriptions];
+
+  if (isDbConnected && pool) {
+    try {
+      const result = await pool.request().query('SELECT Endpoint, P256dh, Auth FROM PushSubscriptions');
+      result.recordset.forEach(row => {
+        if (!allSubs.some(s => s.endpoint === row.Endpoint)) {
+          allSubs.push({
+            endpoint: row.Endpoint,
+            keys: {
+              p256dh: row.P256dh,
+              auth: row.Auth
+            }
+          });
+        }
+      });
+    } catch(e) {
+      console.log('MSSQL fetch push subs notice:', e.message);
+    }
+  }
+
+  if (allSubs.length === 0) {
+    return res.json({
+      success: false,
+      message: 'No active push subscriptions found on server. Please click "Enable Push Notifications" in the app profile first.',
+      subCount: 0
+    });
+  }
+
+  let successCount = 0;
+  let failures = [];
+
+  const promises = allSubs.map(sub => {
+    return webpush.sendNotification(sub, pushPayload, pushOptions)
+      .then(resVal => {
+        successCount++;
+        return { status: resVal.statusCode || 201 };
+      })
+      .catch(err => {
+        failures.push({
+          status: err.statusCode || 500,
+          endpoint: sub.endpoint.substring(0, 30) + '...',
+          message: err.message
+        });
+      });
+  });
+
+  await Promise.all(promises);
+
+  res.json({
+    success: successCount > 0,
+    message: `Test Push sent to ${allSubs.length} registered device(s). Sent: ${successCount}, Failed: ${failures.length}`,
+    subCount: allSubs.length,
+    successCount,
+    failures
+  });
+});
+
 // Broadcast notification to all connected systems & iPhone Lock Screens
 app.post('/api/notifications/broadcast', async (req, res) => {
   const { title, body, sender } = req.body;
@@ -438,6 +516,7 @@ app.post('/api/notifications/broadcast', async (req, res) => {
     title: newNotif.title,
     body: newNotif.body,
     icon: '/icon-192.png',
+    badge: '/icon-192.png',
     timestamp: newNotif.timestamp
   });
 
@@ -464,7 +543,7 @@ app.post('/api/notifications/broadcast', async (req, res) => {
   }
 
   allSubs.forEach(sub => {
-    webpush.sendNotification(sub, pushPayload).catch(err => {
+    webpush.sendNotification(sub, pushPayload, pushOptions).catch(err => {
       console.log('Web push delivery notice:', err.statusCode || err.message);
     });
   });
