@@ -861,6 +861,10 @@
                 <button class="ios-btn" style="width:100%; justify-content:center; padding:14px; background:rgba(245, 158, 11, 0.15); border-color:#f59e0b; color:#f59e0b;" onclick="showIOSSettingsHelp()">
                   <i class="fa-solid fa-sliders"></i> 📲 iPhone Lock Screen Checklist
                 </button>
+
+                <button class="ios-btn" style="width:100%; justify-content:center; padding:14px; background:rgba(168, 85, 247, 0.15); border-color:#a855f7; color:#a855f7;" onclick="testSoundAndBanner()">
+                  <i class="fa-solid fa-volume-high"></i> 🔊 Test In-App Sound & Audio Chime
+                </button>
               </div>
             </div>
 
@@ -2376,7 +2380,54 @@
       );
     }
 
+    let audioCtx = null;
+    function playNotificationChime() {
+      try {
+        const AudioCtxClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtxClass) return;
+        if (!audioCtx) audioCtx = new AudioCtxClass();
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+
+        const now = audioCtx.currentTime;
+        
+        // High Tone (E5)
+        const osc1 = audioCtx.createOscillator();
+        const gain1 = audioCtx.createGain();
+        osc1.type = 'sine';
+        osc1.frequency.setValueAtTime(659.25, now);
+        gain1.gain.setValueAtTime(0.2, now);
+        gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+        osc1.connect(gain1);
+        gain1.connect(audioCtx.destination);
+        osc1.start(now);
+        osc1.stop(now + 0.35);
+
+        // Higher Chime Tone (A5)
+        const osc2 = audioCtx.createOscillator();
+        const gain2 = audioCtx.createGain();
+        osc2.type = 'sine';
+        osc2.frequency.setValueAtTime(880, now + 0.12);
+        gain2.gain.setValueAtTime(0.25, now + 0.12);
+        gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+        osc2.connect(gain2);
+        gain2.connect(audioCtx.destination);
+        osc2.start(now + 0.12);
+        osc2.stop(now + 0.55);
+      } catch (e) {
+        console.log('Audio chime error:', e);
+      }
+    }
+
+    function testSoundAndBanner() {
+      triggerTestNotification("🔊 In-App Audio Alert Active", "Sound chime and top banner notification system tested successfully.");
+    }
+
     function triggerTestNotification(title, body) {
+      // 0. Play Web Audio API Chime Sound
+      playNotificationChime();
+
       // 1. Show sticky top toast notification banner
       const banner = document.getElementById('notifBanner');
       const tEl = document.getElementById('notifTitle');
@@ -2398,6 +2449,51 @@
         } catch(e) { console.log('Desktop notification error:', e); }
       }
     }
+
+    let lastNotifPollTime = Date.now();
+    let notifIntervalTimer = null;
+
+    function initScheduledReminderEngine() {
+      if (notifIntervalTimer) clearInterval(notifIntervalTimer);
+      const intervalMinutes = parseInt(localStorage.getItem('notif_interval_min')) || 60;
+      const intervalMs = intervalMinutes * 60 * 1000;
+
+      const tickerEl = document.getElementById('notif-ticker-status');
+      if (tickerEl) {
+        tickerEl.innerText = `Active Interval: Every ${intervalMinutes === 1 ? '1 Minute (Testing Mode)' : intervalMinutes + ' Minutes'}`;
+      }
+
+      notifIntervalTimer = setInterval(() => {
+        pollServerNotifications();
+        checkDueConfirmations();
+      }, intervalMs);
+    }
+
+    async function pollServerNotifications() {
+      try {
+        const res = await fetch(`/api/notifications/poll?since=${lastNotifPollTime}`);
+        const data = await res.json();
+        if (data.success && data.notifications && data.notifications.length > 0) {
+          data.notifications.forEach(n => {
+            triggerTestNotification(n.title, n.body);
+          });
+          lastNotifPollTime = data.serverTime || Date.now();
+        }
+      } catch(e) {}
+    }
+
+    function changeNotifInterval(val) {
+      localStorage.setItem('notif_interval_min', val);
+      initScheduledReminderEngine();
+      triggerTestNotification('Frequency Updated', `Alert interval set to every ${val} minute(s).`);
+    }
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        pollServerNotifications();
+        checkDueConfirmations();
+      }
+    });
 
     // Boot
     if ('serviceWorker' in navigator) {
@@ -2436,6 +2532,7 @@
     renderMonthChips();
     updateAnalyticsFilter();
     checkDueConfirmations();
+    initScheduledReminderEngine();
   </script>
 </body>
 </html>
