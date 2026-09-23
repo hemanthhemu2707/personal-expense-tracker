@@ -128,6 +128,17 @@ async function initDB() {
           DetailValue NVARCHAR(500) NOT NULL
         );
       END
+
+      IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'PushSubscriptions')
+      BEGIN
+        CREATE TABLE PushSubscriptions (
+          SubscriptionID INT IDENTITY(1,1) PRIMARY KEY,
+          Endpoint NVARCHAR(MAX) NOT NULL,
+          P256dh NVARCHAR(MAX),
+          Auth NVARCHAR(MAX),
+          CreatedAt DATETIME DEFAULT GETDATE()
+        );
+      END
     `);
     console.log('✅ MSSQL Database Schema Initialized');
   } catch (err) {
@@ -374,13 +385,32 @@ app.get('/api/push/vapid-public-key', (req, res) => {
   res.json({ publicKey: vapidKeys.publicKey });
 });
 
-// Save client Push Subscription
-app.post('/api/push/subscribe', (req, res) => {
+// Save client Push Subscription (Memory + MonsterASP MSSQL DB)
+app.post('/api/push/subscribe', async (req, res) => {
   const subscription = req.body;
   if (subscription && subscription.endpoint) {
     const exists = pushSubscriptions.some(s => s.endpoint === subscription.endpoint);
     if (!exists) {
       pushSubscriptions.push(subscription);
+    }
+
+    if (isDbConnected && pool) {
+      try {
+        const p256dh = subscription.keys ? subscription.keys.p256dh : '';
+        const auth = subscription.keys ? subscription.keys.auth : '';
+        await pool.request()
+          .input('Endpoint', sql.NVarChar, subscription.endpoint)
+          .input('P256dh', sql.NVarChar, p256dh)
+          .input('Auth', sql.NVarChar, auth)
+          .query(`
+            IF NOT EXISTS (SELECT * FROM PushSubscriptions WHERE Endpoint = @Endpoint)
+            BEGIN
+              INSERT INTO PushSubscriptions (Endpoint, P256dh, Auth) VALUES (@Endpoint, @P256dh, @Auth);
+            END
+          `);
+      } catch(e) {
+        console.log('MSSQL push sub save notice:', e.message);
+      }
     }
     res.status(201).json({ success: true, count: pushSubscriptions.length });
   } else {
@@ -400,7 +430,7 @@ let memNotifications = [
 ];
 
 // Broadcast notification to all connected systems & iPhone Lock Screens
-app.post('/api/notifications/broadcast', (req, res) => {
+app.post('/api/notifications/broadcast', async (req, res) => {
   const { title, body, sender } = req.body;
   const newNotif = {
     id: Date.now(),
@@ -422,13 +452,35 @@ app.post('/api/notifications/broadcast', (req, res) => {
     timestamp: newNotif.timestamp
   });
 
-  pushSubscriptions.forEach(sub => {
+  // Combine memory + MSSQL database subscriptions
+  let allSubs = [...pushSubscriptions];
+
+  if (isDbConnected && pool) {
+    try {
+      const result = await pool.request().query('SELECT Endpoint, P256dh, Auth FROM PushSubscriptions');
+      result.recordset.forEach(row => {
+        if (!allSubs.some(s => s.endpoint === row.Endpoint)) {
+          allSubs.push({
+            endpoint: row.Endpoint,
+            keys: {
+              p256dh: row.P256dh,
+              auth: row.Auth
+            }
+          });
+        }
+      });
+    } catch(e) {
+      console.log('MSSQL fetch push subs notice:', e.message);
+    }
+  }
+
+  allSubs.forEach(sub => {
     webpush.sendNotification(sub, pushPayload).catch(err => {
       console.log('Web push delivery notice:', err.statusCode || err.message);
     });
   });
 
-  res.json({ success: true, data: newNotif, activePushSubscribers: pushSubscriptions.length });
+  res.json({ success: true, data: newNotif, activePushSubscribers: allSubs.length });
 });
 
 // Poll unread notifications since given timestamp
