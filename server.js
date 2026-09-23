@@ -351,22 +351,11 @@ app.delete('/api/vault/:id', (req, res) => {
 
 const webpush = require('web-push');
 
-// Dynamic VAPID Key Generation for Apple APNs & Web Push
-let vapidKeys = {
-  publicKey: '',
-  privateKey: ''
+// Permanent Static VAPID Keys for Apple APNs & Web Push (Never resets on serverless restarts)
+const vapidKeys = {
+  publicKey: process.env.VAPID_PUBLIC_KEY || 'BGE1O3V2cbROX7KC4cEfZgdtbXMwvB7OxtAy3r5DS5n1nCkKjC85f-64HGi3q_FGRSeHOePhUvumvwW7GqLvrnc',
+  privateKey: process.env.VAPID_PRIVATE_KEY || 'mxtHDzX1fD0J0XcOZ7BSgrrSCzqRn4wWeuy8ujYAnMM'
 };
-
-try {
-  vapidKeys = webpush.generateVAPIDKeys();
-} catch(e) {
-  console.log('VAPID key init error:', e);
-}
-
-if (process.env.VAPID_PUBLIC_KEY && process.env.VAPID_PRIVATE_KEY) {
-  vapidKeys.publicKey = process.env.VAPID_PUBLIC_KEY;
-  vapidKeys.privateKey = process.env.VAPID_PRIVATE_KEY;
-}
 
 try {
   webpush.setVapidDetails(
@@ -375,7 +364,7 @@ try {
     vapidKeys.privateKey
   );
 } catch(e) {
-  console.log('webpush details set error:', e);
+  console.log('webpush details set notice:', e);
 }
 
 let pushSubscriptions = [];
