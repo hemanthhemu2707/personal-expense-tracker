@@ -421,11 +421,73 @@ let memNotifications = [
 const pushOptions = {
   headers: {
     'apns-push-type': 'alert',
-    'apns-priority': '10'
+    'apns-priority': '10',
+    'apns-expiration': '0'
   },
   TTL: 86400,
   urgency: 'high'
 };
+
+// Vercel 24/7 Cloud Background Push Cron Endpoint (Runs automatically every minute)
+app.all('/api/push/cron', async (req, res) => {
+  const pushPayload = JSON.stringify({
+    title: '🔔 Expense Tracker Reminder',
+    body: 'Daily Expense Alert: Log your daily entries & review your budget status!',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    timestamp: Date.now(),
+    url: '/'
+  });
+
+  let allSubs = [...pushSubscriptions];
+
+  if (isDbConnected && pool) {
+    try {
+      const result = await pool.request().query('SELECT Endpoint, P256dh, Auth FROM PushSubscriptions');
+      result.recordset.forEach(row => {
+        if (!allSubs.some(s => s.endpoint === row.Endpoint)) {
+          allSubs.push({
+            endpoint: row.Endpoint,
+            keys: {
+              p256dh: row.P256dh,
+              auth: row.Auth
+            }
+          });
+        }
+      });
+    } catch(e) {
+      console.log('MSSQL fetch push subs notice:', e.message);
+    }
+  }
+
+  if (allSubs.length === 0) {
+    return res.json({ success: false, message: 'No registered push devices in DB yet.' });
+  }
+
+  let sentCount = 0;
+  let failures = [];
+
+  const promises = allSubs.map(sub => {
+    return webpush.sendNotification(sub, pushPayload, pushOptions)
+      .then(() => { sentCount++; })
+      .catch(err => {
+        failures.push({
+          endpoint: sub.endpoint.substring(0, 30) + '...',
+          error: err.message || err.statusCode
+        });
+      });
+  });
+
+  await Promise.all(promises);
+
+  res.json({
+    success: sentCount > 0,
+    message: `Vercel 24/7 Cloud Cron executed. Sent push to ${sentCount}/${allSubs.length} device(s).`,
+    sentCount,
+    totalSubs: allSubs.length,
+    failures
+  });
+});
 
 // Direct Diagnostic iOS Push Test Endpoint
 app.post('/api/push/test', async (req, res) => {

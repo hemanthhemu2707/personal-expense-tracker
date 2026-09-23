@@ -865,6 +865,10 @@
                 <button class="ios-btn" style="width:100%; justify-content:center; padding:14px; background:rgba(168, 85, 247, 0.15); border-color:#a855f7; color:#a855f7;" onclick="testSoundAndBanner()">
                   <i class="fa-solid fa-volume-high"></i> 🔊 Test In-App Sound & Audio Chime
                 </button>
+
+                <button class="ios-btn" style="width:100%; justify-content:center; padding:14px; background:rgba(236, 72, 153, 0.15); border-color:#ec4899; color:#ec4899;" onclick="triggerServerCloudPush()">
+                  <i class="fa-solid fa-cloud-bolt"></i> 🚀 Trigger Cloud Push (Lock Screen Test)
+                </button>
               </div>
             </div>
 
@@ -1497,6 +1501,29 @@
         "To ensure notifications appear on your Lock Screen 24/7 when the app is CLOSED:\n\n1. Open iPhone 'Settings' -> 'Notifications'\n2. Find 'Expense Tracker'\n3. Turn ON 'Allow Notifications'\n4. Check 'Lock Screen', 'Notification Center', and 'Banners'\n5. Turn ON 'Sounds' & 'Badges'",
         "fa-sliders"
       );
+    }
+
+    async function triggerServerCloudPush() {
+      try {
+        showIOSAlert("Dispatching Cloud Push...", "Vercel 24/7 Cloud is sending Web Push to Apple APNs...\n\nLOCK YOUR IPHONE NOW!", "fa-cloud-bolt");
+        const res = await fetch('/api/push/cron');
+        const data = await res.json();
+        if (data.success) {
+          showIOSAlert(
+            "Cloud Push Sent! 🔒",
+            `${data.message}\n\n📲 NOW: Lock your iPhone or swipe away the app!\nThe notification banner & sound will arrive on your lock screen in 2-5 seconds.`,
+            "fa-circle-check"
+          );
+        } else {
+          showIOSAlert(
+            "Push Subscription Notice",
+            `${data.message}\n\nPlease click "Enable Lock Screen & Desktop Push" first to register this device.`,
+            "fa-triangle-exclamation"
+          );
+        }
+      } catch(e) {
+        showIOSAlert("Push Error", "Cloud push failed: " + e.message, "fa-circle-exclamation");
+      }
     }
 
     function openBroadcastModal() {
