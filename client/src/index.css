@@ -206,24 +206,24 @@ body {
 .ios-floating-dock {
   position: fixed;
   bottom: 18px;
-  left: 20px;
-  right: 20px;
-  max-width: 460px;
+  left: 16px;
+  right: 16px;
+  max-width: 440px;
   margin: 0 auto;
-  height: 66px;
-  background: var(--ios-glass-nav);
-  backdrop-filter: blur(30px) saturate(190%);
-  -webkit-backdrop-filter: blur(30px) saturate(190%);
-  border: 1px solid var(--ios-border-highlight);
+  height: 68px;
+  background: rgba(12, 17, 29, 0.85);
+  backdrop-filter: blur(30px) saturate(200%);
+  -webkit-backdrop-filter: blur(30px) saturate(200%);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 36px;
   display: flex;
   align-items: center;
   justify-content: space-around;
-  padding: 0 10px;
+  padding: 0 8px;
   z-index: 1040;
   box-shadow: 
-    inset 0 1px 1px 0 rgba(255, 255, 255, 0.2),
-    0 16px 36px rgba(0, 0, 0, 0.5);
+    inset 0 1px 1px 0 rgba(255, 255, 255, 0.25),
+    0 16px 40px rgba(0, 0, 0, 0.65);
 }
 
 .ios-dock-btn {
@@ -237,11 +237,12 @@ body {
   font-size: 10px;
   font-weight: 700;
   letter-spacing: -0.01em;
-  padding: 6px 14px;
+  padding: 6px 10px;
   border-radius: 20px;
   transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   cursor: pointer;
   position: relative;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .ios-dock-btn:active {
@@ -255,7 +256,7 @@ body {
 .ios-dock-btn.active::after {
   content: '';
   position: absolute;
-  bottom: 2px;
+  bottom: 1px;
   width: 4px;
   height: 4px;
   background: var(--ios-green);
@@ -263,13 +264,38 @@ body {
   box-shadow: 0 0 8px var(--ios-green);
 }
 
+/* Central Hero FAB inside Bottom Nav */
+.ios-dock-center-fab {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #30d158 0%, #16a34a 100%);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 3.5px solid #070a13;
+  margin-top: -24px;
+  box-shadow: 0 8px 24px rgba(48, 209, 88, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.2s ease;
+  flex-shrink: 0;
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
+}
+
+.ios-dock-center-fab:active {
+  transform: scale(0.88);
+  box-shadow: 0 4px 14px rgba(48, 209, 88, 0.4);
+}
+
 /* ============================================================================
-   iOS FLOATING ACTION BUTTON (+)
+   iOS FLOATING ACTION BUTTON (+) (Desktop Only to avoid mobile bottom dock overlap)
    ============================================================================ */
 .ios-fab {
   position: fixed;
-  bottom: 96px;
-  right: 22px;
+  bottom: 30px;
+  right: 30px;
   width: 58px;
   height: 58px;
   border-radius: 50%;
@@ -294,10 +320,9 @@ body {
   transform: scale(0.92);
 }
 
-@media (min-width: 992px) {
+@media (max-width: 991px) {
   .ios-fab {
-    bottom: 30px;
-    right: 30px;
+    display: none !important;
   }
 }
 
@@ -389,10 +414,17 @@ body {
   background: rgba(255, 255, 255, 0.05);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: 18px;
-  padding: 12px 8px;
+  padding: 10px 6px;
   text-align: center;
   cursor: pointer;
   transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 72px;
+  word-break: break-word;
+  user-select: none;
 }
 
 .category-chip-btn:active {
@@ -404,6 +436,28 @@ body {
   border-color: var(--ios-green);
   color: #fff;
   box-shadow: 0 4px 16px rgba(48, 209, 88, 0.3);
+}
+
+.category-chip-title {
+  font-size: 11px;
+  line-height: 1.15;
+  margin-top: 4px;
+  font-weight: 700;
+  text-align: center;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* App Content Safe Body for Floating Dock */
+.app-content-body {
+  padding-bottom: 120px;
+}
+@media (min-width: 992px) {
+  .app-content-body {
+    padding-bottom: 40px;
+  }
 }
 
 /* Badges */

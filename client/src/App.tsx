@@ -271,7 +271,7 @@ export const App: React.FC = () => {
         onOpenEmailConfig={() => setIsEmailConfigOpen(true)}
       />
 
-      <div className="container-fluid px-3 px-md-4">
+      <div className="container-fluid px-3 px-md-4 app-content-body">
         {/* Desktop Tab Selector Pills */}
         <div className="d-none d-lg-flex align-items-center gap-2 mb-4">
           <button
@@ -520,10 +520,11 @@ export const App: React.FC = () => {
         dismissible={Boolean(token)}
       />
 
-      {/* iOS Floating Dock (Bottom Nav) */}
+      {/* iOS Floating Dock (Bottom Nav) with Central Hero '+' button */}
       <BottomNav
         currentTab={activeTab}
         onTabChange={tab => setActiveTab(tab as any)}
+        onOpenQuickAdd={() => setIsQuickAddOpen(true)}
         onOpenProfile={() => setIsProfileOpen(true)}
         onOpenCategories={() => setIsCategoriesOpen(true)}
       />

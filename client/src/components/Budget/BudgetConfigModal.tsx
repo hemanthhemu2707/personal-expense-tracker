@@ -17,6 +17,16 @@ interface Props {
   }) => Promise<boolean>;
 }
 
+const getOrdinalSuffix = (day: number) => {
+  if (day >= 11 && day <= 13) return `${day}th`;
+  switch (day % 10) {
+    case 1: return `${day}st`;
+    case 2: return `${day}nd`;
+    case 3: return `${day}rd`;
+    default: return `${day}th`;
+  }
+};
+
 export const BudgetConfigModal: React.FC<Props> = ({
   isOpen,
   onClose,
@@ -119,20 +129,20 @@ export const BudgetConfigModal: React.FC<Props> = ({
                 <span>Salary Credit Day (Day of Month)</span>
               </label>
               <span className="badge-soft badge-soft-success fw-bold fs-8">
-                Day {salaryDay} of month
+                {getOrdinalSuffix(salaryDay)} of month
               </span>
             </div>
 
             {/* Quick 1-Tap Salary Day Selectors */}
             <div className="d-flex gap-2 flex-wrap mb-3">
-              {[1, 5, 7, 10, 25, 28].map(day => (
+              {[1, 2, 5, 7, 10, 25, 28].map(day => (
                 <button
                   key={day}
                   type="button"
                   className={`ios-chip ${salaryDay === day ? 'active' : ''}`}
                   onClick={() => setSalaryDay(day)}
                 >
-                  {day === 1 ? '1st (Standard)' : `${day}th`}
+                  {getOrdinalSuffix(day)}
                 </button>
               ))}
             </div>
@@ -148,7 +158,7 @@ export const BudgetConfigModal: React.FC<Props> = ({
             />
 
             <span className="text-dim fs-8 mt-1 d-block">
-              Your spending budget will automatically renew on the {salaryDay}th of every month.
+              Your spending budget will automatically renew on the {getOrdinalSuffix(salaryDay)} of every month.
             </span>
           </div>
 
@@ -180,8 +190,8 @@ export const BudgetConfigModal: React.FC<Props> = ({
               <div
                 className="p-3 rounded-4 mb-2"
                 style={{
-                  background: 'rgba(255, 255, 255, 0.04)',
-                  border: '1px solid rgba(255, 255, 255, 0.1)'
+                  background: 'rgba(15, 23, 42, 0.85)',
+                  border: '1px solid rgba(255, 255, 255, 0.12)'
                 }}
               >
                 <div className="d-flex align-items-center gap-2 mb-1">
@@ -191,7 +201,7 @@ export const BudgetConfigModal: React.FC<Props> = ({
                   <span className="fs-8 fw-bold text-white">Dynamic Safe Target</span>
                 </div>
                 <span className="fs-8 text-dim d-block mb-1" style={{ lineHeight: '1.45' }}>
-                  Divides your remaining monthly safe-to-spend pool by the exact number of days remaining until your salary on the {salaryDay}th.
+                  Divides your remaining monthly safe-to-spend pool by the exact number of days remaining until your salary on the {getOrdinalSuffix(salaryDay)}.
                 </span>
                 <span className="fs-8 text-emerald fw-semibold d-block">
                   ✓ Automatically cushions your budget if you spend more or less on any day.

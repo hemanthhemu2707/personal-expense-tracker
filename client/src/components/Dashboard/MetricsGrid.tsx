@@ -26,6 +26,16 @@ interface Props {
   onOpenBudgetConfig?: () => void;
 }
 
+export const getOrdinalSuffix = (day: number) => {
+  if (day >= 11 && day <= 13) return `${day}th`;
+  switch (day % 10) {
+    case 1: return `${day}st`;
+    case 2: return `${day}nd`;
+    case 3: return `${day}rd`;
+    default: return `${day}th`;
+  }
+};
+
 export const MetricsGrid: React.FC<Props> = ({ metrics, bankAccounts, onUpdateIncome, onOpenBudgetConfig }) => {
   const [isEditingIncome, setIsEditingIncome] = useState(false);
   const [tempIncome, setTempIncome] = useState(metrics.monthlyIncome.toString());
@@ -79,7 +89,7 @@ export const MetricsGrid: React.FC<Props> = ({ metrics, bankAccounts, onUpdateIn
           <div>
             <div className="d-flex align-items-center gap-2">
               <span className="text-white fw-bold fs-7">
-                Salary Day: {metrics.salaryDay || 1}th of Month
+                Salary Day: {getOrdinalSuffix(metrics.salaryDay || 1)} of Month
               </span>
               <span className="badge-soft badge-soft-success fs-8 fw-bold">
                 {remainingDaysToSalary} days to next salary
@@ -109,16 +119,23 @@ export const MetricsGrid: React.FC<Props> = ({ metrics, bankAccounts, onUpdateIn
         </div>
       </div>
 
-      {/* Liquid Bank Accounts Card */}
+      {/* Liquid Bank Accounts Card (Apple Wallet Style) */}
       <div className="glass-card p-3 mb-3">
-        <div className="d-flex justify-content-between align-items-center mb-2">
+        <div className="d-flex justify-content-between align-items-center mb-3">
           <div className="d-flex align-items-center gap-2">
-            <div className="p-2 rounded-3 bg-primary bg-opacity-10 text-primary">
-              <Building2 size={16} />
+            <div
+              className="d-flex align-items-center justify-content-center text-white rounded-3 shadow-sm"
+              style={{
+                width: '34px',
+                height: '34px',
+                background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)'
+              }}
+            >
+              <Building2 size={18} />
             </div>
             <div>
-              <span className="text-white fw-bold fs-7">Liquid Bank Accounts</span>
-              <span className="text-dim fs-8 ms-2">Available for daily spends & EMIs</span>
+              <span className="text-white fw-bold fs-7 d-block">Liquid Bank Accounts</span>
+              <span className="text-dim fs-8">Available for daily spends & EMIs</span>
             </div>
           </div>
           <div className="text-end">
@@ -127,48 +144,72 @@ export const MetricsGrid: React.FC<Props> = ({ metrics, bankAccounts, onUpdateIn
           </div>
         </div>
 
-        <div className="row g-2">
+        <div className="row g-2.5">
           {accounts.map(acc => (
             <div key={acc.id} className="col-12 col-md-6">
               <div
-                className="p-2.5 rounded-3 d-flex align-items-center justify-content-between"
+                className="p-3 rounded-4 position-relative overflow-hidden"
                 style={{
-                  background: acc.isPrimarySalary ? 'rgba(48, 209, 88, 0.08)' : 'rgba(255, 255, 255, 0.04)',
-                  border: acc.isPrimarySalary ? '1px solid rgba(48, 209, 88, 0.25)' : '1px solid rgba(255, 255, 255, 0.08)'
+                  background: acc.isPrimarySalary
+                    ? 'linear-gradient(135deg, rgba(2, 132, 199, 0.16) 0%, rgba(15, 23, 42, 0.8) 100%)'
+                    : 'linear-gradient(135deg, rgba(234, 179, 8, 0.14) 0%, rgba(15, 23, 42, 0.8) 100%)',
+                  border: acc.isPrimarySalary
+                    ? '1px solid rgba(14, 165, 233, 0.35)'
+                    : '1px solid rgba(234, 179, 8, 0.3)',
+                  backdropFilter: 'blur(16px)'
                 }}
               >
-                <div className="d-flex align-items-center gap-2">
-                  <div
-                    className="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold"
-                    style={{
-                      width: '32px',
-                      height: '32px',
-                      background: acc.isPrimarySalary
-                        ? 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)'
-                        : 'linear-gradient(135deg, #eab308 0%, #ca8a04 100%)',
-                      fontSize: '11px'
-                    }}
-                  >
-                    {acc.bankName.slice(0, 2).toUpperCase()}
-                  </div>
-                  <div>
-                    <div className="d-flex align-items-center gap-1.5">
-                      <span className="text-white fw-semibold fs-7">{acc.bankName}</span>
-                      {acc.isPrimarySalary && (
-                        <span className="badge-soft badge-soft-success py-0 px-1.5" style={{ fontSize: '9.5px' }}>
-                          Salary A/c
-                        </span>
-                      )}
+                {/* Card Top Row: Bank Icon, Name, Badge, Balance */}
+                <div className="d-flex align-items-start justify-content-between mb-2">
+                  <div className="d-flex align-items-center gap-2.5">
+                    <div
+                      className="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold shadow-sm"
+                      style={{
+                        width: '36px',
+                        height: '36px',
+                        background: acc.isPrimarySalary
+                          ? 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)'
+                          : 'linear-gradient(135deg, #eab308 0%, #ca8a04 100%)',
+                        fontSize: '12px'
+                      }}
+                    >
+                      {acc.bankName.slice(0, 2).toUpperCase()}
                     </div>
-                    <span className="text-dim fs-8">
-                      {acc.accountType} {acc.accountNumberMasked ? `(${acc.accountNumberMasked})` : ''}
-                      {acc.isPrimarySalary ? ' • Nov Credited ₹92,400' : ''}
+                    <div>
+                      <div className="d-flex align-items-center gap-1.5">
+                        <span className="text-white fw-bold fs-7">{acc.bankName}</span>
+                        {acc.isPrimarySalary && (
+                          <span
+                            className="badge-soft badge-soft-success py-0 px-1.5 fw-semibold"
+                            style={{ fontSize: '9.5px' }}
+                          >
+                            Salary A/c
+                          </span>
+                        )}
+                      </div>
+                      <span className="text-dim fs-8">{acc.accountType}</span>
+                    </div>
+                  </div>
+
+                  <div className="text-end">
+                    <span className="text-emerald fw-bold mono-font fs-6 d-block">
+                      {formatINR(acc.currentBalance)}
                     </span>
                   </div>
                 </div>
 
-                <div className="text-end">
-                  <span className="text-white fw-bold mono-font fs-7">{formatINR(acc.currentBalance)}</span>
+                {/* Card Bottom Row: Masked A/C & Nov Credited Tag */}
+                <div className="d-flex align-items-center justify-content-between pt-2 border-top border-white border-opacity-10 fs-8">
+                  <span className="mono-font text-dim">
+                    {acc.accountNumberMasked || '••••'}
+                  </span>
+                  {acc.isPrimarySalary ? (
+                    <span className="text-emerald fw-semibold d-flex align-items-center gap-1">
+                      <Sparkles size={11} /> Nov 2nd Credited: ₹92,400
+                    </span>
+                  ) : (
+                    <span className="text-dim">Savings Reserve</span>
+                  )}
                 </div>
               </div>
             </div>

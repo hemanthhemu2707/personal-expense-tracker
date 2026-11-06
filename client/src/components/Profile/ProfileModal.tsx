@@ -27,6 +27,16 @@ interface Props {
   onLogout: () => void;
 }
 
+const getOrdinalSuffix = (day: number) => {
+  if (day >= 11 && day <= 13) return `${day}th`;
+  switch (day % 10) {
+    case 1: return `${day}st`;
+    case 2: return `${day}nd`;
+    case 3: return `${day}rd`;
+    default: return `${day}th`;
+  }
+};
+
 export const ProfileModal: React.FC<Props> = ({
   isOpen,
   onClose,
@@ -75,8 +85,8 @@ export const ProfileModal: React.FC<Props> = ({
               <UserIcon size={20} />
             </div>
             <div>
-              <h5 className="text-white fw-bold mb-0">User Profile & Settings</h5>
-              <span className="text-dim fs-8">{user.email}</span>
+              <h5 className="text-white fw-bold mb-0">{user.name || 'Hemanth G'}</h5>
+              <span className="text-dim fs-8">{user.email || 'hemanthhemu2707@gmail.com'}</span>
             </div>
           </div>
           <button className="btn btn-sm btn-link text-dim p-0" onClick={onClose}>
@@ -148,7 +158,7 @@ export const ProfileModal: React.FC<Props> = ({
                 <Sliders size={18} className="text-info" />
                 <div>
                   <span className="fw-semibold text-white d-block">Budget & Salary Day Config</span>
-                  <span className="text-dim fs-8">Salary Day: {user.salaryDay || 1}th of month</span>
+                  <span className="text-dim fs-8">Salary Day: {getOrdinalSuffix(user.salaryDay || 2)} of month</span>
                 </div>
               </div>
               <span className="text-dim fs-8">Configure ➔</span>

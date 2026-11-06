@@ -11,6 +11,16 @@ interface Props {
   onRefresh: () => void;
 }
 
+const getOrdinalSuffix = (day: number) => {
+  if (day >= 11 && day <= 13) return `${day}th`;
+  switch (day % 10) {
+    case 1: return `${day}st`;
+    case 2: return `${day}nd`;
+    case 3: return `${day}rd`;
+    default: return `${day}th`;
+  }
+};
+
 export const EmiCommitmentsModal: React.FC<Props> = ({
   isOpen,
   onClose,
@@ -223,7 +233,7 @@ export const EmiCommitmentsModal: React.FC<Props> = ({
                     <div className="text-end">
                       <span className="text-dim fs-8 d-block">Debit Date:</span>
                       <span className="badge-soft badge-soft-info fs-8 fw-bold">
-                        📅 {loan.emiDayOfMonth || 5}th of month
+                        📅 {getOrdinalSuffix(loan.emiDayOfMonth || 5)} of month
                       </span>
                     </div>
 

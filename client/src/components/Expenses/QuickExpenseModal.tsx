@@ -189,10 +189,10 @@ export const QuickExpenseModal: React.FC<Props> = ({
                 </button>
               ) : null}
             </div>
-            <div className="position-relative d-inline-block w-100">
+            <div className="d-flex align-items-center justify-content-center py-2">
               <span
-                className="position-absolute fs-1 fw-bold text-emerald mono-font"
-                style={{ left: '16px', top: '10px' }}
+                className="mono-font fw-bold text-emerald"
+                style={{ fontSize: '2.5rem', marginRight: '6px', lineHeight: 1 }}
               >
                 ₹
               </span>
@@ -204,18 +204,18 @@ export const QuickExpenseModal: React.FC<Props> = ({
                 autoComplete="off"
                 autoCorrect="off"
                 spellCheck={false}
-                className="form-control form-control-lg mono-font text-center fw-bold text-white"
+                className="mono-font fw-bold text-white bg-transparent border-0 p-0 text-start"
                 style={{
                   fontSize: '2.8rem',
-                  paddingLeft: '45px',
-                  paddingRight: '45px',
-                  background: 'transparent',
-                  border: 'none',
                   outline: 'none',
                   boxShadow: 'none',
-                  letterSpacing: '-0.03em'
+                  letterSpacing: '-0.02em',
+                  width: amount ? `${Math.max(2, amount.length + 0.3)}ch` : '3ch',
+                  maxWidth: '240px',
+                  lineHeight: 1,
+                  caretColor: '#30d158'
                 }}
-                placeholder="0.00"
+                placeholder="0"
                 value={amount}
                 onChange={e => {
                   const val = e.target.value;
@@ -337,7 +337,7 @@ export const QuickExpenseModal: React.FC<Props> = ({
                     onClick={() => setSelectedCategoryId(cat.id)}
                   >
                     <div className="fs-3">{cat.icon}</div>
-                    <div className="fs-8 text-truncate mt-1 fw-bold">{cat.name}</div>
+                    <div className="category-chip-title">{cat.name.replace('/', ' / ')}</div>
                   </div>
                 </div>
               ))}
