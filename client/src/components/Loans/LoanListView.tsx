@@ -350,11 +350,15 @@ export const LoanListView: React.FC<Props> = ({ loans, onRefresh }) => {
                 <div className="mb-3">
                   <label className="text-dim fs-8 fw-bold text-uppercase mb-1">Payment Amount (₹)</label>
                   <input
-                    type="number"
-                    step="any"
+                    type="text"
+                    inputMode="decimal"
+                    pattern="[0-9]*\.?[0-9]*"
                     className="form-control form-control-custom mono-font fs-4 text-white"
                     value={repayAmount}
-                    onChange={e => setRepayAmount(e.target.value)}
+                    onChange={e => {
+                      const val = e.target.value;
+                      if (val === '' || /^\d*\.?\d*$/.test(val)) setRepayAmount(val);
+                    }}
                     required
                   />
                 </div>
@@ -363,7 +367,7 @@ export const LoanListView: React.FC<Props> = ({ loans, onRefresh }) => {
                   <label className="text-dim fs-8 fw-bold text-uppercase mb-1">Payment Date</label>
                   <input
                     type="date"
-                    className="form-control form-control-custom"
+                    className="ios-date-picker"
                     value={repayDate}
                     onChange={e => setRepayDate(e.target.value)}
                     required
@@ -411,11 +415,15 @@ export const LoanListView: React.FC<Props> = ({ loans, onRefresh }) => {
                     Current Outstanding (₹)
                   </label>
                   <input
-                    type="number"
-                    step="any"
+                    type="text"
+                    inputMode="decimal"
+                    pattern="[0-9]*\.?[0-9]*"
                     className="form-control form-control-custom mono-font fs-5 text-white"
                     value={adjustBalance}
-                    onChange={e => setAdjustBalance(e.target.value)}
+                    onChange={e => {
+                      const val = e.target.value;
+                      if (val === '' || /^\d*\.?\d*$/.test(val)) setAdjustBalance(val);
+                    }}
                     required
                   />
                 </div>
@@ -423,11 +431,15 @@ export const LoanListView: React.FC<Props> = ({ loans, onRefresh }) => {
                 <div className="mb-3">
                   <label className="text-dim fs-8 fw-bold text-uppercase mb-1">Monthly EMI (₹)</label>
                   <input
-                    type="number"
-                    step="any"
+                    type="text"
+                    inputMode="decimal"
+                    pattern="[0-9]*\.?[0-9]*"
                     className="form-control form-control-custom mono-font"
                     value={adjustEmi}
-                    onChange={e => setAdjustEmi(e.target.value)}
+                    onChange={e => {
+                      const val = e.target.value;
+                      if (val === '' || /^\d*\.?\d*$/.test(val)) setAdjustEmi(val);
+                    }}
                   />
                 </div>
 
@@ -436,11 +448,15 @@ export const LoanListView: React.FC<Props> = ({ loans, onRefresh }) => {
                     Annual Interest Rate (%)
                   </label>
                   <input
-                    type="number"
-                    step="0.01"
+                    type="text"
+                    inputMode="decimal"
+                    pattern="[0-9]*\.?[0-9]*"
                     className="form-control form-control-custom mono-font"
                     value={adjustRate}
-                    onChange={e => setAdjustRate(e.target.value)}
+                    onChange={e => {
+                      const val = e.target.value;
+                      if (val === '' || /^\d*\.?\d*$/.test(val)) setAdjustRate(val);
+                    }}
                   />
                 </div>
 

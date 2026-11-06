@@ -53,10 +53,17 @@ export const MetricsGrid: React.FC<Props> = ({ metrics, onUpdateIncome }) => {
             {isEditingIncome ? (
               <div className="d-flex align-items-center gap-1 mt-1">
                 <input
-                  type="number"
+                  type="text"
+                  inputMode="decimal"
+                  pattern="[0-9]*\.?[0-9]*"
                   className="form-control form-control-sm form-control-custom mono-font"
                   value={tempIncome}
-                  onChange={e => setTempIncome(e.target.value)}
+                  onChange={e => {
+                    const val = e.target.value;
+                    if (val === '' || /^\d*\.?\d*$/.test(val)) {
+                      setTempIncome(val);
+                    }
+                  }}
                   autoFocus
                 />
                 <button

@@ -164,11 +164,18 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, onAuthSuccess }) =
               <div className="ios-input-group d-flex align-items-center gap-2">
                 <span className="mono-font fw-bold text-success">₹</span>
                 <input
-                  type="number"
+                  type="text"
+                  inputMode="decimal"
+                  pattern="[0-9]*\.?[0-9]*"
                   className="ios-input mono-font"
                   placeholder="98000"
                   value={monthlyIncome}
-                  onChange={e => setMonthlyIncome(e.target.value)}
+                  onChange={e => {
+                    const val = e.target.value;
+                    if (val === '' || /^\d*\.?\d*$/.test(val)) {
+                      setMonthlyIncome(val);
+                    }
+                  }}
                   required
                 />
               </div>

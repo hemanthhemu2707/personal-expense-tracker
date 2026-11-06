@@ -30,7 +30,6 @@ export const QuickExpenseModal: React.FC<Props> = ({
   const [description, setDescription] = useState('');
   const [expenseDate, setExpenseDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showDatePickerInput, setShowDatePickerInput] = useState(false);
 
   const amountInputRef = useRef<HTMLInputElement>(null);
 
@@ -59,15 +58,19 @@ export const QuickExpenseModal: React.FC<Props> = ({
     setDescription(desc);
   };
 
+  const addAmount = (delta: number) => {
+    const current = parseFloat(amount) || 0;
+    const next = Math.round((current + delta) * 100) / 100;
+    setAmount(next.toString());
+  };
+
   const setDateToday = () => {
     setExpenseDate(new Date().toISOString().split('T')[0]);
-    setShowDatePickerInput(false);
   };
 
   const setDateYesterday = () => {
     const yesterday = new Date(Date.now() - 86400000);
     setExpenseDate(yesterday.toISOString().split('T')[0]);
-    setShowDatePickerInput(false);
   };
 
   const isToday = expenseDate === new Date().toISOString().split('T')[0];
@@ -170,11 +173,22 @@ export const QuickExpenseModal: React.FC<Props> = ({
         </div>
 
         <form onSubmit={handleSubmit}>
-          {/* 1. Large Amount Input */}
+          {/* 1. Large Amount Input (Numeric Keypad on Mobile) */}
           <div className="glass-card p-3 mb-3 text-center">
-            <label className="text-dim fs-8 fw-bold text-uppercase mb-1 d-block">
-              Amount (₹)
-            </label>
+            <div className="d-flex justify-content-between align-items-center mb-1">
+              <label className="text-dim fs-8 fw-bold text-uppercase mb-0">
+                Amount (₹)
+              </label>
+              {amount ? (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-link text-dim p-0 text-decoration-none fs-8 fw-bold"
+                  onClick={() => setAmount('')}
+                >
+                  Clear
+                </button>
+              ) : null}
+            </div>
             <div className="position-relative d-inline-block w-100">
               <span
                 className="position-absolute fs-1 fw-bold text-emerald mono-font"
@@ -184,13 +198,17 @@ export const QuickExpenseModal: React.FC<Props> = ({
               </span>
               <input
                 ref={amountInputRef}
-                type="number"
-                step="any"
+                type="text"
                 inputMode="decimal"
+                pattern="[0-9]*\.?[0-9]*"
+                autoComplete="off"
+                autoCorrect="off"
+                spellCheck={false}
                 className="form-control form-control-lg mono-font text-center fw-bold text-white"
                 style={{
                   fontSize: '2.8rem',
                   paddingLeft: '45px',
+                  paddingRight: '45px',
                   background: 'transparent',
                   border: 'none',
                   outline: 'none',
@@ -199,63 +217,95 @@ export const QuickExpenseModal: React.FC<Props> = ({
                 }}
                 placeholder="0.00"
                 value={amount}
-                onChange={e => setAmount(e.target.value)}
+                onChange={e => {
+                  const val = e.target.value;
+                  // Allow numbers and at most one decimal point
+                  if (val === '' || /^\d*\.?\d*$/.test(val)) {
+                    setAmount(val);
+                  }
+                }}
                 required
               />
             </div>
+
+            {/* Quick Increment Chips */}
+            <div className="d-flex justify-content-center gap-2 mt-2">
+              <button
+                type="button"
+                className="ios-chip py-1 px-3"
+                onClick={() => addAmount(50)}
+              >
+                +₹50
+              </button>
+              <button
+                type="button"
+                className="ios-chip py-1 px-3"
+                onClick={() => addAmount(100)}
+              >
+                +₹100
+              </button>
+              <button
+                type="button"
+                className="ios-chip py-1 px-3"
+                onClick={() => addAmount(500)}
+              >
+                +₹500
+              </button>
+            </div>
           </div>
 
-          {/* 2. DEDICATED iOS DATE PICKER */}
+          {/* 2. DEDICATED iOS DATE PICKER (ALWAYS VISIBLE INPUT FIELD) */}
           <div className="glass-card p-3 mb-3">
             <div className="d-flex justify-content-between align-items-center mb-2">
-              <div className="d-flex align-items-center gap-1">
+              <label
+                htmlFor="expense-date-input"
+                className="text-dim fs-8 fw-bold text-uppercase d-flex align-items-center gap-1 mb-0"
+                style={{ cursor: 'pointer' }}
+              >
                 <Calendar size={14} className="text-emerald" />
-                <span className="text-dim fs-8 fw-bold text-uppercase">Expense Date</span>
+                <span>Expense Date</span>
+              </label>
+
+              {/* Quick Date Chips */}
+              <div className="d-flex gap-1">
+                <button
+                  type="button"
+                  className={`ios-chip py-1 px-2 ${isToday ? 'active' : ''}`}
+                  style={{ fontSize: '11px' }}
+                  onClick={setDateToday}
+                >
+                  Today
+                </button>
+                <button
+                  type="button"
+                  className={`ios-chip py-1 px-2 ${isYesterday ? 'active' : ''}`}
+                  style={{ fontSize: '11px' }}
+                  onClick={setDateYesterday}
+                >
+                  Yesterday
+                </button>
               </div>
-              <span className="mono-font fs-8 fw-bold text-white">
-                {formatDateIndian(expenseDate)}
+            </div>
+
+            {/* Prominent Direct Date Input */}
+            <div className="position-relative">
+              <input
+                id="expense-date-input"
+                type="date"
+                className="ios-date-picker"
+                value={expenseDate}
+                onChange={e => setExpenseDate(e.target.value)}
+                max={new Date().toISOString().split('T')[0]}
+                required
+              />
+            </div>
+
+            <div className="d-flex justify-content-between align-items-center mt-2 px-1">
+              <span className="text-dim fs-8">Selected:</span>
+              <span className="mono-font fs-8 fw-bold text-emerald">
+                {formatDateIndian(expenseDate)} {isToday ? '• Today' : isYesterday ? '• Yesterday' : ''}
               </span>
             </div>
-
-            {/* Quick Chips + Custom Date Toggle */}
-            <div className="d-flex gap-2 flex-wrap mb-2">
-              <button
-                type="button"
-                className={`ios-chip ${isToday ? 'active' : ''}`}
-                onClick={setDateToday}
-              >
-                Today
-              </button>
-              <button
-                type="button"
-                className={`ios-chip ${isYesterday ? 'active' : ''}`}
-                onClick={setDateYesterday}
-              >
-                Yesterday
-              </button>
-              <button
-                type="button"
-                className={`ios-chip ${!isToday && !isYesterday ? 'active' : ''}`}
-                onClick={() => setShowDatePickerInput(true)}
-              >
-                📅 Choose Calendar Date
-              </button>
-            </div>
-
-            {/* Visual Full Native Date Input */}
-            {showDatePickerInput && (
-              <div className="mt-2 pt-2 border-top border-white border-opacity-10">
-                <input
-                  type="date"
-                  className="ios-date-picker"
-                  value={expenseDate}
-                  onChange={e => {
-                    setExpenseDate(e.target.value);
-                  }}
-                  max={new Date().toISOString().split('T')[0]}
-                />
-              </div>
-            )}
           </div>
 
           {/* 3. Pinned & Full Category Grid + EDIT CATEGORY SHORTCUT */}

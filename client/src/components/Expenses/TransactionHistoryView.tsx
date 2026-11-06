@@ -159,6 +159,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
           <input
             type="date"
             className="form-control form-control-sm form-control-custom"
+            style={{ colorScheme: 'dark' }}
             value={startDate}
             onChange={e => setStartDate(e.target.value)}
             placeholder="From Date"
@@ -170,6 +171,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
           <input
             type="date"
             className="form-control form-control-sm form-control-custom"
+            style={{ colorScheme: 'dark' }}
             value={endDate}
             onChange={e => setEndDate(e.target.value)}
             placeholder="To Date"

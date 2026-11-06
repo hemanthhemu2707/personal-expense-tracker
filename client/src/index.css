@@ -318,20 +318,34 @@ body {
 
 /* Date input styling */
 .ios-date-picker {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--ios-border);
-  border-radius: 14px;
-  color: #fff;
-  padding: 10px 14px;
-  font-size: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid var(--ios-border-highlight);
+  border-radius: 16px;
+  color: #ffffff;
+  padding: 12px 16px;
+  font-size: 15px;
+  font-family: inherit;
+  font-weight: 600;
   width: 100%;
   outline: none;
-  transition: all 0.2s ease;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  color-scheme: dark;
+  -webkit-appearance: none;
+  appearance: none;
 }
 
 .ios-date-picker:focus {
   border-color: var(--ios-green);
+  background: rgba(255, 255, 255, 0.12);
   box-shadow: 0 0 0 3px rgba(48, 209, 88, 0.25);
+}
+
+.ios-date-picker::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+  cursor: pointer;
+  opacity: 0.9;
+  font-size: 1.15rem;
+  padding: 2px;
 }
 
 /* Date Quick Pick Chips */

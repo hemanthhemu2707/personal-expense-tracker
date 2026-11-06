@@ -96,10 +96,17 @@ export const ProfileModal: React.FC<Props> = ({
               <div className="ios-input-group flex-grow-1 d-flex align-items-center gap-2">
                 <span className="mono-font fw-bold text-emerald">₹</span>
                 <input
-                  type="number"
+                  type="text"
+                  inputMode="decimal"
+                  pattern="[0-9]*\.?[0-9]*"
                   className="ios-input mono-font fs-5 fw-bold"
                   value={incomeVal}
-                  onChange={e => setIncomeVal(e.target.value)}
+                  onChange={e => {
+                    const val = e.target.value;
+                    if (val === '' || /^\d*\.?\d*$/.test(val)) {
+                      setIncomeVal(val);
+                    }
+                  }}
                   required
                 />
               </div>
