@@ -1,65 +1,84 @@
 import React from 'react';
-import { Plus, Database, ShieldCheck, Wallet, RefreshCw, Wifi, WifiOff } from 'lucide-react';
-import { formatINR } from '@expense-tracker/shared';
+import { Plus, Database, ShieldCheck, Wallet, RefreshCw, WifiOff, User as UserIcon, Tag } from 'lucide-react';
+import { formatINR, User } from '@expense-tracker/shared';
 
 interface Props {
   onOpenQuickAdd: () => void;
   dbStatus: any;
-  monthlyIncome: number;
+  user: User;
   onRefresh: () => void;
   isRefreshing: boolean;
   isOnline: boolean;
   offlineCount: number;
+  onOpenProfile: () => void;
+  onOpenCategories: () => void;
 }
 
 export const Navbar: React.FC<Props> = ({
   onOpenQuickAdd,
   dbStatus,
-  monthlyIncome,
+  user,
   onRefresh,
   isRefreshing,
   isOnline,
-  offlineCount
+  offlineCount,
+  onOpenProfile,
+  onOpenCategories
 }) => {
   const isMssql = dbStatus?.connected;
 
   return (
-    <nav className="navbar navbar-expand-lg navbar-dark py-3 px-3 px-md-4 mb-3 border-bottom border-white border-opacity-10" style={{ background: '#090d16' }}>
+    <nav
+      className="py-3 px-3 px-md-4 mb-3 border-bottom border-white border-opacity-10"
+      style={{
+        background: 'rgba(7, 10, 19, 0.85)',
+        backdropFilter: 'blur(20px)',
+        position: 'sticky',
+        top: 0,
+        zIndex: 1020
+      }}
+    >
       <div className="container-fluid px-0 d-flex justify-content-between align-items-center">
-        {/* Brand */}
+        {/* Brand & User Avatar */}
         <div className="d-flex align-items-center gap-2">
-          <div
-            className="d-flex align-items-center justify-content-center text-white fw-bold rounded-3 shadow-sm"
+          <button
+            className="d-flex align-items-center justify-content-center text-white fw-bold rounded-4 shadow-sm border-0"
             style={{
               width: '40px',
               height: '40px',
-              background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)'
+              background: 'linear-gradient(135deg, #30d158 0%, #249d42 100%)',
+              cursor: 'pointer'
             }}
+            onClick={onOpenProfile}
+            title="Open Profile & Settings"
           >
             ₹
-          </div>
+          </button>
           <div>
-            <h5 className="text-white fw-bold mb-0" style={{ letterSpacing: '-0.02em' }}>
-              FinTracker
-            </h5>
             <div className="d-flex align-items-center gap-2">
-              <span className="text-dim fs-8">Daily Expense & Debt Manager</span>
-              {/* DB Indicator */}
-              <span
-                className={`badge-soft ${
-                  isMssql ? 'badge-soft-success' : 'badge-soft-info'
-                } py-0 px-2`}
-                style={{ fontSize: '10px' }}
-                title={dbStatus?.server ? `Server: ${dbStatus.server}` : ''}
+              <h5 className="text-white fw-bold mb-0" style={{ letterSpacing: '-0.02em', fontSize: '1.05rem' }}>
+                FinTracker
+              </h5>
+              <button
+                className="btn btn-sm btn-link p-0 text-dim"
+                onClick={onOpenProfile}
+                title="Profile Settings"
               >
-                <Database size={10} className="me-1" />
-                {isMssql ? 'MSSQL Active' : 'Resilient DB'}
+                <UserIcon size={14} />
+              </button>
+            </div>
+            <div className="d-flex align-items-center gap-1 flex-wrap">
+              <span
+                className={`badge-soft ${isMssql ? 'badge-soft-success' : 'badge-soft-info'} py-0 px-2`}
+                style={{ fontSize: '9px' }}
+              >
+                <Database size={9} className="me-1" />
+                {isMssql ? 'MSSQL' : 'Resilient'}
               </span>
 
-              {/* Online/Offline Badge */}
               {!isOnline && (
-                <span className="badge-soft badge-soft-warning py-0 px-2" style={{ fontSize: '10px' }}>
-                  <WifiOff size={10} className="me-1" /> Offline ({offlineCount} queued)
+                <span className="badge-soft badge-soft-warning py-0 px-2" style={{ fontSize: '9px' }}>
+                  <WifiOff size={9} className="me-1" /> Offline ({offlineCount})
                 </span>
               )}
             </div>
@@ -68,29 +87,51 @@ export const Navbar: React.FC<Props> = ({
 
         {/* Right Action Controls */}
         <div className="d-flex align-items-center gap-2">
+          {/* Quick Categories shortcut */}
+          <button
+            className="btn btn-sm btn-outline-secondary d-none d-sm-flex align-items-center gap-1 rounded-4 px-2 py-1 fs-8"
+            onClick={onOpenCategories}
+            title="Manage Categories"
+          >
+            <Tag size={13} />
+            <span>Categories</span>
+          </button>
+
           {/* Refresh Button */}
           <button
-            className="btn btn-sm btn-outline-secondary d-none d-sm-flex align-items-center gap-1"
+            className="btn btn-sm btn-outline-secondary d-flex align-items-center justify-content-center rounded-circle"
+            style={{ width: '34px', height: '34px' }}
             onClick={onRefresh}
             disabled={isRefreshing}
-            title="Refresh Data"
+            title="Refresh"
           >
             <RefreshCw size={14} className={isRefreshing ? 'spin-animation' : ''} />
           </button>
 
+          {/* Profile / Account Button */}
+          <button
+            className="btn btn-sm btn-outline-light rounded-4 px-2 py-1 fs-8 d-flex align-items-center gap-1"
+            onClick={onOpenProfile}
+          >
+            <UserIcon size={14} />
+            <span className="d-none d-md-inline text-truncate" style={{ maxWidth: '110px' }}>
+              {user.email.split('@')[0]}
+            </span>
+          </button>
+
           {/* Prominent + Log Expense Button */}
           <button
-            className="btn btn-success fw-bold d-flex align-items-center gap-2 px-3 py-2"
+            className="btn btn-success fw-bold d-flex align-items-center gap-1 px-3 py-2 rounded-4"
             style={{
-              background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+              background: 'linear-gradient(135deg, #30d158 0%, #249d42 100%)',
               border: 'none',
-              borderRadius: '12px',
-              boxShadow: '0 4px 14px rgba(16, 185, 129, 0.4)'
+              boxShadow: '0 4px 14px rgba(48, 209, 88, 0.4)',
+              fontSize: '13px'
             }}
             onClick={onOpenQuickAdd}
           >
-            <Plus size={18} />
-            <span className="d-none d-sm-inline">Log Expense</span>
+            <Plus size={16} />
+            <span className="d-none d-sm-inline">Expense</span>
           </button>
         </div>
       </div>

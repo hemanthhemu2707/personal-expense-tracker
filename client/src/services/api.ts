@@ -6,7 +6,10 @@ import {
   LogLoanRepaymentDTO,
   AdjustLoanBalanceDTO,
   AmortizationCalculationResult,
-  LoanRepayment
+  LoanRepayment,
+  ExpenseCategory,
+  PaymentMethod,
+  User
 } from '@expense-tracker/shared';
 import { queueOfflineExpense, flushOfflineQueue, OfflinePendingExpense } from './offlineSync';
 
@@ -37,6 +40,27 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
 }
 
 export const api = {
+  // Auth
+  login: (email?: string, password?: string) =>
+    request<{ success: boolean; token: string; user: User }>('/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ email, password })
+    }),
+
+  register: (email: string, password?: string, monthlyIncome?: number) =>
+    request<{ success: boolean; token: string; user: User }>('/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ email, password, monthlyIncome })
+    }),
+
+  getProfile: () => request<User>('/auth/profile'),
+
+  updateMonthlyIncome: (monthlyIncome: number) =>
+    request<{ success: boolean; monthlyIncome: number }>('/auth/income', {
+      method: 'PUT',
+      body: JSON.stringify({ monthlyIncome })
+    }),
+
   // Health
   getHealth: () => request<{ status: string; database: any }>('/health'),
 
@@ -53,7 +77,6 @@ export const api = {
   },
 
   createExpense: async (dto: CreateExpenseDTO): Promise<{ data: Expense; offline?: boolean }> => {
-    // If browser is offline, queue directly
     if (!navigator.onLine) {
       const queued = queueOfflineExpense(dto);
       return {
@@ -79,7 +102,6 @@ export const api = {
       });
       return { data, offline: false };
     } catch (err) {
-      // Network failure fallback
       console.warn('Network error while posting expense, queueing offline:', err);
       const queued = queueOfflineExpense(dto);
       return {
@@ -116,6 +138,28 @@ export const api = {
       body: JSON.stringify({ expenses })
     }),
 
+  // Categories
+  getCategories: () => request<ExpenseCategory[]>('/categories'),
+
+  createCategory: (dto: { name: string; icon: string; type?: string }) =>
+    request<ExpenseCategory>('/categories', {
+      method: 'POST',
+      body: JSON.stringify(dto)
+    }),
+
+  updateCategory: (id: number, dto: { name?: string; icon?: string; type?: string }) =>
+    request<{ success: boolean; id: number }>(`/categories/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(dto)
+    }),
+
+  deleteCategory: (id: number) =>
+    request<{ success: boolean }>(`/categories/${id}`, {
+      method: 'DELETE'
+    }),
+
+  getPaymentMethods: () => request<PaymentMethod[]>('/payment-methods'),
+
   // Loans & Debts
   getLoans: () => request<Loan[]>('/loans'),
 
@@ -142,13 +186,6 @@ export const api = {
     request<Loan>('/loans', {
       method: 'POST',
       body: JSON.stringify(dto)
-    }),
-
-  // Settings & Income
-  updateMonthlyIncome: (monthlyIncome: number) =>
-    request<{ success: boolean; monthlyIncome: number }>('/auth/income', {
-      method: 'PUT',
-      body: JSON.stringify({ monthlyIncome })
     }),
 
   // Offline queue trigger

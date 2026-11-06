@@ -3,7 +3,8 @@ import {
   DashboardPayload,
   CreateExpenseDTO,
   formatINR,
-  formatDateIndian
+  formatDateIndian,
+  User
 } from '@expense-tracker/shared';
 import { api } from './services/api';
 import { getOfflineQueue } from './services/offlineSync';
@@ -15,6 +16,9 @@ import { SpendingCharts } from './components/Dashboard/SpendingCharts';
 import { QuickExpenseModal } from './components/Expenses/QuickExpenseModal';
 import { LoanListView } from './components/Loans/LoanListView';
 import { TransactionHistoryView } from './components/Expenses/TransactionHistoryView';
+import { AuthModal } from './components/Auth/AuthModal';
+import { ProfileModal } from './components/Profile/ProfileModal';
+import { CategoryManageModal } from './components/Categories/CategoryManageModal';
 import { ErrorBoundary } from './components/Common/ErrorBoundary';
 import {
   Plus,
@@ -26,7 +30,9 @@ import {
   ArrowRight,
   TrendingDown,
   AlertCircle,
-  RefreshCw
+  RefreshCw,
+  Tag,
+  User as UserIcon
 } from 'lucide-react';
 
 export const App: React.FC = () => {
@@ -35,7 +41,14 @@ export const App: React.FC = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'dashboard' | 'expenses' | 'debts' | 'analytics'>('dashboard');
+
+  // Modals
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
+  const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const [isCategoriesOpen, setIsCategoriesOpen] = useState(false);
+
+  // Connectivity
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [offlineCount, setOfflineCount] = useState(getOfflineQueue().length);
 
@@ -55,7 +68,6 @@ export const App: React.FC = () => {
     setErrorMessage(null);
 
     try {
-      // Sync any offline items first if online
       if (navigator.onLine) {
         try {
           const synced = await api.flushOffline();
@@ -69,7 +81,7 @@ export const App: React.FC = () => {
       if (res && res.metrics) {
         setData(res);
       } else {
-        throw new Error('Received empty or invalid dashboard payload from server');
+        throw new Error('Received empty dashboard payload from server');
       }
       setOfflineCount(getOfflineQueue().length);
     } catch (err: any) {
@@ -135,11 +147,23 @@ export const App: React.FC = () => {
     }
   };
 
+  // Handle Logout
+  const handleLogout = () => {
+    localStorage.removeItem('token');
+    setIsProfileOpen(false);
+    setIsAuthOpen(true);
+  };
+
+  // Handle Auth Success
+  const handleAuthSuccess = (user: User) => {
+    loadData(false);
+  };
+
   if (loading && !data) {
     return (
       <div
         className="d-flex flex-column align-items-center justify-content-center min-vh-100 text-light px-3"
-        style={{ background: '#090d16' }}
+        style={{ background: '#070a13' }}
       >
         <div className="spinner-border text-emerald mb-3" role="status" style={{ width: '3rem', height: '3rem' }}>
           <span className="visually-hidden">Loading...</span>
@@ -154,7 +178,7 @@ export const App: React.FC = () => {
     return (
       <div
         className="d-flex flex-column align-items-center justify-content-center min-vh-100 text-light px-3"
-        style={{ background: '#090d16' }}
+        style={{ background: '#070a13' }}
       >
         <div className="p-3 rounded-circle bg-danger bg-opacity-20 text-danger mb-3">
           <AlertCircle size={36} />
@@ -163,27 +187,37 @@ export const App: React.FC = () => {
         <p className="text-dim fs-8 text-center max-w-md mb-3">
           {errorMessage || 'Connection to the API timed out or server is booting.'}
         </p>
-        <button
-          className="btn btn-success d-flex align-items-center gap-2 fw-bold px-4 py-2"
-          onClick={() => loadData(true)}
-        >
-          <RefreshCw size={16} /> Retry Now
-        </button>
+        <div className="d-flex gap-2">
+          <button
+            className="btn btn-success d-flex align-items-center gap-2 fw-bold px-4 py-2 rounded-4"
+            onClick={() => loadData(true)}
+          >
+            <RefreshCw size={16} /> Retry
+          </button>
+          <button
+            className="btn btn-outline-light d-flex align-items-center gap-2 fw-bold px-4 py-2 rounded-4"
+            onClick={() => setIsAuthOpen(true)}
+          >
+            <UserIcon size={16} /> Sign In
+          </button>
+        </div>
       </div>
     );
   }
 
   return (
-    <div style={{ background: '#090d16', minHeight: '100vh' }}>
-      {/* Navbar */}
+    <div style={{ background: '#070a13', minHeight: '100vh' }}>
+      {/* iOS Styled Glass Navbar */}
       <Navbar
         onOpenQuickAdd={() => setIsQuickAddOpen(true)}
         dbStatus={(data as any).dbStatus}
-        monthlyIncome={data.user.monthlyIncome}
+        user={data.user}
         onRefresh={() => loadData(false)}
         isRefreshing={refreshing}
         isOnline={isOnline}
         offlineCount={offlineCount}
+        onOpenProfile={() => setIsProfileOpen(true)}
+        onOpenCategories={() => setIsCategoriesOpen(true)}
       />
 
       <div className="container-fluid px-3 px-md-4">
@@ -194,8 +228,8 @@ export const App: React.FC = () => {
               activeTab === 'dashboard'
                 ? 'btn-success text-white fw-bold'
                 : 'btn-outline-secondary text-light'
-            } px-3 py-2 rounded-3`}
-            style={activeTab === 'dashboard' ? { background: '#10b981', borderColor: '#10b981' } : {}}
+            } px-3 py-2 rounded-4`}
+            style={activeTab === 'dashboard' ? { background: '#30d158', borderColor: '#30d158' } : {}}
             onClick={() => setActiveTab('dashboard')}
           >
             <LayoutDashboard size={16} className="me-1" /> Dashboard
@@ -205,8 +239,8 @@ export const App: React.FC = () => {
               activeTab === 'expenses'
                 ? 'btn-success text-white fw-bold'
                 : 'btn-outline-secondary text-light'
-            } px-3 py-2 rounded-3`}
-            style={activeTab === 'expenses' ? { background: '#10b981', borderColor: '#10b981' } : {}}
+            } px-3 py-2 rounded-4`}
+            style={activeTab === 'expenses' ? { background: '#30d158', borderColor: '#30d158' } : {}}
             onClick={() => setActiveTab('expenses')}
           >
             <ReceiptText size={16} className="me-1" /> Expenses & Ledger
@@ -216,8 +250,8 @@ export const App: React.FC = () => {
               activeTab === 'debts'
                 ? 'btn-success text-white fw-bold'
                 : 'btn-outline-secondary text-light'
-            } px-3 py-2 rounded-3`}
-            style={activeTab === 'debts' ? { background: '#10b981', borderColor: '#10b981' } : {}}
+            } px-3 py-2 rounded-4`}
+            style={activeTab === 'debts' ? { background: '#30d158', borderColor: '#30d158' } : {}}
             onClick={() => setActiveTab('debts')}
           >
             <Landmark size={16} className="me-1" /> Debts & Loans ({data.loans.length})
@@ -227,11 +261,17 @@ export const App: React.FC = () => {
               activeTab === 'analytics'
                 ? 'btn-success text-white fw-bold'
                 : 'btn-outline-secondary text-light'
-            } px-3 py-2 rounded-3`}
-            style={activeTab === 'analytics' ? { background: '#10b981', borderColor: '#10b981' } : {}}
+            } px-3 py-2 rounded-4`}
+            style={activeTab === 'analytics' ? { background: '#30d158', borderColor: '#30d158' } : {}}
             onClick={() => setActiveTab('analytics')}
           >
             <BarChart2 size={16} className="me-1" /> Analytics & Reports
+          </button>
+          <button
+            className="btn btn-sm btn-outline-secondary text-light px-3 py-2 rounded-4 ms-auto d-flex align-items-center gap-1"
+            onClick={() => setIsCategoriesOpen(true)}
+          >
+            <Tag size={16} /> Edit Categories
           </button>
         </div>
 
@@ -367,16 +407,16 @@ export const App: React.FC = () => {
         )}
       </div>
 
-      {/* Floating Action Button (FAB) for <5s Fast Add */}
+      {/* iOS Floating Action Button (+) */}
       <button
-        className="fab-btn"
+        className="ios-fab"
         onClick={() => setIsQuickAddOpen(true)}
-        title="Quick Add Expense (<5 seconds)"
+        title="Quick Add Expense (<5-10s)"
       >
-        <Plus size={32} />
+        <Plus size={30} />
       </button>
 
-      {/* Ultra-Fast Quick Expense Modal (<5-10 Seconds) */}
+      {/* Ultra-Fast Quick Expense Modal with DATE PICKER & CATEGORY EDIT LINK */}
       <QuickExpenseModal
         isOpen={isQuickAddOpen}
         onClose={() => setIsQuickAddOpen(false)}
@@ -385,10 +425,42 @@ export const App: React.FC = () => {
         onSubmit={handleQuickAdd}
         dailyTarget={data.metrics.dailyTarget}
         spentToday={data.metrics.spentToday}
+        onOpenCategoryManager={() => setIsCategoriesOpen(true)}
       />
 
-      {/* Mobile Bottom Navigation Bar */}
-      <BottomNav currentTab={activeTab} onTabChange={tab => setActiveTab(tab as any)} />
+      {/* Category Management Modal (Edit / Add Categories) */}
+      <CategoryManageModal
+        isOpen={isCategoriesOpen}
+        onClose={() => setIsCategoriesOpen(false)}
+        categories={data.categories || []}
+        onRefresh={() => loadData(false)}
+      />
+
+      {/* User Profile & Settings Modal */}
+      <ProfileModal
+        isOpen={isProfileOpen}
+        onClose={() => setIsProfileOpen(false)}
+        user={data.user}
+        dbStatus={(data as any).dbStatus}
+        onUpdateIncome={handleUpdateIncome}
+        onOpenCategories={() => setIsCategoriesOpen(true)}
+        onLogout={handleLogout}
+      />
+
+      {/* Login & Register Modal */}
+      <AuthModal
+        isOpen={isAuthOpen}
+        onClose={() => setIsAuthOpen(false)}
+        onAuthSuccess={handleAuthSuccess}
+      />
+
+      {/* iOS Floating Dock (Bottom Nav) */}
+      <BottomNav
+        currentTab={activeTab}
+        onTabChange={tab => setActiveTab(tab as any)}
+        onOpenProfile={() => setIsProfileOpen(true)}
+        onOpenCategories={() => setIsCategoriesOpen(true)}
+      />
     </div>
   );
 };

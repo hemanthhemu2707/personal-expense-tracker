@@ -1,44 +1,59 @@
 import React from 'react';
-import { LayoutDashboard, ReceiptText, Landmark, BarChart2 } from 'lucide-react';
+import { LayoutDashboard, ReceiptText, Landmark, Tag, User, BarChart2 } from 'lucide-react';
 
 interface Props {
   currentTab: string;
   onTabChange: (tab: string) => void;
+  onOpenProfile: () => void;
+  onOpenCategories: () => void;
 }
 
-export const BottomNav: React.FC<Props> = ({ currentTab, onTabChange }) => {
+export const BottomNav: React.FC<Props> = ({
+  currentTab,
+  onTabChange,
+  onOpenProfile,
+  onOpenCategories
+}) => {
   return (
-    <div className="bottom-nav d-lg-none">
+    <div className="ios-floating-dock d-lg-none">
       <button
-        className={`nav-tab-btn ${currentTab === 'dashboard' ? 'active' : ''}`}
+        className={`ios-dock-btn ${currentTab === 'dashboard' ? 'active' : ''}`}
         onClick={() => onTabChange('dashboard')}
       >
         <LayoutDashboard size={20} />
-        <span>Dashboard</span>
+        <span>Today</span>
       </button>
 
       <button
-        className={`nav-tab-btn ${currentTab === 'expenses' ? 'active' : ''}`}
+        className={`ios-dock-btn ${currentTab === 'expenses' ? 'active' : ''}`}
         onClick={() => onTabChange('expenses')}
       >
         <ReceiptText size={20} />
-        <span>Expenses</span>
+        <span>Ledger</span>
       </button>
 
       <button
-        className={`nav-tab-btn ${currentTab === 'debts' ? 'active' : ''}`}
+        className={`ios-dock-btn ${currentTab === 'debts' ? 'active' : ''}`}
         onClick={() => onTabChange('debts')}
       >
         <Landmark size={20} />
-        <span>Debts & EMI</span>
+        <span>Debts</span>
       </button>
 
       <button
-        className={`nav-tab-btn ${currentTab === 'analytics' ? 'active' : ''}`}
-        onClick={() => onTabChange('analytics')}
+        className={`ios-dock-btn ${currentTab === 'categories' ? 'active' : ''}`}
+        onClick={onOpenCategories}
       >
-        <BarChart2 size={20} />
-        <span>Analytics</span>
+        <Tag size={20} />
+        <span>Categories</span>
+      </button>
+
+      <button
+        className={`ios-dock-btn ${currentTab === 'profile' ? 'active' : ''}`}
+        onClick={onOpenProfile}
+      >
+        <User size={20} />
+        <span>Profile</span>
       </button>
     </div>
   );

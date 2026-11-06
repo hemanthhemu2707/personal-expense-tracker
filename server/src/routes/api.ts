@@ -1,9 +1,9 @@
 import { Router } from 'express';
-import { login, getProfile, updateMonthlyIncome } from '../controllers/authController';
+import { login, register, getProfile, updateMonthlyIncome } from '../controllers/authController';
 import { getExpenses, createExpense, updateExpense, deleteExpense, syncOfflineExpenses } from '../controllers/expenseController';
 import { getLoans, getLoanById, logLoanRepayment, adjustLoanBalance, createLoan } from '../controllers/loanController';
 import { getDashboardData } from '../controllers/dashboardController';
-import { getCategories, getPaymentMethods, createCategory } from '../controllers/categoryController';
+import { getCategories, getPaymentMethods, createCategory, updateCategory, deleteCategory } from '../controllers/categoryController';
 import { exportExpensesCSV } from '../controllers/exportController';
 import { authMiddleware } from '../middleware/authMiddleware';
 import { getDbStatus } from '../config/db';
@@ -20,6 +20,7 @@ router.get('/health', (req, res) => {
 });
 
 // Authentication
+router.post('/auth/register', register);
 router.post('/auth/login', login);
 router.get('/auth/profile', authMiddleware, getProfile);
 router.put('/auth/income', authMiddleware, updateMonthlyIncome);
@@ -44,6 +45,8 @@ router.put('/loans/:id/adjust', authMiddleware, adjustLoanBalance);
 // Categories & Payment Methods
 router.get('/categories', getCategories);
 router.post('/categories', createCategory);
+router.put('/categories/:id', updateCategory);
+router.delete('/categories/:id', deleteCategory);
 router.get('/payment-methods', getPaymentMethods);
 
 // Export

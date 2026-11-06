@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ExpenseCategory, PaymentMethod, CreateExpenseDTO, formatINR } from '@expense-tracker/shared';
-import { X, Calendar, Zap, Check, CreditCard, Sparkles } from 'lucide-react';
+import { ExpenseCategory, PaymentMethod, CreateExpenseDTO, formatINR, formatDateIndian } from '@expense-tracker/shared';
+import { X, Calendar, Zap, Check, CreditCard, Sparkles, Settings2, Plus } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
 interface Props {
@@ -11,6 +11,7 @@ interface Props {
   onSubmit: (dto: CreateExpenseDTO) => Promise<boolean>;
   dailyTarget?: number;
   spentToday?: number;
+  onOpenCategoryManager: () => void;
 }
 
 export const QuickExpenseModal: React.FC<Props> = ({
@@ -20,7 +21,8 @@ export const QuickExpenseModal: React.FC<Props> = ({
   paymentMethods,
   onSubmit,
   dailyTarget = 0,
-  spentToday = 0
+  spentToday = 0,
+  onOpenCategoryManager
 }) => {
   const [amount, setAmount] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState<number>(1);
@@ -28,40 +30,48 @@ export const QuickExpenseModal: React.FC<Props> = ({
   const [description, setDescription] = useState('');
   const [expenseDate, setExpenseDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [showDatePickerInput, setShowDatePickerInput] = useState(false);
 
   const amountInputRef = useRef<HTMLInputElement>(null);
 
-  // Frequent 4 pinned categories: Food (1), Tea/Coffee (2), Petrol (3), Travel (4)
+  // Active categories only
+  const activeCategories = categories.filter(c => c.isActive !== false);
+
+  // Frequent 4 pinned categories
   const pinnedCatNames = ['Food', 'Tea/Coffee', 'Petrol', 'Travel'];
-  const pinnedCategories = categories.filter(c => pinnedCatNames.includes(c.name));
-  const otherCategories = categories.filter(c => !pinnedCatNames.includes(c.name));
+  const pinnedCategories = activeCategories.filter(c => pinnedCatNames.includes(c.name));
+  const otherCategories = activeCategories.filter(c => !pinnedCatNames.includes(c.name));
 
   useEffect(() => {
     if (isOpen) {
       setTimeout(() => {
         amountInputRef.current?.focus();
-      }, 100);
+      }, 120);
     }
   }, [isOpen]);
 
   if (!isOpen) return null;
 
-  // Quick Preset Handlers
   const handlePreset = (presetAmount: number, catName: string, desc: string) => {
     setAmount(presetAmount.toString());
-    const matchedCat = categories.find(c => c.name.toLowerCase().includes(catName.toLowerCase()));
+    const matchedCat = activeCategories.find(c => c.name.toLowerCase().includes(catName.toLowerCase()));
     if (matchedCat) setSelectedCategoryId(matchedCat.id);
     setDescription(desc);
   };
 
-  const handleDateToggle = (isToday: boolean) => {
-    if (isToday) {
-      setExpenseDate(new Date().toISOString().split('T')[0]);
-    } else {
-      const yesterday = new Date(Date.now() - 86400000);
-      setExpenseDate(yesterday.toISOString().split('T')[0]);
-    }
+  const setDateToday = () => {
+    setExpenseDate(new Date().toISOString().split('T')[0]);
+    setShowDatePickerInput(false);
   };
+
+  const setDateYesterday = () => {
+    const yesterday = new Date(Date.now() - 86400000);
+    setExpenseDate(yesterday.toISOString().split('T')[0]);
+    setShowDatePickerInput(false);
+  };
+
+  const isToday = expenseDate === new Date().toISOString().split('T')[0];
+  const isYesterday = expenseDate === new Date(Date.now() - 86400000).toISOString().split('T')[0];
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,7 +89,6 @@ export const QuickExpenseModal: React.FC<Props> = ({
     setIsSubmitting(false);
 
     if (success) {
-      // Trigger motivational celebratory burst if under budget
       if (dailyTarget > 0 && spentToday + numAmount <= dailyTarget) {
         try {
           confetti({
@@ -89,251 +98,270 @@ export const QuickExpenseModal: React.FC<Props> = ({
           });
         } catch (err) {}
       }
-      // Reset form
       setAmount('');
       setDescription('');
       onClose();
     }
   };
 
-  const selectedCategory = categories.find(c => c.id === selectedCategoryId);
+  const selectedCategory = activeCategories.find(c => c.id === selectedCategoryId) || activeCategories[0];
   const selectedPaymentMethod = paymentMethods.find(p => p.id === selectedPaymentMethodId);
   const isCreditCard = selectedPaymentMethod?.name?.toLowerCase().includes('credit');
 
   return (
-    <div
-      className="modal show d-block"
-      style={{ backgroundColor: 'rgba(0, 0, 0, 0.75)', backdropFilter: 'blur(8px)', zIndex: 1050 }}
-      onClick={onClose}
-    >
-      <div
-        className="modal-dialog modal-dialog-centered modal-lg"
-        onClick={e => e.stopPropagation()}
-      >
-        <div className="modal-content glass-card border-0 p-3 p-md-4">
-          {/* Header */}
-          <div className="d-flex justify-content-between align-items-center mb-3">
-            <div className="d-flex align-items-center gap-2">
-              <div className="p-2 rounded-3 bg-success bg-opacity-20 text-success">
-                <Zap size={20} />
-              </div>
-              <h5 className="modal-title fw-bold text-white mb-0">Quick Expense Entry</h5>
-            </div>
-            <button
-              type="button"
-              className="btn btn-sm btn-link text-dim p-0"
-              onClick={onClose}
-            >
-              <X size={22} />
-            </button>
-          </div>
+    <div className="ios-modal-backdrop" onClick={onClose}>
+      <div className="ios-modal-sheet" onClick={e => e.stopPropagation()}>
+        <div className="ios-grab-handle" />
 
-          {/* Quick Presets Bar (<1-Tap Entry) */}
-          <div className="d-flex align-items-center gap-2 overflow-x-auto pb-2 mb-3">
-            <span className="text-dim fs-8 fw-bold text-uppercase flex-shrink-0">Presets:</span>
-            <button
-              type="button"
-              className="preset-pill"
-              onClick={() => handlePreset(40, 'Tea/Coffee', 'Chai & snacks')}
-            >
-              ☕ Chai ₹40
-            </button>
-            <button
-              type="button"
-              className="preset-pill"
-              onClick={() => handlePreset(300, 'Petrol', 'Bike petrol refill')}
-            >
-              ⛽ Petrol ₹300
-            </button>
-            <button
-              type="button"
-              className="preset-pill"
-              onClick={() => handlePreset(120, 'Food', 'Lunch meal')}
-            >
-              🍔 Lunch ₹120
-            </button>
-            <button
-              type="button"
-              className="preset-pill"
-              onClick={() => handlePreset(500, 'Home Expenses', 'Daily grocery essentials')}
-            >
-              🏠 Grocery ₹500
-            </button>
-          </div>
-
-          <form onSubmit={handleSubmit}>
-            {/* 1. Large Amount Input */}
-            <div className="mb-3 text-center">
-              <label className="text-dim fs-7 fw-bold text-uppercase mb-1 d-block">
-                Enter Amount (₹)
-              </label>
-              <div className="position-relative d-inline-block w-100">
-                <span
-                  className="position-absolute fs-2 fw-bold text-emerald"
-                  style={{ left: '20px', top: '10px' }}
-                >
-                  ₹
-                </span>
-                <input
-                  ref={amountInputRef}
-                  type="number"
-                  step="any"
-                  className="form-control form-control-lg form-control-custom mono-font text-center fw-bold text-white"
-                  style={{ fontSize: '2.5rem', paddingLeft: '50px', letterSpacing: '-0.03em' }}
-                  placeholder="0.00"
-                  value={amount}
-                  onChange={e => setAmount(e.target.value)}
-                  required
-                />
-              </div>
-            </div>
-
-            {/* 2. Pinned & Full Category Grid */}
-            <div className="mb-3">
-              <div className="d-flex justify-content-between align-items-center mb-2">
-                <label className="text-dim fs-8 fw-bold text-uppercase mb-0">
-                  Select Category
-                </label>
-                <span className="fs-8 text-emerald fw-bold">
-                  Selected: {selectedCategory?.icon} {selectedCategory?.name}
-                </span>
-              </div>
-
-              {/* Pinned Top 4 Categories */}
-              <div className="row g-2 mb-2">
-                {pinnedCategories.map(cat => (
-                  <div key={cat.id} className="col-3">
-                    <div
-                      className={`category-chip-btn ${
-                        selectedCategoryId === cat.id ? 'selected' : ''
-                      }`}
-                      onClick={() => setSelectedCategoryId(cat.id)}
-                    >
-                      <div className="fs-4">{cat.icon}</div>
-                      <div className="fs-8 text-truncate mt-1">{cat.name}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Other Categories Grid */}
-              <div
-                className="row g-2 overflow-y-auto"
-                style={{ maxHeight: '120px' }}
-              >
-                {otherCategories.map(cat => (
-                  <div key={cat.id} className="col-4 col-sm-3">
-                    <div
-                      className={`category-chip-btn py-1 px-2 ${
-                        selectedCategoryId === cat.id ? 'selected' : ''
-                      }`}
-                      onClick={() => setSelectedCategoryId(cat.id)}
-                    >
-                      <span className="fs-6 me-1">{cat.icon}</span>
-                      <span className="fs-8">{cat.name}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* 3. Payment Mode Pills */}
-            <div className="mb-3">
-              <label className="text-dim fs-8 fw-bold text-uppercase mb-2 d-block">
-                Payment Mode
-              </label>
-              <div className="d-flex flex-wrap gap-2">
-                {paymentMethods.map(pm => (
-                  <button
-                    key={pm.id}
-                    type="button"
-                    className={`btn btn-sm ${
-                      selectedPaymentMethodId === pm.id
-                        ? 'btn-emerald text-white fw-bold'
-                        : 'btn-outline-secondary text-light'
-                    }`}
-                    style={
-                      selectedPaymentMethodId === pm.id
-                        ? { background: '#10b981', borderColor: '#10b981' }
-                        : { borderColor: 'rgba(255,255,255,0.1)' }
-                    }
-                    onClick={() => setSelectedPaymentMethodId(pm.id)}
-                  >
-                    {pm.name === 'Credit Card' && <CreditCard size={14} className="me-1" />}
-                    {pm.name}
-                  </button>
-                ))}
-              </div>
-              {isCreditCard && (
-                <div className="text-warning fs-8 mt-2">
-                  ℹ️ Credit Card Spend: Tracked as daily expense. Bill repayment will clear debt without double counting.
-                </div>
-              )}
-            </div>
-
-            {/* 4. Date Toggle & Optional Description */}
-            <div className="row g-2 mb-3">
-              <div className="col-12 col-md-5">
-                <label className="text-dim fs-8 fw-bold text-uppercase mb-1 d-block">
-                  Expense Date
-                </label>
-                <div className="d-flex gap-1">
-                  <button
-                    type="button"
-                    className={`btn btn-sm flex-grow-1 ${
-                      expenseDate === new Date().toISOString().split('T')[0]
-                        ? 'btn-primary'
-                        : 'btn-outline-secondary text-light'
-                    }`}
-                    onClick={() => handleDateToggle(true)}
-                  >
-                    Today
-                  </button>
-                  <button
-                    type="button"
-                    className={`btn btn-sm flex-grow-1 ${
-                      expenseDate !== new Date().toISOString().split('T')[0]
-                        ? 'btn-primary'
-                        : 'btn-outline-secondary text-light'
-                    }`}
-                    onClick={() => handleDateToggle(false)}
-                  >
-                    Yesterday
-                  </button>
-                </div>
-              </div>
-
-              <div className="col-12 col-md-7">
-                <label className="text-dim fs-8 fw-bold text-uppercase mb-1 d-block">
-                  Description / Note (Optional)
-                </label>
-                <input
-                  type="text"
-                  className="form-control form-control-sm form-control-custom"
-                  placeholder="e.g. Swiggy order, grocery list"
-                  value={description}
-                  onChange={e => setDescription(e.target.value)}
-                />
-              </div>
-            </div>
-
-            {/* Submit Button */}
-            <button
-              type="submit"
-              className="btn btn-success btn-lg w-100 fw-bold d-flex align-items-center justify-content-center gap-2 py-3"
+        {/* Header */}
+        <div className="d-flex justify-content-between align-items-center mb-3">
+          <div className="d-flex align-items-center gap-2">
+            <div
+              className="d-flex align-items-center justify-content-center text-white fw-bold rounded-4 shadow-sm"
               style={{
-                background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-                border: 'none',
-                borderRadius: '14px',
-                boxShadow: '0 8px 20px rgba(16, 185, 129, 0.35)'
+                width: '38px',
+                height: '38px',
+                background: 'linear-gradient(135deg, #30d158 0%, #249d42 100%)'
               }}
-              disabled={isSubmitting}
             >
-              <Check size={20} />
-              {isSubmitting ? 'Logging Expense...' : `Log Expense ${amount ? formatINR(amount) : ''}`}
-            </button>
-          </form>
+              <Zap size={20} />
+            </div>
+            <div>
+              <h5 className="text-white fw-bold mb-0">Log Daily Expense</h5>
+              <span className="text-dim fs-8">&lt; 5-10 second ultra-fast entry</span>
+            </div>
+          </div>
+          <button className="btn btn-sm btn-link text-dim p-0" onClick={onClose}>
+            <X size={22} />
+          </button>
         </div>
+
+        {/* Quick Presets Bar */}
+        <div className="d-flex align-items-center gap-2 overflow-x-auto pb-2 mb-3">
+          <span className="text-dim fs-8 fw-bold text-uppercase flex-shrink-0">1-Tap:</span>
+          <button
+            type="button"
+            className="ios-chip"
+            onClick={() => handlePreset(40, 'Tea/Coffee', 'Chai & snacks')}
+          >
+            ☕ Chai ₹40
+          </button>
+          <button
+            type="button"
+            className="ios-chip"
+            onClick={() => handlePreset(300, 'Petrol', 'Bike petrol refill')}
+          >
+            ⛽ Petrol ₹300
+          </button>
+          <button
+            type="button"
+            className="ios-chip"
+            onClick={() => handlePreset(120, 'Food', 'Lunch meal')}
+          >
+            🍔 Lunch ₹120
+          </button>
+          <button
+            type="button"
+            className="ios-chip"
+            onClick={() => handlePreset(500, 'Home Expenses', 'Daily grocery essentials')}
+          >
+            🏠 Grocery ₹500
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit}>
+          {/* 1. Large Amount Input */}
+          <div className="glass-card p-3 mb-3 text-center">
+            <label className="text-dim fs-8 fw-bold text-uppercase mb-1 d-block">
+              Amount (₹)
+            </label>
+            <div className="position-relative d-inline-block w-100">
+              <span
+                className="position-absolute fs-1 fw-bold text-emerald mono-font"
+                style={{ left: '16px', top: '10px' }}
+              >
+                ₹
+              </span>
+              <input
+                ref={amountInputRef}
+                type="number"
+                step="any"
+                inputMode="decimal"
+                className="form-control form-control-lg mono-font text-center fw-bold text-white"
+                style={{
+                  fontSize: '2.8rem',
+                  paddingLeft: '45px',
+                  background: 'transparent',
+                  border: 'none',
+                  outline: 'none',
+                  boxShadow: 'none',
+                  letterSpacing: '-0.03em'
+                }}
+                placeholder="0.00"
+                value={amount}
+                onChange={e => setAmount(e.target.value)}
+                required
+              />
+            </div>
+          </div>
+
+          {/* 2. DEDICATED iOS DATE PICKER */}
+          <div className="glass-card p-3 mb-3">
+            <div className="d-flex justify-content-between align-items-center mb-2">
+              <div className="d-flex align-items-center gap-1">
+                <Calendar size={14} className="text-emerald" />
+                <span className="text-dim fs-8 fw-bold text-uppercase">Expense Date</span>
+              </div>
+              <span className="mono-font fs-8 fw-bold text-white">
+                {formatDateIndian(expenseDate)}
+              </span>
+            </div>
+
+            {/* Quick Chips + Custom Date Toggle */}
+            <div className="d-flex gap-2 flex-wrap mb-2">
+              <button
+                type="button"
+                className={`ios-chip ${isToday ? 'active' : ''}`}
+                onClick={setDateToday}
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                className={`ios-chip ${isYesterday ? 'active' : ''}`}
+                onClick={setDateYesterday}
+              >
+                Yesterday
+              </button>
+              <button
+                type="button"
+                className={`ios-chip ${!isToday && !isYesterday ? 'active' : ''}`}
+                onClick={() => setShowDatePickerInput(true)}
+              >
+                📅 Choose Calendar Date
+              </button>
+            </div>
+
+            {/* Visual Full Native Date Input */}
+            {showDatePickerInput && (
+              <div className="mt-2 pt-2 border-top border-white border-opacity-10">
+                <input
+                  type="date"
+                  className="ios-date-picker"
+                  value={expenseDate}
+                  onChange={e => {
+                    setExpenseDate(e.target.value);
+                  }}
+                  max={new Date().toISOString().split('T')[0]}
+                />
+              </div>
+            )}
+          </div>
+
+          {/* 3. Pinned & Full Category Grid + EDIT CATEGORY SHORTCUT */}
+          <div className="glass-card p-3 mb-3">
+            <div className="d-flex justify-content-between align-items-center mb-2">
+              <span className="text-dim fs-8 fw-bold text-uppercase">
+                Category ({selectedCategory?.icon} {selectedCategory?.name})
+              </span>
+
+              {/* Direct Category Edit Action */}
+              <button
+                type="button"
+                className="btn btn-sm btn-link text-emerald p-0 text-decoration-none fs-8 fw-bold d-flex align-items-center gap-1"
+                onClick={() => {
+                  onClose();
+                  onOpenCategoryManager();
+                }}
+              >
+                <Settings2 size={13} /> Edit Categories
+              </button>
+            </div>
+
+            {/* Pinned 4 Categories */}
+            <div className="row g-2 mb-2">
+              {pinnedCategories.map(cat => (
+                <div key={cat.id} className="col-3">
+                  <div
+                    className={`category-chip-btn ${selectedCategoryId === cat.id ? 'selected' : ''}`}
+                    onClick={() => setSelectedCategoryId(cat.id)}
+                  >
+                    <div className="fs-3">{cat.icon}</div>
+                    <div className="fs-8 text-truncate mt-1 fw-bold">{cat.name}</div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Other Categories */}
+            <div className="row g-2 overflow-y-auto" style={{ maxHeight: '110px' }}>
+              {otherCategories.map(cat => (
+                <div key={cat.id} className="col-4 col-sm-3">
+                  <div
+                    className={`category-chip-btn py-1 px-2 ${selectedCategoryId === cat.id ? 'selected' : ''}`}
+                    onClick={() => setSelectedCategoryId(cat.id)}
+                  >
+                    <span className="fs-6 me-1">{cat.icon}</span>
+                    <span className="fs-8">{cat.name}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 4. Payment Mode */}
+          <div className="mb-3">
+            <label className="text-dim fs-8 fw-bold text-uppercase mb-2 d-block">
+              Payment Mode
+            </label>
+            <div className="d-flex flex-wrap gap-2">
+              {paymentMethods.map(pm => (
+                <button
+                  key={pm.id}
+                  type="button"
+                  className={`ios-chip ${selectedPaymentMethodId === pm.id ? 'active' : ''}`}
+                  onClick={() => setSelectedPaymentMethodId(pm.id)}
+                >
+                  {pm.name === 'Credit Card' && <CreditCard size={13} className="me-1" />}
+                  {pm.name}
+                </button>
+              ))}
+            </div>
+            {isCreditCard && (
+              <span className="text-warning fs-8 mt-2 d-block">
+                ℹ️ Credit card spend recorded. Paying credit card bill will not double-count expense.
+              </span>
+            )}
+          </div>
+
+          {/* 5. Optional Note */}
+          <div className="mb-3">
+            <div className="ios-input-group">
+              <input
+                type="text"
+                className="ios-input"
+                placeholder="Description / note (e.g. Swiggy, grocery)"
+                value={description}
+                onChange={e => setDescription(e.target.value)}
+              />
+            </div>
+          </div>
+
+          {/* Submit */}
+          <button
+            type="submit"
+            className="btn btn-success btn-lg w-100 py-3 fw-bold rounded-4 d-flex align-items-center justify-content-center gap-2"
+            style={{
+              background: 'linear-gradient(135deg, #30d158 0%, #249d42 100%)',
+              border: 'none',
+              boxShadow: '0 8px 24px rgba(48, 209, 88, 0.4)'
+            }}
+            disabled={isSubmitting}
+          >
+            <Check size={20} />
+            {isSubmitting ? 'Logging...' : `Log ${amount ? formatINR(amount) : 'Expense'}`}
+          </button>
+        </form>
       </div>
     </div>
   );
