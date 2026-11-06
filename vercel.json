@@ -1,4 +1,5 @@
 {
+  "name": "personal-expense-tracker",
   "version": 2,
   "framework": "vite",
   "outputDirectory": "client/dist",
