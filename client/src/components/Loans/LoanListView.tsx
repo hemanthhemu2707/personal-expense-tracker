@@ -28,6 +28,7 @@ import {
 import { api } from '../../services/api';
 import { EmiCommitmentsModal } from './EmiCommitmentsModal';
 import { ReceivedAcknowledgementModal } from './ReceivedAcknowledgementModal';
+import { AddLoanModal } from './AddLoanModal';
 
 interface Props {
   loans: Loan[];
@@ -42,6 +43,7 @@ export const LoanListView: React.FC<Props> = ({ loans, onRefresh }) => {
   // New Modals
   const [isEmiConfigOpen, setIsEmiConfigOpen] = useState(false);
   const [acknowledgingLoan, setAcknowledgingLoan] = useState<Loan | null>(null);
+  const [isAddLoanOpen, setIsAddLoanOpen] = useState(false);
 
   // Modal form states
   const [repayAmount, setRepayAmount] = useState('');
@@ -157,13 +159,27 @@ export const LoanListView: React.FC<Props> = ({ loans, onRefresh }) => {
     const isGold = loan.loanType === 'Gold Loan';
     const isCard = loan.loanType === 'Credit Card';
 
+    const getStageBadge = (pct: number) => {
+      if (pct >= 100) return { label: '🏆 Fully Paid Off', color: 'badge-soft-success' };
+      if (pct >= 75) return { label: '🚀 Final Stretch (>75%)', color: 'badge-soft-success' };
+      if (pct >= 50) return { label: '⚡ Halfway Cleared', color: 'badge-soft-info' };
+      if (pct >= 25) return { label: '📈 Progressing', color: 'badge-soft-warning' };
+      return { label: '🛡️ Early Stage', color: 'badge-soft-danger' };
+    };
+    const stage = getStageBadge(progress);
+
     return (
       <div key={loan.id} className="col-12 col-md-6 col-xl-4">
         <div className="glass-card p-3 p-xl-4 h-100 d-flex flex-column justify-content-between">
           <div>
             <div className="d-flex justify-content-between align-items-start mb-2">
               <div>
-                <span className="badge-soft badge-soft-info mb-1">{loan.loanType}</span>
+                <div className="d-flex align-items-center gap-1 mb-1">
+                  <span className="badge-soft badge-soft-info">{loan.loanType}</span>
+                  <span className={`badge-soft ${stage.color} py-0 px-2`} style={{ fontSize: '9px' }}>
+                    {stage.label}
+                  </span>
+                </div>
                 <h6 className="fw-bold text-white mb-0 fs-6">{loan.loanName}</h6>
               </div>
               <span className="badge-soft badge-soft-danger mono-font">
@@ -182,16 +198,16 @@ export const LoanListView: React.FC<Props> = ({ loans, onRefresh }) => {
               </div>
             </div>
 
-            {/* Progress Bar */}
+            {/* Progress Bar & Stage */}
             <div className="mb-3">
               <div className="d-flex justify-content-between align-items-center fs-8 text-dim mb-1">
-                <span>Repaid: {formatINR(loan.totalPaidSoFar || 0)}</span>
+                <span>Repaid: <strong className="text-white mono-font">{formatINR(loan.totalPaidSoFar || 0)}</strong></span>
                 <span className="mono-font fw-bold text-white">{progress}% Complete</span>
               </div>
               <div className="progress-modern">
                 <div
-                  className="progress-bar-modern bg-success"
-                  style={{ width: `${progress}%`, height: '100%' }}
+                  className={`progress-bar-modern ${progress >= 75 ? 'bg-success' : progress >= 40 ? 'bg-info' : 'bg-warning'}`}
+                  style={{ width: `${Math.min(100, Math.max(progress, 3))}%`, height: '100%' }}
                 />
               </div>
             </div>
@@ -345,23 +361,45 @@ export const LoanListView: React.FC<Props> = ({ loans, onRefresh }) => {
 
   return (
     <div>
-      {/* Segmented Switch for Debts I Owe vs Money Lent */}
-      <div className="ios-segmented-control mb-4">
+      {/* Top Bar with Segmented Control & + Add Debt / Loan Button */}
+      <div className="d-flex flex-column flex-sm-row justify-content-between align-items-stretch align-items-sm-center gap-2 mb-4">
+        {/* Segmented Switch for Debts I Owe vs Money Lent */}
+        <div className="ios-segmented-control" style={{ maxWidth: '440px' }}>
+          <button
+            type="button"
+            className={`ios-segment-btn ${directionTab === 'BORROWED' ? 'active' : ''}`}
+            onClick={() => setDirectionTab('BORROWED')}
+          >
+            <CreditCard size={15} className="me-1" />
+            Debts I Owe ({borrowedLoans.length})
+          </button>
+          <button
+            type="button"
+            className={`ios-segment-btn ${directionTab === 'LENT' ? 'active' : ''}`}
+            onClick={() => setDirectionTab('LENT')}
+          >
+            <HandCoins size={15} className="me-1" />
+            Money Lent ({lentLoans.length})
+          </button>
+        </div>
+
+        {/* Prominent Action Button: Add Debt / Record Loan */}
         <button
           type="button"
-          className={`ios-segment-btn ${directionTab === 'BORROWED' ? 'active' : ''}`}
-          onClick={() => setDirectionTab('BORROWED')}
+          className="btn btn-sm fw-bold d-flex align-items-center justify-content-center gap-2 px-3 py-2 rounded-4 text-white"
+          style={{
+            background: directionTab === 'BORROWED'
+              ? 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)'
+              : 'linear-gradient(135deg, #30d158 0%, #249d42 100%)',
+            border: 'none',
+            boxShadow: directionTab === 'BORROWED'
+              ? '0 4px 14px rgba(239, 68, 68, 0.4)'
+              : '0 4px 14px rgba(48, 209, 88, 0.4)'
+          }}
+          onClick={() => setIsAddLoanOpen(true)}
         >
-          <CreditCard size={16} className="me-1" />
-          Debts & EMIs I Owe ({borrowedLoans.length})
-        </button>
-        <button
-          type="button"
-          className={`ios-segment-btn ${directionTab === 'LENT' ? 'active' : ''}`}
-          onClick={() => setDirectionTab('LENT')}
-        >
-          <HandCoins size={16} className="me-1" />
-          Money Lent & Given ({lentLoans.length})
+          <Plus size={16} />
+          <span>{directionTab === 'BORROWED' ? '+ Add New Debt' : '+ Record Money Lent'}</span>
         </button>
       </div>
 
@@ -803,6 +841,14 @@ export const LoanListView: React.FC<Props> = ({ loans, onRefresh }) => {
         onSuccess={() => {
           onRefresh();
         }}
+      />
+
+      {/* Add New Debt or Money Lent Modal */}
+      <AddLoanModal
+        isOpen={isAddLoanOpen}
+        onClose={() => setIsAddLoanOpen(false)}
+        onRefresh={onRefresh}
+        initialDirection={directionTab}
       />
     </div>
   );

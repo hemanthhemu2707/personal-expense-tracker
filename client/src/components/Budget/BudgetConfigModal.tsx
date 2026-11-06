@@ -177,12 +177,24 @@ export const BudgetConfigModal: React.FC<Props> = ({
             </div>
 
             {dailyBudgetMode === 'dynamic' ? (
-              <div className="p-2 rounded-3 bg-white bg-opacity-5 border border-white border-opacity-10">
-                <span className="fs-8 text-light d-block mb-1">
-                  <strong>Dynamic Target:</strong> Divides your remaining monthly variable balance by the exact number of days remaining until your next salary.
+              <div
+                className="p-3 rounded-4 mb-2"
+                style={{
+                  background: 'rgba(255, 255, 255, 0.04)',
+                  border: '1px solid rgba(255, 255, 255, 0.1)'
+                }}
+              >
+                <div className="d-flex align-items-center gap-2 mb-1">
+                  <span className="badge-soft badge-soft-success py-0 px-2" style={{ fontSize: '10px' }}>
+                    ⚡ RECOMMENDED
+                  </span>
+                  <span className="fs-8 fw-bold text-white">Dynamic Safe Target</span>
+                </div>
+                <span className="fs-8 text-dim d-block mb-1" style={{ lineHeight: '1.45' }}>
+                  Divides your remaining monthly safe-to-spend pool by the exact number of days remaining until your salary on the {salaryDay}th.
                 </span>
-                <span className="fs-8 text-emerald fw-bold">
-                  Recommended: Adapts automatically if you spend more or less on any day.
+                <span className="fs-8 text-emerald fw-semibold d-block">
+                  ✓ Automatically cushions your budget if you spend more or less on any day.
                 </span>
               </div>
             ) : (

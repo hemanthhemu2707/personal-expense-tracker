@@ -38,15 +38,16 @@ import {
 } from 'lucide-react';
 
 export const App: React.FC = () => {
+  const [token, setToken] = useState<string | null>(() => localStorage.getItem('token'));
   const [data, setData] = useState<DashboardPayload | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(Boolean(localStorage.getItem('token')));
   const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'dashboard' | 'expenses' | 'debts' | 'analytics'>('dashboard');
 
   // Modals
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
-  const [isAuthOpen, setIsAuthOpen] = useState(false);
+  const [isAuthOpen, setIsAuthOpen] = useState(!localStorage.getItem('token'));
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isCategoriesOpen, setIsCategoriesOpen] = useState(false);
   const [isBudgetConfigOpen, setIsBudgetConfigOpen] = useState(false);
@@ -98,11 +99,20 @@ export const App: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    loadData(true);
+    const storedToken = localStorage.getItem('token');
+    if (storedToken) {
+      setToken(storedToken);
+      loadData(true);
+    } else {
+      setLoading(false);
+      setIsAuthOpen(true);
+    }
 
     const handleOnline = () => {
       setIsOnline(true);
-      api.flushOffline().then(() => loadData(false));
+      if (localStorage.getItem('token')) {
+        api.flushOffline().then(() => loadData(false));
+      }
     };
     const handleOffline = () => {
       setIsOnline(false);
@@ -166,14 +176,37 @@ export const App: React.FC = () => {
   // Handle Logout
   const handleLogout = () => {
     localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    setToken(null);
+    setData(null);
     setIsProfileOpen(false);
     setIsAuthOpen(true);
   };
 
   // Handle Auth Success
   const handleAuthSuccess = (user: User) => {
-    loadData(false);
+    const currentToken = localStorage.getItem('token');
+    setToken(currentToken);
+    setIsAuthOpen(false);
+    loadData(true);
   };
+
+  // If unauthenticated, present the clean Sign-In Screen directly
+  if (!token) {
+    return (
+      <div
+        className="d-flex flex-column align-items-center justify-content-center min-vh-100 text-light px-3"
+        style={{ background: '#070a13' }}
+      >
+        <AuthModal
+          isOpen={true}
+          dismissible={false}
+          onClose={() => {}}
+          onAuthSuccess={handleAuthSuccess}
+        />
+      </div>
+    );
+  }
 
   if (loading && !data) {
     return (
@@ -491,6 +524,7 @@ export const App: React.FC = () => {
         isOpen={isAuthOpen}
         onClose={() => setIsAuthOpen(false)}
         onAuthSuccess={handleAuthSuccess}
+        dismissible={Boolean(token)}
       />
 
       {/* iOS Floating Dock (Bottom Nav) */}

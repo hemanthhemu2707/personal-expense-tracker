@@ -40,7 +40,7 @@ export async function register(req: Request, res: Response) {
 
         if (insertRes.recordset.length > 0) {
           const u = insertRes.recordset[0];
-          const token = jwt.sign({ id: u.Id, email: u.Email }, ENV.JWT_SECRET, { expiresIn: '30d' });
+          const token = jwt.sign({ id: u.Id, email: u.Email }, ENV.JWT_SECRET, { expiresIn: '365d' });
           return res.status(201).json({
             success: true,
             token,
@@ -74,7 +74,7 @@ export async function register(req: Request, res: Response) {
   };
   fallbackStore.users.push(newUser);
 
-  const token = jwt.sign({ id: newUser.id, email: newUser.email }, ENV.JWT_SECRET, { expiresIn: '30d' });
+  const token = jwt.sign({ id: newUser.id, email: newUser.email }, ENV.JWT_SECRET, { expiresIn: '365d' });
   return res.status(201).json({
     success: true,
     token,
@@ -107,7 +107,7 @@ export async function login(req: Request, res: Response) {
               return res.status(401).json({ error: 'Invalid password' });
             }
           }
-          const token = jwt.sign({ id: user.Id, email: user.Email }, ENV.JWT_SECRET, { expiresIn: '30d' });
+          const token = jwt.sign({ id: user.Id, email: user.Email }, ENV.JWT_SECRET, { expiresIn: '365d' });
           return res.json({
             success: true,
             token,
@@ -127,7 +127,7 @@ export async function login(req: Request, res: Response) {
 
   // Fallback store login
   const fallbackUser = fallbackStore.users.find(u => u.email.toLowerCase() === userEmail) || fallbackStore.users[0];
-  const token = jwt.sign({ id: fallbackUser.id, email: fallbackUser.email }, ENV.JWT_SECRET, { expiresIn: '30d' });
+  const token = jwt.sign({ id: fallbackUser.id, email: fallbackUser.email }, ENV.JWT_SECRET, { expiresIn: '365d' });
 
   return res.json({
     success: true,

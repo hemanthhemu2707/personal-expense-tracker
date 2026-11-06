@@ -7,9 +7,10 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
   onAuthSuccess: (user: User) => void;
+  dismissible?: boolean;
 }
 
-export const AuthModal: React.FC<Props> = ({ isOpen, onClose, onAuthSuccess }) => {
+export const AuthModal: React.FC<Props> = ({ isOpen, onClose, onAuthSuccess, dismissible = true }) => {
   const [tab, setTab] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -18,6 +19,10 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, onAuthSuccess }) =
   const [error, setError] = useState<string | null>(null);
 
   if (!isOpen) return null;
+
+  const handleBackdropClick = () => {
+    if (dismissible) onClose();
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -59,7 +64,7 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, onAuthSuccess }) =
   };
 
   return (
-    <div className="ios-modal-backdrop" onClick={onClose}>
+    <div className="ios-modal-backdrop" onClick={handleBackdropClick}>
       <div className="ios-modal-sheet" onClick={e => e.stopPropagation()}>
         <div className="ios-grab-handle" />
 
@@ -78,14 +83,16 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, onAuthSuccess }) =
             </div>
             <div>
               <h5 className="text-white fw-bold mb-0">
-                {tab === 'login' ? 'Welcome Back' : 'Create Account'}
+                {tab === 'login' ? 'Sign In to FinTracker' : 'Create Account'}
               </h5>
               <span className="text-dim fs-8">Personal Expense & Debt Manager</span>
             </div>
           </div>
-          <button className="btn btn-sm btn-link text-dim p-0" onClick={onClose}>
-            <X size={22} />
-          </button>
+          {dismissible && (
+            <button className="btn btn-sm btn-link text-dim p-0" onClick={onClose}>
+              <X size={22} />
+            </button>
+          )}
         </div>
 
         {/* iOS Segmented Control */}
