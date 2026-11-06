@@ -12,8 +12,8 @@ interface Props {
 
 export const AuthModal: React.FC<Props> = ({ isOpen, onClose, onAuthSuccess, dismissible = true }) => {
   const [tab, setTab] = useState<'login' | 'register'>('login');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState('hemanthhemu2707@gmail.com');
+  const [password, setPassword] = useState('Ict@123');
   const [monthlyIncome, setMonthlyIncome] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -112,23 +112,64 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, onAuthSuccess, dis
         </div>
 
         {error && (
-          <div className="p-3 mb-3 rounded-4 bg-danger bg-opacity-20 border border-danger border-opacity-30 text-danger fs-8">
-            {error}
+          <div
+            className="p-3 mb-3 rounded-4 d-flex align-items-center gap-2"
+            style={{
+              background: 'rgba(239, 68, 68, 0.2)',
+              border: '1px solid rgba(239, 68, 68, 0.5)',
+              color: '#ffffff'
+            }}
+          >
+            <div
+              className="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold flex-shrink-0"
+              style={{ width: '22px', height: '22px', background: '#ef4444', fontSize: '12px' }}
+            >
+              !
+            </div>
+            <span className="fs-8 fw-bold text-white">{error}</span>
+          </div>
+        )}
+
+        {tab === 'login' && (
+          <div
+            className="p-2.5 rounded-3 mb-3 d-flex align-items-center justify-content-between"
+            style={{
+              background: 'rgba(48, 209, 88, 0.1)',
+              border: '1px solid rgba(48, 209, 88, 0.3)'
+            }}
+          >
+            <div>
+              <span className="text-dim fs-8 d-block" style={{ fontSize: '11px' }}>Your Login Credentials:</span>
+              <span className="text-white fw-bold fs-7">hemanthhemu2707@gmail.com</span>
+              <span className="text-dim fs-8 ms-1">/</span>
+              <span className="text-emerald fw-bold fs-7 ms-1">Ict@123</span>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm btn-success rounded-3 px-3 py-1 fs-8 fw-bold"
+              onClick={() => {
+                setEmail('hemanthhemu2707@gmail.com');
+                setPassword('Ict@123');
+                setError(null);
+              }}
+            >
+              Auto Fill
+            </button>
           </div>
         )}
 
         <form onSubmit={handleSubmit}>
-          {/* Email */}
+          {/* Email or Username */}
           <div className="mb-2">
             <label className="text-dim fs-8 fw-bold text-uppercase mb-1 d-block">
-              Email Address
+              Email Address or Username
             </label>
             <div className="ios-input-group d-flex align-items-center gap-2">
               <Mail size={16} className="text-dim" />
               <input
-                type="email"
+                type="text"
                 className="ios-input"
-                placeholder="you@example.com"
+                placeholder="hemanthhemu2707@gmail.com or hemanth G"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 required

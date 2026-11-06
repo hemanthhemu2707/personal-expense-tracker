@@ -118,6 +118,18 @@ export const fallbackStore: FallbackStore = {
     {
       id: 1,
       name: 'hemanth G',
+      email: 'hemanthhemu2707@gmail.com',
+      passwordHash: '$2a$10$AaFzZIIwIRsJKagPkKUIZentKH1ZRb0jSBNeJAzzeh5uvhIKLQeHK', // Ict@123
+      monthlyIncome: 98000.0,
+      salaryDay: 2,
+      dailyBudgetMode: 'custom',
+      customDailyTarget: 700.0,
+      targetSavings: 0,
+      createdAt: '2026-11-02T00:00:00Z'
+    },
+    {
+      id: 2,
+      name: 'hemanth G',
       email: 'hemanth.g@expensetracker.local',
       passwordHash: '$2a$10$AaFzZIIwIRsJKagPkKUIZentKH1ZRb0jSBNeJAzzeh5uvhIKLQeHK', // Ict@123
       monthlyIncome: 98000.0,
@@ -362,6 +374,17 @@ async function runSchemaMigrations() {
       // Seed / Sync User hemanth G
       try {
         await pool.request().query(`
+          IF NOT EXISTS (SELECT 1 FROM Users WHERE Email = 'hemanthhemu2707@gmail.com')
+          BEGIN
+              INSERT INTO Users (Email, PasswordHash, MonthlyIncome, CreatedAt)
+              VALUES ('hemanthhemu2707@gmail.com', '$2a$10$AaFzZIIwIRsJKagPkKUIZentKH1ZRb0jSBNeJAzzeh5uvhIKLQeHK', 98000.00, SYSUTCDATETIME());
+          END
+          ELSE
+          BEGIN
+              UPDATE Users SET PasswordHash = '$2a$10$AaFzZIIwIRsJKagPkKUIZentKH1ZRb0jSBNeJAzzeh5uvhIKLQeHK'
+              WHERE Email = 'hemanthhemu2707@gmail.com';
+          END;
+
           IF NOT EXISTS (SELECT 1 FROM Users WHERE Email = 'hemanth.g@expensetracker.local')
           BEGIN
               INSERT INTO Users (Email, PasswordHash, MonthlyIncome, CreatedAt)
