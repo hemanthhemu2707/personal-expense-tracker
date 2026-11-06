@@ -13,6 +13,7 @@ import { BottomNav } from './components/Layout/BottomNav';
 import { EmotionalVibeBanner } from './components/Dashboard/EmotionalVibeBanner';
 import { MetricsGrid } from './components/Dashboard/MetricsGrid';
 import { SpendingCharts } from './components/Dashboard/SpendingCharts';
+import { AnalyticsView } from './components/Analytics/AnalyticsView';
 import { QuickExpenseModal } from './components/Expenses/QuickExpenseModal';
 import { LoanListView } from './components/Loans/LoanListView';
 import { TransactionHistoryView } from './components/Expenses/TransactionHistoryView';
@@ -337,6 +338,7 @@ export const App: React.FC = () => {
             <ErrorBoundary fallbackTitle="Could not load metrics grid">
               <MetricsGrid
                 metrics={data.metrics}
+                bankAccounts={data.bankAccounts}
                 onUpdateIncome={handleUpdateIncome}
                 onOpenBudgetConfig={() => setIsBudgetConfigOpen(true)}
               />
@@ -440,24 +442,15 @@ export const App: React.FC = () => {
 
         {/* TAB 4: ANALYTICS & REPORTS */}
         {activeTab === 'analytics' && (
-          <div>
-            <ErrorBoundary fallbackTitle="Could not load analytics charts">
-              <SpendingCharts
-                dailySpendingHistory={data.dailySpendingHistory}
-                categoryDistribution={data.categoryDistribution}
-                dailyTarget={data.metrics.dailyTarget}
-              />
-            </ErrorBoundary>
-            <ErrorBoundary fallbackTitle="Could not load report ledger">
-              <TransactionHistoryView
-                expenses={data.recentExpenses || []}
-                categories={data.categories || []}
-                paymentMethods={data.paymentMethods || []}
-                onDelete={handleDeleteExpense}
-                onRefresh={() => loadData(false)}
-              />
-            </ErrorBoundary>
-          </div>
+          <ErrorBoundary fallbackTitle="Could not load financial analytics">
+            <AnalyticsView
+              metrics={data.metrics}
+              loans={data.loans || []}
+              bankAccounts={data.bankAccounts}
+              dailySpendingHistory={data.dailySpendingHistory || []}
+              categoryDistribution={data.categoryDistribution || []}
+            />
+          </ErrorBoundary>
         )}
       </div>
 

@@ -202,6 +202,11 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
     customDailyTarget
   );
 
+  // Bank Accounts & Total Liquid Cash
+  const bankAccounts = fallbackStore.bankAccounts || [];
+  const totalLiquidCash = bankAccounts.reduce((sum, b) => sum + Number(b.currentBalance || 0), 0);
+  metrics.totalLiquidCash = totalLiquidCash;
+
   // 14-day spending trajectory
   const dailySpendingHistory = generateDailySpendingPoints(expenses, metrics.dailyTarget, 14, new Date());
 
@@ -224,6 +229,7 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
     categories,
     paymentMethods,
     loans,
+    bankAccounts,
     dailySpendingHistory,
     categoryDistribution,
     dbStatus: getDbStatus()

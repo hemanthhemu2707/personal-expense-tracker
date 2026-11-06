@@ -4,6 +4,7 @@
 
 export interface User {
   id: number;
+  name?: string;
   email: string;
   monthlyIncome: number;
   createdAt: string;
@@ -104,6 +105,17 @@ export interface SavingsAccount {
   currentAmount: number;
 }
 
+export interface BankAccount {
+  id: number;
+  userId: number;
+  bankName: string;
+  accountType: string;
+  currentBalance: number;
+  isPrimarySalary: boolean;
+  accountNumberMasked?: string;
+  lastUpdated?: string;
+}
+
 export type VibeLevel = 'UNDER_TARGET' | 'NEAR_LIMIT' | 'BREACHED';
 
 export interface VibeMessage {
@@ -142,6 +154,7 @@ export interface TargetMetrics {
   spentToday: number;
   spentThisWeek: number;
   spentThisMonth: number; // In current salary cycle
+  totalLiquidCash?: number; // Sum of current liquid bank balances
   
   remainingToday: number;
   remainingThisWeek: number;
@@ -197,6 +210,7 @@ export interface DashboardPayload {
   categories: ExpenseCategory[];
   paymentMethods: PaymentMethod[];
   loans: Loan[];
+  bankAccounts?: BankAccount[];
   dailySpendingHistory: DailySpendingPoint[];
   categoryDistribution: CategoryDistribution[];
 }

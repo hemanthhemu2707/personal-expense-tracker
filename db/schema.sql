@@ -105,6 +105,20 @@ BEGIN
     );
 END;
 
+IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'BankAccounts')
+BEGIN
+    CREATE TABLE BankAccounts (
+        Id INT IDENTITY(1,1) PRIMARY KEY,
+        UserId INT NOT NULL FOREIGN KEY REFERENCES Users(Id) ON DELETE CASCADE,
+        BankName NVARCHAR(100) NOT NULL,
+        AccountType NVARCHAR(50) NOT NULL,
+        CurrentBalance DECIMAL(18,2) NOT NULL DEFAULT 0.00,
+        IsPrimarySalary BIT NOT NULL DEFAULT 0,
+        AccountNumberMasked NVARCHAR(30) NULL,
+        LastUpdated DATE NULL
+    );
+END;
+
 IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'EmailNotificationConfigs')
 BEGIN
     CREATE TABLE EmailNotificationConfigs (

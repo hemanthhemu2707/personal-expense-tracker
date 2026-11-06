@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { TargetMetrics, formatINR, formatDateIndian } from '@expense-tracker/shared';
+import { TargetMetrics, BankAccount, formatINR, formatDateIndian } from '@expense-tracker/shared';
 import {
   Wallet,
   Landmark,
@@ -14,16 +14,19 @@ import {
   X,
   Sliders,
   Shield,
-  Clock
+  Clock,
+  Building2,
+  Sparkles
 } from 'lucide-react';
 
 interface Props {
   metrics: TargetMetrics;
+  bankAccounts?: BankAccount[];
   onUpdateIncome: (newIncome: number) => Promise<void>;
   onOpenBudgetConfig?: () => void;
 }
 
-export const MetricsGrid: React.FC<Props> = ({ metrics, onUpdateIncome, onOpenBudgetConfig }) => {
+export const MetricsGrid: React.FC<Props> = ({ metrics, bankAccounts, onUpdateIncome, onOpenBudgetConfig }) => {
   const [isEditingIncome, setIsEditingIncome] = useState(false);
   const [tempIncome, setTempIncome] = useState(metrics.monthlyIncome.toString());
   const [isSaving, setIsSaving] = useState(false);
@@ -41,6 +44,29 @@ export const MetricsGrid: React.FC<Props> = ({ metrics, onUpdateIncome, onOpenBu
   const safeBalance = Math.max(0, metrics.safeVariablePool - metrics.spentThisMonth);
   const remainingDaysToSalary = metrics.salaryCycle?.remainingDaysToSalary || metrics.remainingDaysInMonth;
   const nextSalaryDateStr = metrics.salaryCycle?.nextSalaryDateStr;
+
+  const accounts = bankAccounts && bankAccounts.length > 0 ? bankAccounts : [
+    {
+      id: 1,
+      userId: 1,
+      bankName: 'Canara Bank',
+      accountType: 'Savings Account',
+      currentBalance: 3884.50,
+      isPrimarySalary: false,
+      accountNumberMasked: '•••450'
+    },
+    {
+      id: 2,
+      userId: 1,
+      bankName: 'HDFC Bank',
+      accountType: 'Salary Account',
+      currentBalance: 25958.55,
+      isPrimarySalary: true,
+      accountNumberMasked: '•••855'
+    }
+  ];
+
+  const totalLiquid = accounts.reduce((sum, a) => sum + Number(a.currentBalance || 0), 0);
 
   return (
     <div className="mb-4">
@@ -80,6 +106,73 @@ export const MetricsGrid: React.FC<Props> = ({ metrics, onUpdateIncome, onOpenBu
               <span>Config Budget & Salary</span>
             </button>
           )}
+        </div>
+      </div>
+
+      {/* Liquid Bank Accounts Card */}
+      <div className="glass-card p-3 mb-3">
+        <div className="d-flex justify-content-between align-items-center mb-2">
+          <div className="d-flex align-items-center gap-2">
+            <div className="p-2 rounded-3 bg-primary bg-opacity-10 text-primary">
+              <Building2 size={16} />
+            </div>
+            <div>
+              <span className="text-white fw-bold fs-7">Liquid Bank Accounts</span>
+              <span className="text-dim fs-8 ms-2">Available for daily spends & EMIs</span>
+            </div>
+          </div>
+          <div className="text-end">
+            <span className="text-dim fs-8 d-block">Total Liquid Funds</span>
+            <span className="text-emerald fw-bold mono-font fs-6">{formatINR(totalLiquid)}</span>
+          </div>
+        </div>
+
+        <div className="row g-2">
+          {accounts.map(acc => (
+            <div key={acc.id} className="col-12 col-md-6">
+              <div
+                className="p-2.5 rounded-3 d-flex align-items-center justify-content-between"
+                style={{
+                  background: acc.isPrimarySalary ? 'rgba(48, 209, 88, 0.08)' : 'rgba(255, 255, 255, 0.04)',
+                  border: acc.isPrimarySalary ? '1px solid rgba(48, 209, 88, 0.25)' : '1px solid rgba(255, 255, 255, 0.08)'
+                }}
+              >
+                <div className="d-flex align-items-center gap-2">
+                  <div
+                    className="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold"
+                    style={{
+                      width: '32px',
+                      height: '32px',
+                      background: acc.isPrimarySalary
+                        ? 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)'
+                        : 'linear-gradient(135deg, #eab308 0%, #ca8a04 100%)',
+                      fontSize: '11px'
+                    }}
+                  >
+                    {acc.bankName.slice(0, 2).toUpperCase()}
+                  </div>
+                  <div>
+                    <div className="d-flex align-items-center gap-1.5">
+                      <span className="text-white fw-semibold fs-7">{acc.bankName}</span>
+                      {acc.isPrimarySalary && (
+                        <span className="badge-soft badge-soft-success py-0 px-1.5" style={{ fontSize: '9.5px' }}>
+                          Salary A/c
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-dim fs-8">
+                      {acc.accountType} {acc.accountNumberMasked ? `(${acc.accountNumberMasked})` : ''}
+                      {acc.isPrimarySalary ? ' • Nov Credited ₹92,400' : ''}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="text-end">
+                  <span className="text-white fw-bold mono-font fs-7">{formatINR(acc.currentBalance)}</span>
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
       </div>
 

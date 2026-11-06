@@ -7,7 +7,7 @@ import sql from 'mssql';
 import fs from 'fs';
 import path from 'path';
 import { ENV } from './env';
-import { EmailNotificationConfig, EmailLogEntry } from '@expense-tracker/shared';
+import { EmailNotificationConfig, EmailLogEntry, BankAccount } from '@expense-tracker/shared';
 
 export const dbConfig: sql.config = {
   server: ENV.DB_SERVER,
@@ -40,6 +40,7 @@ let connectionError: string | null = null;
 export interface FallbackStore {
   users: Array<{
     id: number;
+    name?: string;
     email: string;
     passwordHash: string;
     monthlyIncome: number;
@@ -107,12 +108,48 @@ export interface FallbackStore {
     targetAmount: number;
     currentAmount: number;
   }>;
+  bankAccounts: BankAccount[];
   emailConfigs: Record<number, EmailNotificationConfig>;
   emailLogs: EmailLogEntry[];
 }
 
 export const fallbackStore: FallbackStore = {
-  users: [],
+  users: [
+    {
+      id: 1,
+      name: 'hemanth G',
+      email: 'hemanth.g@expensetracker.local',
+      passwordHash: '$2a$10$AaFzZIIwIRsJKagPkKUIZentKH1ZRb0jSBNeJAzzeh5uvhIKLQeHK', // Ict@123
+      monthlyIncome: 98000.0,
+      salaryDay: 2,
+      dailyBudgetMode: 'custom',
+      customDailyTarget: 700.0,
+      targetSavings: 0,
+      createdAt: '2026-11-02T00:00:00Z'
+    }
+  ],
+  bankAccounts: [
+    {
+      id: 1,
+      userId: 1,
+      bankName: 'Canara Bank',
+      accountType: 'Savings Account',
+      currentBalance: 3884.50,
+      isPrimarySalary: false,
+      accountNumberMasked: '•••450',
+      lastUpdated: '2026-11-06'
+    },
+    {
+      id: 2,
+      userId: 1,
+      bankName: 'HDFC Bank',
+      accountType: 'Salary Account',
+      currentBalance: 25958.55,
+      isPrimarySalary: true,
+      accountNumberMasked: '•••855',
+      lastUpdated: '2026-11-06'
+    }
+  ],
   categories: [
     { id: 1, name: 'Food', icon: '🍔', type: 'Expense', isActive: true },
     { id: 2, name: 'Tea/Coffee', icon: '☕', type: 'Expense', isActive: true },
@@ -139,10 +176,119 @@ export const fallbackStore: FallbackStore = {
     { id: 5, name: 'Net Banking' }
   ],
   expenses: [],
-  loans: [],
+  loans: [
+    {
+      id: 1,
+      userId: 1,
+      loanName: 'HDFC Personal Loan',
+      loanType: 'Bank Loan',
+      direction: 'BORROWED',
+      originalPrincipal: 578000.0,
+      currentOutstanding: 557145.0,
+      interestRateAnnual: 13.07,
+      monthlyEMI: 13172.0,
+      tenureMonths: 60,
+      emiDayOfMonth: 5,
+      isEmiActive: true,
+      startDate: '2026-07-01',
+      isActive: true
+    },
+    {
+      id: 2,
+      userId: 1,
+      loanName: 'Education Loan',
+      loanType: 'Bank Loan',
+      direction: 'BORROWED',
+      originalPrincipal: 225000.0,
+      currentOutstanding: 186792.59,
+      interestRateAnnual: 10.25,
+      monthlyEMI: 4853.0,
+      tenureMonths: 72,
+      maturityDate: '2032-03-10',
+      emiDayOfMonth: 10,
+      isEmiActive: true,
+      startDate: '2024-03-10',
+      isActive: true
+    },
+    {
+      id: 3,
+      userId: 1,
+      loanName: 'Gold Loan',
+      loanType: 'Gold Loan',
+      direction: 'BORROWED',
+      originalPrincipal: 100000.0,
+      currentOutstanding: 100000.0,
+      interestRateAnnual: 9.0,
+      monthlyEMI: 750.0,
+      tenureMonths: 12,
+      emiDayOfMonth: 1,
+      isEmiActive: true,
+      startDate: '2026-01-01',
+      isActive: true
+    },
+    {
+      id: 4,
+      userId: 1,
+      loanName: 'Credit Card Outstanding',
+      loanType: 'Credit Card',
+      direction: 'BORROWED',
+      originalPrincipal: 42000.0,
+      currentOutstanding: 42000.0,
+      interestRateAnnual: 0.0,
+      monthlyEMI: 8000.0,
+      tenureMonths: 6,
+      emiDayOfMonth: 20,
+      isEmiActive: true,
+      startDate: '2026-09-01',
+      isActive: true
+    },
+    {
+      id: 5,
+      userId: 1,
+      loanName: 'Personal Borrowing - Sinchu',
+      loanType: 'Informal Borrowing',
+      direction: 'BORROWED',
+      originalPrincipal: 20000.0,
+      currentOutstanding: 20000.0,
+      interestRateAnnual: 0.0,
+      monthlyEMI: 0.0,
+      tenureMonths: 12,
+      isEmiActive: false,
+      startDate: '2026-08-01',
+      isActive: true
+    },
+    {
+      id: 6,
+      userId: 1,
+      loanName: 'Personal Borrowing - Siddu',
+      loanType: 'Informal Borrowing',
+      direction: 'BORROWED',
+      originalPrincipal: 50000.0,
+      currentOutstanding: 50000.0,
+      interestRateAnnual: 0.0,
+      monthlyEMI: 0.0,
+      tenureMonths: 12,
+      isEmiActive: false,
+      startDate: '2026-08-01',
+      isActive: true
+    }
+  ],
   loanRepayments: [],
   savingsAccounts: [],
-  emailConfigs: {},
+  emailConfigs: {
+    1: {
+      enabled: true,
+      recipientEmail: 'hemanth.g@expensetracker.local',
+      dailyDigestEnabled: true,
+      dailyDigestTime: '21:00',
+      budgetBreachAlert: true,
+      emiReminders: true,
+      emiDaysBefore: 2,
+      lentDueReminders: true,
+      paymentAcknowledgements: true,
+      senderName: 'FinTracker Alerts'
+    }
+  },
   emailLogs: []
 };
 
