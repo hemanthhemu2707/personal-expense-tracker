@@ -1,7 +1,7 @@
 import { Router } from 'express';
-import { login, register, getProfile, updateMonthlyIncome } from '../controllers/authController';
+import { login, register, getProfile, updateMonthlyIncome, updateBudgetConfig } from '../controllers/authController';
 import { getExpenses, createExpense, updateExpense, deleteExpense, syncOfflineExpenses } from '../controllers/expenseController';
-import { getLoans, getLoanById, logLoanRepayment, adjustLoanBalance, createLoan } from '../controllers/loanController';
+import { getLoans, getLoanById, logLoanRepayment, adjustLoanBalance, createLoan, updateEmiCommitment, acknowledgeReceivedPayment } from '../controllers/loanController';
 import { getDashboardData } from '../controllers/dashboardController';
 import { getCategories, getPaymentMethods, createCategory, updateCategory, deleteCategory } from '../controllers/categoryController';
 import { exportExpensesCSV } from '../controllers/exportController';
@@ -19,11 +19,12 @@ router.get('/health', (req, res) => {
   });
 });
 
-// Authentication
+// Authentication & Profile Settings
 router.post('/auth/register', register);
 router.post('/auth/login', login);
 router.get('/auth/profile', authMiddleware, getProfile);
 router.put('/auth/income', authMiddleware, updateMonthlyIncome);
+router.put('/auth/budget-config', authMiddleware, updateBudgetConfig);
 
 // Dashboard Aggregations & Metrics
 router.get('/dashboard', authMiddleware, getDashboardData);
@@ -35,12 +36,14 @@ router.put('/expenses/:id', authMiddleware, updateExpense);
 router.delete('/expenses/:id', authMiddleware, deleteExpense);
 router.post('/expenses/sync-offline', authMiddleware, syncOfflineExpenses);
 
-// Loans & Debts
+// Loans, Debts & Lending Acknowledgements
 router.get('/loans', authMiddleware, getLoans);
 router.post('/loans', authMiddleware, createLoan);
 router.get('/loans/:id', authMiddleware, getLoanById);
 router.post('/loans/:id/repay', authMiddleware, logLoanRepayment);
 router.put('/loans/:id/adjust', authMiddleware, adjustLoanBalance);
+router.put('/loans/:id/emi-commitment', authMiddleware, updateEmiCommitment);
+router.post('/loans/:id/acknowledge-payment', authMiddleware, acknowledgeReceivedPayment);
 
 // Categories & Payment Methods
 router.get('/categories', getCategories);

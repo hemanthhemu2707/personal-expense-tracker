@@ -7,6 +7,7 @@ import {
   Loan,
   Expense,
   TargetMetrics,
+  SalaryCycleInfo,
   VibeMessage,
   VibeLevel,
   AmortizationScheduleEntry,
@@ -15,6 +16,51 @@ import {
   CategoryDistribution
 } from './types';
 import { formatINR } from './currency';
+
+/**
+ * Calculates Current Salary Cycle & Remaining Days to Next Salary
+ */
+export function getSalaryCycle(currentDate: Date = new Date(), salaryDay: number = 1): SalaryCycleInfo {
+  const currentYear = currentDate.getFullYear();
+  const currentMonth = currentDate.getMonth();
+  const currentDay = currentDate.getDate();
+
+  const safeSalaryDay = Math.min(Math.max(1, salaryDay || 1), 28);
+
+  let cycleStart: Date;
+  let cycleEnd: Date;
+  let nextSalaryDate: Date;
+
+  if (currentDay >= safeSalaryDay) {
+    cycleStart = new Date(currentYear, currentMonth, safeSalaryDay);
+    nextSalaryDate = new Date(currentYear, currentMonth + 1, safeSalaryDay);
+    cycleEnd = new Date(currentYear, currentMonth + 1, safeSalaryDay - 1);
+  } else {
+    cycleStart = new Date(currentYear, currentMonth - 1, safeSalaryDay);
+    nextSalaryDate = new Date(currentYear, currentMonth, safeSalaryDay);
+    cycleEnd = new Date(currentYear, currentMonth, safeSalaryDay - 1);
+  }
+
+  const msPerDay = 1000 * 60 * 60 * 24;
+  const todayMidnight = new Date(currentYear, currentMonth, currentDay);
+  const remainingDaysToSalary = Math.max(1, Math.round((nextSalaryDate.getTime() - todayMidnight.getTime()) / msPerDay));
+  const totalDaysInCycle = Math.max(1, Math.round((nextSalaryDate.getTime() - cycleStart.getTime()) / msPerDay));
+
+  const formatYMD = (d: Date) => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
+
+  return {
+    cycleStartStr: formatYMD(cycleStart),
+    cycleEndStr: formatYMD(cycleEnd),
+    nextSalaryDateStr: formatYMD(nextSalaryDate),
+    remainingDaysToSalary,
+    totalDaysInCycle
+  };
+}
 
 /**
  * Calculates Reducing-Balance Amortization Schedule
@@ -100,22 +146,34 @@ export function calculateAmortizationSchedule(
 
 /**
  * Dynamic Budget Target Engine with Motivational & Regret Emotional Feedback
+ * Supports configurable Salary Day cycle & Custom Daily Cap
  */
 export function calculateTargetEngine(
   monthlyIncome: number,
   loans: Loan[],
   expenses: Expense[],
   targetSavings: number = 0,
-  currentDate: Date = new Date()
+  currentDate: Date = new Date(),
+  salaryDay: number = 1,
+  dailyBudgetMode: 'dynamic' | 'custom' = 'dynamic',
+  customDailyTarget: number = 0
 ): TargetMetrics {
-  // 1. Fixed Monthly Commitments: Sum of active loan EMIs
+  // Compute salary cycle
+  const salaryCycle = getSalaryCycle(currentDate, salaryDay);
+
+  // 1. Fixed Monthly Commitments: Sum of active loan EMIs (excluding LENT loans and paused EMIs)
   const fixedMonthlyCommitments = loans
-    .filter(l => l.isActive)
+    .filter(l => l.isActive && l.direction !== 'LENT' && l.isEmiActive !== false)
     .reduce((sum, loan) => sum + Number(loan.monthlyEMI || 0), 0);
 
-  // Total Debt Outstanding across all loans
+  // Total Debt Outstanding (I owe)
   const totalDebtOutstanding = loans
-    .filter(l => l.isActive)
+    .filter(l => l.isActive && l.direction !== 'LENT')
+    .reduce((sum, loan) => sum + Number(loan.currentOutstanding || 0), 0);
+
+  // Total Lent Outstanding (Money given to others)
+  const totalLentOutstanding = loans
+    .filter(l => l.isActive && l.direction === 'LENT')
     .reduce((sum, loan) => sum + Number(loan.currentOutstanding || 0), 0);
 
   // 2. Safe Variable Pool = Income - Fixed Commitments - Target Savings
@@ -144,16 +202,15 @@ export function calculateTargetEngine(
 
   // Exclude debt transfers or credit card bill payment from variable daily expenses!
   // Per Financial Rule: "Credit card spend is logged as expense. Paying CC bill is an internal debt clearance/transfer, NOT an expense."
-  // And Loan EMI payments are tracked in fixed commitments!
   const variableExpenses = expenses.filter(e => {
     if (!e.isActive) return false;
     const cat = (e.categoryName || '').toLowerCase();
     return !cat.includes('credit card repayment') && !cat.includes('loan emi') && !cat.includes('personal debt repayment');
   });
 
-  // Calculate Spends
+  // Calculate Spends in current salary cycle!
   const spentThisMonth = variableExpenses
-    .filter(e => e.expenseDate.startsWith(currentMonthStr))
+    .filter(e => e.expenseDate >= salaryCycle.cycleStartStr && e.expenseDate <= salaryCycle.cycleEndStr)
     .reduce((sum, e) => sum + Number(e.amount), 0);
 
   const spentToday = variableExpenses
@@ -161,17 +218,22 @@ export function calculateTargetEngine(
     .reduce((sum, e) => sum + Number(e.amount), 0);
 
   const spentThisWeek = variableExpenses
-    .filter(e => e.expenseDate >= weekStartStr && e.expenseDate.startsWith(currentMonthStr))
+    .filter(e => e.expenseDate >= weekStartStr && e.expenseDate <= salaryCycle.cycleEndStr)
     .reduce((sum, e) => sum + Number(e.amount), 0);
 
   // Remaining Targets
   const remainingThisMonth = Math.round((monthlyTarget - spentThisMonth) * 100) / 100;
   const remainingThisWeek = Math.round((weeklyTarget - spentThisWeek) * 100) / 100;
 
-  // Dynamic Daily Target = Remaining Monthly Pool / Remaining Days
-  const dailyTarget = remainingThisMonth > 0 
-    ? Math.max(0, Math.round((remainingThisMonth / remainingDaysInMonth) * 100) / 100)
-    : 0;
+  // Daily Target: either custom cap or dynamic remaining / days to next salary
+  let dailyTarget = 0;
+  if (dailyBudgetMode === 'custom' && customDailyTarget > 0) {
+    dailyTarget = customDailyTarget;
+  } else {
+    dailyTarget = remainingThisMonth > 0 
+      ? Math.max(0, Math.round((remainingThisMonth / salaryCycle.remainingDaysToSalary) * 100) / 100)
+      : 0;
+  }
 
   const remainingToday = Math.round((dailyTarget - spentToday) * 100) / 100;
   const dailyBurnRatio = dailyTarget > 0 ? spentToday / dailyTarget : (spentToday > 0 ? 2.0 : 0);
@@ -182,7 +244,7 @@ export function calculateTargetEngine(
     dailyTarget,
     dailyBurnRatio,
     remainingToday,
-    remainingDaysInMonth,
+    salaryCycle.remainingDaysToSalary,
     remainingThisMonth,
     totalDebtOutstanding
   );
@@ -190,12 +252,17 @@ export function calculateTargetEngine(
   return {
     monthlyIncome,
     totalDebtOutstanding,
+    totalLentOutstanding,
     fixedMonthlyCommitments,
     targetSavings,
     safeVariablePool,
     monthlyTarget,
     weeklyTarget,
     dailyTarget,
+    dailyBudgetMode,
+    customDailyTarget,
+    salaryDay,
+    salaryCycle,
     spentToday,
     spentThisWeek,
     spentThisMonth,

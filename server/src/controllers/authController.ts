@@ -150,7 +150,16 @@ export async function getProfile(req: AuthenticatedRequest, res: Response) {
       if (pool) {
         const result = await pool.request()
           .input('UserId', sql.Int, userId)
-          .query('SELECT TOP 1 Id, Email, CAST(MonthlyIncome AS FLOAT) AS MonthlyIncome, CreatedAt FROM Users WHERE Id = @UserId');
+          .query(`
+            SELECT TOP 1 
+              Id, Email, CAST(MonthlyIncome AS FLOAT) AS MonthlyIncome, CreatedAt,
+              ISNULL(SalaryDay, 1) AS SalaryDay,
+              ISNULL(DailyBudgetMode, 'dynamic') AS DailyBudgetMode,
+              CAST(ISNULL(CustomDailyTarget, 0) AS FLOAT) AS CustomDailyTarget,
+              CAST(ISNULL(TargetSavings, 0) AS FLOAT) AS TargetSavings
+            FROM Users 
+            WHERE Id = @UserId
+          `);
 
         if (result.recordset.length > 0) {
           const u = result.recordset[0];
@@ -158,6 +167,10 @@ export async function getProfile(req: AuthenticatedRequest, res: Response) {
             id: u.Id,
             email: u.Email,
             monthlyIncome: Number(u.MonthlyIncome),
+            salaryDay: Number(u.SalaryDay || 1),
+            dailyBudgetMode: u.DailyBudgetMode || 'dynamic',
+            customDailyTarget: Number(u.CustomDailyTarget || 0),
+            targetSavings: Number(u.TargetSavings || 0),
             createdAt: u.CreatedAt
           });
         }
@@ -170,6 +183,10 @@ export async function getProfile(req: AuthenticatedRequest, res: Response) {
     id: u.id,
     email: u.email,
     monthlyIncome: u.monthlyIncome,
+    salaryDay: u.salaryDay || 1,
+    dailyBudgetMode: u.dailyBudgetMode || 'dynamic',
+    customDailyTarget: u.customDailyTarget || 0,
+    targetSavings: u.targetSavings || 0,
     createdAt: u.createdAt
   });
 }
@@ -201,4 +218,60 @@ export async function updateMonthlyIncome(req: AuthenticatedRequest, res: Respon
   }
 
   return res.json({ success: true, monthlyIncome: incomeVal });
+}
+
+export async function updateBudgetConfig(req: AuthenticatedRequest, res: Response) {
+  const userId = req.user?.id || 1;
+  const { monthlyIncome, salaryDay, dailyBudgetMode, customDailyTarget, targetSavings } = req.body;
+
+  const incomeVal = monthlyIncome !== undefined ? parseFloat(monthlyIncome) : undefined;
+  const dayVal = salaryDay !== undefined ? Math.min(Math.max(1, parseInt(salaryDay, 10)), 28) : undefined;
+  const modeVal = dailyBudgetMode === 'custom' ? 'custom' : 'dynamic';
+  const customTargetVal = customDailyTarget !== undefined ? Math.max(0, parseFloat(customDailyTarget)) : undefined;
+  const savingsVal = targetSavings !== undefined ? Math.max(0, parseFloat(targetSavings)) : undefined;
+
+  if (isDbActive()) {
+    try {
+      const pool = getPool();
+      if (pool) {
+        await pool.request()
+          .input('UserId', sql.Int, userId)
+          .input('MonthlyIncome', sql.Decimal(18, 2), incomeVal ?? 98000)
+          .input('SalaryDay', sql.Int, dayVal ?? 1)
+          .input('DailyBudgetMode', sql.NVarChar(20), modeVal)
+          .input('CustomDailyTarget', sql.Decimal(18, 2), customTargetVal ?? 0)
+          .input('TargetSavings', sql.Decimal(18, 2), savingsVal ?? 0)
+          .query(`
+            UPDATE Users 
+            SET 
+              MonthlyIncome = CASE WHEN @MonthlyIncome >= 0 THEN @MonthlyIncome ELSE MonthlyIncome END,
+              SalaryDay = CASE WHEN @SalaryDay > 0 THEN @SalaryDay ELSE SalaryDay END,
+              DailyBudgetMode = @DailyBudgetMode,
+              CustomDailyTarget = CASE WHEN @CustomDailyTarget >= 0 THEN @CustomDailyTarget ELSE CustomDailyTarget END,
+              TargetSavings = CASE WHEN @TargetSavings >= 0 THEN @TargetSavings ELSE TargetSavings END
+            WHERE Id = @UserId
+          `);
+      }
+    } catch (e) {}
+  }
+
+  const user = fallbackStore.users.find(x => x.id === userId);
+  if (user) {
+    if (incomeVal !== undefined && !isNaN(incomeVal)) user.monthlyIncome = incomeVal;
+    if (dayVal !== undefined && !isNaN(dayVal)) user.salaryDay = dayVal;
+    user.dailyBudgetMode = modeVal;
+    if (customTargetVal !== undefined && !isNaN(customTargetVal)) user.customDailyTarget = customTargetVal;
+    if (savingsVal !== undefined && !isNaN(savingsVal)) user.targetSavings = savingsVal;
+  }
+
+  return res.json({
+    success: true,
+    config: {
+      monthlyIncome: user?.monthlyIncome ?? incomeVal,
+      salaryDay: user?.salaryDay ?? dayVal ?? 1,
+      dailyBudgetMode: user?.dailyBudgetMode ?? modeVal,
+      customDailyTarget: user?.customDailyTarget ?? customTargetVal ?? 0,
+      targetSavings: user?.targetSavings ?? savingsVal ?? 0
+    }
+  });
 }

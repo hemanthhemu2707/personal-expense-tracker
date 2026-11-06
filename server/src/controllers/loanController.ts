@@ -68,10 +68,21 @@ export async function getLoans(req: AuthenticatedRequest, res: Response) {
         ? Math.min(100, Math.round((repaid / loan.originalPrincipal) * 100))
         : 0;
 
+      const todayStr = new Date().toISOString().split('T')[0];
+      const isOverdue = Boolean(loan.dueDate && loan.dueDate < todayStr && loan.currentOutstanding > 0);
+      const daysUntilDue = loan.dueDate
+        ? Math.round((new Date(loan.dueDate).getTime() - new Date(todayStr).getTime()) / 86400000)
+        : undefined;
+
       return {
         ...loan,
+        direction: loan.direction || (loan.loanType === 'Personal Lending (Given)' ? 'LENT' : 'BORROWED'),
+        emiDayOfMonth: loan.emiDayOfMonth || 5,
+        isEmiActive: loan.isEmiActive !== false,
         totalPaidSoFar: repaid,
-        progressPercent
+        progressPercent,
+        isOverdue,
+        daysUntilDue
       };
     });
 
@@ -325,18 +336,118 @@ export async function adjustLoanBalance(req: AuthenticatedRequest, res: Response
   return res.json({ success: true, loanId, currentOutstanding: newOutstanding });
 }
 
+export async function updateEmiCommitment(req: AuthenticatedRequest, res: Response) {
+  const userId = req.user?.id || 1;
+  const loanId = parseInt(req.params.id, 10);
+  const { monthlyEMI, emiDayOfMonth, isEmiActive } = req.body;
+
+  const emiVal = monthlyEMI !== undefined ? parseFloat(monthlyEMI) : undefined;
+  const dayVal = emiDayOfMonth !== undefined ? parseInt(emiDayOfMonth, 10) : undefined;
+  const activeVal = isEmiActive !== undefined ? Boolean(isEmiActive) : undefined;
+
+  if (isDbActive()) {
+    try {
+      const pool = getPool();
+      if (pool) {
+        await pool.request()
+          .input('Id', sql.Int, loanId)
+          .input('UserId', sql.Int, userId)
+          .input('MonthlyEMI', sql.Decimal(18, 2), emiVal ?? 0)
+          .input('EmiDayOfMonth', sql.Int, dayVal ?? 5)
+          .input('IsEmiActive', sql.Bit, activeVal ?? 1)
+          .query(`
+            UPDATE Loans 
+            SET 
+              MonthlyEMI = CASE WHEN @MonthlyEMI >= 0 THEN @MonthlyEMI ELSE MonthlyEMI END,
+              EmiDayOfMonth = CASE WHEN @EmiDayOfMonth > 0 THEN @EmiDayOfMonth ELSE EmiDayOfMonth END,
+              IsEmiActive = @IsEmiActive
+            WHERE Id = @Id AND UserId = @UserId
+          `);
+      }
+    } catch (e) {}
+  }
+
+  const loan = fallbackStore.loans.find(l => l.id === loanId && l.userId === userId);
+  if (loan) {
+    if (emiVal !== undefined && !isNaN(emiVal)) loan.monthlyEMI = emiVal;
+    if (dayVal !== undefined && !isNaN(dayVal)) loan.emiDayOfMonth = dayVal;
+    if (activeVal !== undefined) loan.isEmiActive = activeVal;
+  }
+
+  return res.json({
+    success: true,
+    loanId,
+    monthlyEMI: loan?.monthlyEMI,
+    emiDayOfMonth: loan?.emiDayOfMonth,
+    isEmiActive: loan?.isEmiActive
+  });
+}
+
+export async function acknowledgeReceivedPayment(req: AuthenticatedRequest, res: Response) {
+  const userId = req.user?.id || 1;
+  const loanId = parseInt(req.params.id, 10);
+  const { amount, paymentDate, notes } = req.body;
+
+  const numAmount = parseFloat(amount);
+  if (isNaN(numAmount) || numAmount <= 0) {
+    return res.status(400).json({ error: 'Valid positive payment amount received is required' });
+  }
+
+  const dateVal = paymentDate || new Date().toISOString().split('T')[0];
+  const receiptNum = `ACK-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`;
+
+  const loan = fallbackStore.loans.find(l => l.id === loanId && l.userId === userId);
+  if (!loan) {
+    return res.status(404).json({ error: 'Loan not found' });
+  }
+
+  const newOutstanding = Math.max(0, Math.round((loan.currentOutstanding - numAmount) * 100) / 100);
+  loan.currentOutstanding = newOutstanding;
+
+  const repaymentRecord = {
+    id: Date.now(),
+    loanId,
+    paymentDate: dateVal,
+    totalPaid: numAmount,
+    principalComponent: numAmount,
+    interestComponent: 0,
+    repaymentType: 'Payment Received',
+    isAcknowledged: true,
+    acknowledgedAt: new Date().toISOString(),
+    receiptNumber: receiptNum,
+    notes: notes || `Repayment of ₹${numAmount} received and officially acknowledged.`
+  };
+
+  fallbackStore.loanRepayments.unshift(repaymentRecord as any);
+
+  return res.status(201).json({
+    success: true,
+    receiptNumber: receiptNum,
+    amountReceived: numAmount,
+    newOutstanding,
+    acknowledgedAt: repaymentRecord.acknowledgedAt,
+    borrowerName: loan.borrowerName || loan.loanName,
+    message: `Receipt ${receiptNum}: ₹${numAmount} acknowledged successfully!`
+  });
+}
+
 export async function createLoan(req: AuthenticatedRequest, res: Response) {
   const userId = req.user?.id || 1;
   const {
     loanName,
     loanType,
+    direction = 'BORROWED',
     originalPrincipal,
     interestRateAnnual = 0,
     tenureMonths = 12,
     currentOutstanding,
     monthlyEMI = 0,
     startDate,
-    maturityDate
+    maturityDate,
+    dueDate,
+    emiDayOfMonth = 5,
+    isEmiActive = true,
+    borrowerName
   } = req.body;
 
   const principal = parseFloat(originalPrincipal);
@@ -353,6 +464,7 @@ export async function createLoan(req: AuthenticatedRequest, res: Response) {
           .input('UserId', sql.Int, userId)
           .input('LoanName', sql.NVarChar(100), loanName)
           .input('LoanType', sql.NVarChar(50), loanType || 'Bank Loan')
+          .input('Direction', sql.NVarChar(20), direction || 'BORROWED')
           .input('OriginalPrincipal', sql.Decimal(18, 2), principal)
           .input('InterestRateAnnual', sql.Decimal(5, 2), rate)
           .input('TenureMonths', sql.Int, tenure)
@@ -360,17 +472,23 @@ export async function createLoan(req: AuthenticatedRequest, res: Response) {
           .input('MonthlyEMI', sql.Decimal(18, 2), emi)
           .input('StartDate', sql.Date, startDate || new Date().toISOString().split('T')[0])
           .input('MaturityDate', sql.Date, maturityDate || null)
+          .input('DueDate', sql.Date, dueDate || null)
+          .input('EmiDayOfMonth', sql.Int, parseInt(emiDayOfMonth, 10) || 5)
+          .input('IsEmiActive', sql.Bit, isEmiActive ? 1 : 0)
+          .input('BorrowerName', sql.NVarChar(100), borrowerName || null)
           .query(`
-            INSERT INTO Loans (UserId, LoanName, LoanType, OriginalPrincipal, InterestRateAnnual, TenureMonths, CurrentOutstanding, MonthlyEMI, StartDate, MaturityDate)
+            INSERT INTO Loans (UserId, LoanName, LoanType, Direction, OriginalPrincipal, InterestRateAnnual, TenureMonths, CurrentOutstanding, MonthlyEMI, StartDate, MaturityDate, DueDate, EmiDayOfMonth, IsEmiActive, BorrowerName)
             OUTPUT INSERTED.Id
-            VALUES (@UserId, @LoanName, @LoanType, @OriginalPrincipal, @InterestRateAnnual, @TenureMonths, @CurrentOutstanding, @MonthlyEMI, @StartDate, @MaturityDate)
+            VALUES (@UserId, @LoanName, @LoanType, @Direction, @OriginalPrincipal, @InterestRateAnnual, @TenureMonths, @CurrentOutstanding, @MonthlyEMI, @StartDate, @MaturityDate, @DueDate, @EmiDayOfMonth, @IsEmiActive, @BorrowerName)
           `);
 
         return res.status(201).json({
           id: resInsert.recordset[0]?.Id,
           loanName,
+          direction,
           currentOutstanding: outstanding,
-          monthlyEMI: emi
+          monthlyEMI: emi,
+          dueDate
         });
       }
     } catch (e: any) {
@@ -382,7 +500,8 @@ export async function createLoan(req: AuthenticatedRequest, res: Response) {
     id: Date.now(),
     userId,
     loanName,
-    loanType: loanType || 'Bank Loan',
+    loanType: loanType || (direction === 'LENT' ? 'Personal Lending (Given)' : 'Bank Loan'),
+    direction: direction as 'BORROWED' | 'LENT',
     originalPrincipal: principal,
     interestRateAnnual: rate,
     tenureMonths: tenure,
@@ -390,6 +509,10 @@ export async function createLoan(req: AuthenticatedRequest, res: Response) {
     monthlyEMI: emi,
     startDate: startDate || new Date().toISOString().split('T')[0],
     maturityDate,
+    dueDate,
+    emiDayOfMonth: parseInt(emiDayOfMonth, 10) || 5,
+    isEmiActive: Boolean(isEmiActive),
+    borrowerName: borrowerName || (direction === 'LENT' ? loanName : undefined),
     isActive: true
   };
   fallbackStore.loans.push(newLoan);

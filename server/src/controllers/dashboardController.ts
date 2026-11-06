@@ -16,6 +16,10 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
   const userId = req.user?.id || 1;
 
   let monthlyIncome = 98000.0;
+  let salaryDay = 1;
+  let dailyBudgetMode: 'dynamic' | 'custom' = 'dynamic';
+  let customDailyTarget = 0;
+  let targetSavings = 0;
   let userEmail = 'admin@expensetracker.local';
   let userCreatedAt = new Date().toISOString();
   let expenses: Expense[] = [];
@@ -30,11 +34,25 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
         // User Info
         const userRes = await pool.request()
           .input('UserId', sql.Int, userId)
-          .query('SELECT TOP 1 Id, Email, CAST(MonthlyIncome AS FLOAT) AS MonthlyIncome, CreatedAt FROM Users WHERE Id = @UserId');
+          .query(`
+            SELECT TOP 1 
+              Id, Email, CAST(MonthlyIncome AS FLOAT) AS MonthlyIncome, CreatedAt,
+              ISNULL(SalaryDay, 1) AS SalaryDay,
+              ISNULL(DailyBudgetMode, 'dynamic') AS DailyBudgetMode,
+              CAST(ISNULL(CustomDailyTarget, 0) AS FLOAT) AS CustomDailyTarget,
+              CAST(ISNULL(TargetSavings, 0) AS FLOAT) AS TargetSavings
+            FROM Users 
+            WHERE Id = @UserId
+          `);
         if (userRes.recordset.length > 0) {
-          monthlyIncome = userRes.recordset[0].MonthlyIncome;
-          userEmail = userRes.recordset[0].Email;
-          userCreatedAt = userRes.recordset[0].CreatedAt;
+          const row = userRes.recordset[0];
+          monthlyIncome = row.MonthlyIncome;
+          salaryDay = Number(row.SalaryDay || 1);
+          dailyBudgetMode = row.DailyBudgetMode || 'dynamic';
+          customDailyTarget = Number(row.CustomDailyTarget || 0);
+          targetSavings = Number(row.TargetSavings || 0);
+          userEmail = row.Email;
+          userCreatedAt = row.CreatedAt;
         }
 
         // Categories
@@ -116,6 +134,10 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
   if (categories.length === 0) {
     const user = fallbackStore.users.find(u => u.id === userId) || fallbackStore.users[0];
     monthlyIncome = user.monthlyIncome;
+    salaryDay = user.salaryDay || 1;
+    dailyBudgetMode = user.dailyBudgetMode || 'dynamic';
+    customDailyTarget = user.customDailyTarget || 0;
+    targetSavings = user.targetSavings || 0;
     userEmail = user.email;
     userCreatedAt = user.createdAt;
     categories = fallbackStore.categories;
@@ -140,16 +162,36 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
         const reps = fallbackStore.loanRepayments.filter(r => r.loanId === loan.id);
         const totalPaid = reps.reduce((s, r) => s + r.totalPaid, 0);
         const repaid = Math.max(totalPaid, loan.originalPrincipal - loan.currentOutstanding);
+        const todayStr = new Date().toISOString().split('T')[0];
+        const isOverdue = Boolean(loan.dueDate && loan.dueDate < todayStr && loan.currentOutstanding > 0);
+        const daysUntilDue = loan.dueDate
+          ? Math.round((new Date(loan.dueDate).getTime() - new Date(todayStr).getTime()) / 86400000)
+          : undefined;
+
         return {
           ...loan,
+          direction: loan.direction || (loan.loanType === 'Personal Lending (Given)' ? 'LENT' : 'BORROWED'),
+          emiDayOfMonth: loan.emiDayOfMonth || 5,
+          isEmiActive: loan.isEmiActive !== false,
           totalPaidSoFar: repaid,
-          progressPercent: loan.originalPrincipal > 0 ? Math.min(100, Math.round((repaid / loan.originalPrincipal) * 100)) : 0
+          progressPercent: loan.originalPrincipal > 0 ? Math.min(100, Math.round((repaid / loan.originalPrincipal) * 100)) : 0,
+          isOverdue,
+          daysUntilDue
         };
       });
   }
 
-  // Compute Target Metrics Engine
-  const metrics = calculateTargetEngine(monthlyIncome, loans, expenses, 0, new Date());
+  // Compute Target Metrics Engine with configurable Salary Day and Budget Mode
+  const metrics = calculateTargetEngine(
+    monthlyIncome,
+    loans,
+    expenses,
+    targetSavings,
+    new Date(),
+    salaryDay,
+    dailyBudgetMode,
+    customDailyTarget
+  );
 
   // 14-day spending trajectory
   const dailySpendingHistory = generateDailySpendingPoints(expenses, metrics.dailyTarget, 14, new Date());
@@ -162,6 +204,10 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
       id: userId,
       email: userEmail,
       monthlyIncome,
+      salaryDay,
+      dailyBudgetMode,
+      customDailyTarget,
+      targetSavings,
       createdAt: userCreatedAt
     },
     metrics,

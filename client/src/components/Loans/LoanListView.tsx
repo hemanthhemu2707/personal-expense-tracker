@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   Loan,
   formatINR,
+  formatDateIndian,
   LoanRepayment,
   AmortizationCalculationResult,
   LoanType
@@ -19,9 +20,14 @@ import {
   Sparkles,
   Info,
   Clock,
-  Plus
+  Plus,
+  Sliders,
+  AlertTriangle,
+  Receipt
 } from 'lucide-react';
 import { api } from '../../services/api';
+import { EmiCommitmentsModal } from './EmiCommitmentsModal';
+import { ReceivedAcknowledgementModal } from './ReceivedAcknowledgementModal';
 
 interface Props {
   loans: Loan[];
@@ -29,8 +35,13 @@ interface Props {
 }
 
 export const LoanListView: React.FC<Props> = ({ loans, onRefresh }) => {
+  const [directionTab, setDirectionTab] = useState<'BORROWED' | 'LENT'>('BORROWED');
   const [selectedLoan, setSelectedLoan] = useState<Loan | null>(null);
   const [activeModal, setActiveModal] = useState<'repay' | 'adjust' | 'schedule' | 'create' | null>(null);
+
+  // New Modals
+  const [isEmiConfigOpen, setIsEmiConfigOpen] = useState(false);
+  const [acknowledgingLoan, setAcknowledgingLoan] = useState<Loan | null>(null);
 
   // Modal form states
   const [repayAmount, setRepayAmount] = useState('');
@@ -47,18 +58,27 @@ export const LoanListView: React.FC<Props> = ({ loans, onRefresh }) => {
   const [adjustEmi, setAdjustEmi] = useState('');
   const [adjustRate, setAdjustRate] = useState('');
 
-  // Total summary calculations
-  const totalDebt = loans.reduce((sum, l) => sum + Number(l.currentOutstanding || 0), 0);
-  const totalMonthlyCommitment = loans.reduce((sum, l) => sum + Number(l.monthlyEMI || 0), 0);
-  const totalPrincipal = loans.reduce((sum, l) => sum + Number(l.originalPrincipal || 0), 0);
+  // Partition loans
+  const borrowedLoans = loans.filter(l => l.direction !== 'LENT');
+  const lentLoans = loans.filter(l => l.direction === 'LENT');
+
+  // Borrowed summary calculations
+  const totalDebt = borrowedLoans.reduce((sum, l) => sum + Number(l.currentOutstanding || 0), 0);
+  const totalMonthlyCommitment = borrowedLoans.filter(l => l.isEmiActive !== false).reduce((sum, l) => sum + Number(l.monthlyEMI || 0), 0);
+  const totalPrincipal = borrowedLoans.reduce((sum, l) => sum + Number(l.originalPrincipal || 0), 0);
   const overallRepaid = Math.max(0, totalPrincipal - totalDebt);
   const overallRepaidPct = totalPrincipal > 0 ? Math.round((overallRepaid / totalPrincipal) * 100) : 0;
 
-  // Group by category
-  const bankLoans = loans.filter(l => l.loanType === 'Bank Loan');
-  const cardLoans = loans.filter(l => l.loanType === 'Credit Card');
-  const goldLoans = loans.filter(l => l.loanType === 'Gold Loan');
-  const informalLoans = loans.filter(l => l.loanType === 'Informal Borrowing');
+  // Lent summary calculations
+  const totalLentOutstanding = lentLoans.reduce((sum, l) => sum + Number(l.currentOutstanding || 0), 0);
+  const totalLentPrincipal = lentLoans.reduce((sum, l) => sum + Number(l.originalPrincipal || 0), 0);
+  const totalLentRecovered = Math.max(0, totalLentPrincipal - totalLentOutstanding);
+
+  // Group borrowed loans by category
+  const bankLoans = borrowedLoans.filter(l => l.loanType === 'Bank Loan');
+  const cardLoans = borrowedLoans.filter(l => l.loanType === 'Credit Card');
+  const goldLoans = borrowedLoans.filter(l => l.loanType === 'Gold Loan');
+  const informalLoans = borrowedLoans.filter(l => l.loanType === 'Informal Borrowing');
 
   const openRepayModal = (loan: Loan, type: 'Monthly EMI' | 'Prepayment' = 'Monthly EMI') => {
     setSelectedLoan(loan);
@@ -184,6 +204,12 @@ export const LoanListView: React.FC<Props> = ({ loans, onRefresh }) => {
                   {formatINR(loan.monthlyEMI)} {isGold ? '/mo interest' : ''}
                 </span>
               </div>
+              <div className="d-flex justify-content-between align-items-center mb-1">
+                <span className="text-dim">Auto-Debit Day:</span>
+                <span className="badge-soft badge-soft-info fs-8 fw-bold">
+                  📅 {loan.emiDayOfMonth || 5}th of month
+                </span>
+              </div>
               {loan.maturityDate && (
                 <div className="d-flex justify-content-between">
                   <span className="text-dim">Target Maturity:</span>
@@ -228,93 +254,274 @@ export const LoanListView: React.FC<Props> = ({ loans, onRefresh }) => {
     );
   };
 
-  return (
-    <div>
-      {/* Top Debt Summary Banner */}
-      <div className="glass-card p-4 mb-4 border-danger border-opacity-25">
-        <div className="row g-4 align-items-center">
-          <div className="col-12 col-md-4">
-            <span className="text-dim fs-7 text-uppercase fw-bold d-block mb-1">
-              Total Debt Outstanding
-            </span>
-            <div className="fs-1 fw-bold mono-font text-danger">
-              {formatINR(totalDebt)}
+  const renderLentCard = (loan: Loan) => {
+    const isOverdue = loan.isOverdue;
+    const daysUntilDue = loan.daysUntilDue;
+
+    return (
+      <div key={loan.id} className="col-12 col-md-6 col-xl-4">
+        <div className="glass-card p-3 p-xl-4 h-100 d-flex flex-column justify-content-between border-emerald border-opacity-30">
+          <div>
+            <div className="d-flex justify-content-between align-items-start mb-2">
+              <div>
+                <span className="badge-soft badge-soft-success mb-1">🤝 Money Lent (Given)</span>
+                <h6 className="fw-bold text-white mb-0 fs-6">{loan.loanName}</h6>
+                <span className="text-dim fs-8">
+                  Borrower: <strong className="text-white">{loan.borrowerName || 'Personal Contact'}</strong>
+                </span>
+              </div>
+              <span className="badge-soft badge-soft-info mono-font fs-8">
+                0% Interest
+              </span>
             </div>
-            <span className="text-dim fs-8">Across 6 active bank & personal facilities</span>
+
+            {/* Balances */}
+            <div className="my-3">
+              <div className="d-flex justify-content-between text-dim fs-8 mb-1">
+                <span>Pending Recovery</span>
+                <span>Original Lent: {formatINR(loan.originalPrincipal)}</span>
+              </div>
+              <div className="fs-3 fw-bold mono-font text-warning">
+                {formatINR(loan.currentOutstanding)}
+              </div>
+            </div>
+
+            {/* Due Date Indicator Badge */}
+            <div className="p-2 rounded-3 bg-white bg-opacity-5 border border-white border-opacity-10 mb-3 fs-8">
+              <div className="d-flex justify-content-between align-items-center">
+                <span className="text-dim">Promised Due Date:</span>
+                <span className="mono-font fw-bold text-white">
+                  {loan.dueDate ? formatDateIndian(loan.dueDate) : 'No due date set'}
+                </span>
+              </div>
+              {loan.dueDate && (
+                <div className="mt-1 d-flex justify-content-end">
+                  {isOverdue ? (
+                    <span className="badge-soft badge-soft-danger d-flex align-items-center gap-1 fs-8 fw-bold">
+                      <AlertTriangle size={12} /> Overdue by {Math.abs(daysUntilDue || 0)} days
+                    </span>
+                  ) : daysUntilDue === 0 ? (
+                    <span className="badge-soft badge-soft-warning fs-8 fw-bold">
+                      ⚠️ Due Today!
+                    </span>
+                  ) : (
+                    <span className="badge-soft badge-soft-success fs-8 fw-bold">
+                      ✓ Due in {daysUntilDue} days
+                    </span>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
 
-          <div className="col-12 col-md-4 border-start-md border-white border-opacity-10">
-            <span className="text-dim fs-7 text-uppercase fw-bold d-block mb-1">
-              Monthly Debt Burden (EMIs)
-            </span>
-            <div className="fs-2 fw-bold mono-font text-warning">
-              {formatINR(totalMonthlyCommitment)}
-            </div>
-            <span className="text-dim fs-8">
-              {((totalMonthlyCommitment / 98000) * 100).toFixed(1)}% of ₹98,000 monthly income
-            </span>
-          </div>
-
-          <div className="col-12 col-md-4 border-start-md border-white border-opacity-10">
-            <div className="d-flex justify-content-between mb-1">
-              <span className="text-dim fs-7 text-uppercase fw-bold">Overall Debt Freedom</span>
-              <span className="mono-font fw-bold text-success">{overallRepaidPct}%</span>
-            </div>
-            <div className="progress-modern mb-2">
-              <div
-                className="progress-bar-modern bg-success"
-                style={{ width: `${overallRepaidPct}%`, height: '100%' }}
-              />
-            </div>
-            <div className="text-dim fs-8">
-              Total Repaid: <span className="mono-font text-white">{formatINR(overallRepaid)}</span> of {formatINR(totalPrincipal)}
-            </div>
+          {/* Action Buttons */}
+          <div className="d-flex gap-2 pt-2 border-top border-white border-opacity-10">
+            <button
+              className="btn btn-sm btn-success flex-grow-1 fw-bold d-flex align-items-center justify-content-center gap-1 py-2"
+              style={{ background: 'linear-gradient(135deg, #30d158 0%, #249d42 100%)', border: 'none' }}
+              onClick={() => setAcknowledgingLoan(loan)}
+            >
+              <CheckCircle2 size={16} /> Acknowledge Payment
+            </button>
+            <button
+              className="btn btn-sm btn-outline-secondary"
+              onClick={() => openScheduleModal(loan)}
+              title="Receipt History"
+            >
+              <Receipt size={16} />
+            </button>
+            <button
+              className="btn btn-sm btn-outline-secondary"
+              onClick={() => openAdjustModal(loan)}
+              title="Adjust Balance"
+            >
+              Adjust
+            </button>
           </div>
         </div>
       </div>
+    );
+  };
 
-      {/* 1. Bank Loans */}
-      {bankLoans.length > 0 && (
-        <div className="mb-4">
-          <div className="d-flex align-items-center gap-2 mb-3">
-            <Landmark size={20} className="text-primary" />
-            <h5 className="text-white fw-bold mb-0">Bank Loans (Amortized)</h5>
-          </div>
-          <div className="row g-3">{bankLoans.map(renderLoanCard)}</div>
-        </div>
-      )}
+  return (
+    <div>
+      {/* Segmented Switch for Debts I Owe vs Money Lent */}
+      <div className="ios-segmented-control mb-4">
+        <button
+          type="button"
+          className={`ios-segment-btn ${directionTab === 'BORROWED' ? 'active' : ''}`}
+          onClick={() => setDirectionTab('BORROWED')}
+        >
+          <CreditCard size={16} className="me-1" />
+          Debts & EMIs I Owe ({borrowedLoans.length})
+        </button>
+        <button
+          type="button"
+          className={`ios-segment-btn ${directionTab === 'LENT' ? 'active' : ''}`}
+          onClick={() => setDirectionTab('LENT')}
+        >
+          <HandCoins size={16} className="me-1" />
+          Money Lent & Given ({lentLoans.length})
+        </button>
+      </div>
 
-      {/* 2. Credit Cards */}
-      {cardLoans.length > 0 && (
-        <div className="mb-4">
-          <div className="d-flex align-items-center gap-2 mb-3">
-            <CreditCard size={20} className="text-purple" />
-            <h5 className="text-white fw-bold mb-0">Credit Cards</h5>
-          </div>
-          <div className="row g-3">{cardLoans.map(renderLoanCard)}</div>
-        </div>
-      )}
+      {directionTab === 'BORROWED' ? (
+        <>
+          {/* Top Debt Summary Banner */}
+          <div className="glass-card p-4 mb-4 border-danger border-opacity-25">
+            <div className="row g-4 align-items-center">
+              <div className="col-12 col-md-4">
+                <span className="text-dim fs-7 text-uppercase fw-bold d-block mb-1">
+                  Total Debt Outstanding
+                </span>
+                <div className="fs-1 fw-bold mono-font text-danger">
+                  {formatINR(totalDebt)}
+                </div>
+                <span className="text-dim fs-8">Across {borrowedLoans.length} active borrowing facilities</span>
+              </div>
 
-      {/* 3. Gold Loan */}
-      {goldLoans.length > 0 && (
-        <div className="mb-4">
-          <div className="d-flex align-items-center gap-2 mb-3">
-            <Coins size={20} className="text-warning" />
-            <h5 className="text-white fw-bold mb-0">Gold Loans (Interest Servicing)</h5>
-          </div>
-          <div className="row g-3">{goldLoans.map(renderLoanCard)}</div>
-        </div>
-      )}
+              <div className="col-12 col-md-4 border-start-md border-white border-opacity-10">
+                <div className="d-flex justify-content-between align-items-center mb-1">
+                  <span className="text-dim fs-7 text-uppercase fw-bold">
+                    Monthly Debt Burden (EMIs)
+                  </span>
+                  <button
+                    className="btn btn-sm btn-link text-warning p-0 text-decoration-none fs-8 fw-bold d-flex align-items-center gap-1"
+                    onClick={() => setIsEmiConfigOpen(true)}
+                  >
+                    <Sliders size={13} /> Configure EMIs
+                  </button>
+                </div>
+                <div className="fs-2 fw-bold mono-font text-warning">
+                  {formatINR(totalMonthlyCommitment)}
+                </div>
+                <span className="text-dim fs-8">
+                  {((totalMonthlyCommitment / 98000) * 100).toFixed(1)}% of ₹98,000 monthly income
+                </span>
+              </div>
 
-      {/* 4. Informal & Personal Borrowings */}
-      {informalLoans.length > 0 && (
-        <div className="mb-4">
-          <div className="d-flex align-items-center gap-2 mb-3">
-            <HandCoins size={20} className="text-emerald" />
-            <h5 className="text-white fw-bold mb-0">Personal Borrowings (0% Interest)</h5>
+              <div className="col-12 col-md-4 border-start-md border-white border-opacity-10">
+                <div className="d-flex justify-content-between mb-1">
+                  <span className="text-dim fs-7 text-uppercase fw-bold">Overall Debt Freedom</span>
+                  <span className="mono-font fw-bold text-success">{overallRepaidPct}%</span>
+                </div>
+                <div className="progress-modern mb-2">
+                  <div
+                    className="progress-bar-modern bg-success"
+                    style={{ width: `${overallRepaidPct}%`, height: '100%' }}
+                  />
+                </div>
+                <div className="text-dim fs-8">
+                  Total Repaid: <span className="mono-font text-white">{formatINR(overallRepaid)}</span> of {formatINR(totalPrincipal)}
+                </div>
+              </div>
+            </div>
           </div>
-          <div className="row g-3">{informalLoans.map(renderLoanCard)}</div>
-        </div>
+
+          {/* 1. Bank Loans */}
+          {bankLoans.length > 0 && (
+            <div className="mb-4">
+              <div className="d-flex align-items-center gap-2 mb-3">
+                <Landmark size={20} className="text-primary" />
+                <h5 className="text-white fw-bold mb-0">Bank Loans (Amortized)</h5>
+              </div>
+              <div className="row g-3">{bankLoans.map(renderLoanCard)}</div>
+            </div>
+          )}
+
+          {/* 2. Credit Cards */}
+          {cardLoans.length > 0 && (
+            <div className="mb-4">
+              <div className="d-flex align-items-center gap-2 mb-3">
+                <CreditCard size={20} className="text-purple" />
+                <h5 className="text-white fw-bold mb-0">Credit Cards</h5>
+              </div>
+              <div className="row g-3">{cardLoans.map(renderLoanCard)}</div>
+            </div>
+          )}
+
+          {/* 3. Gold Loan */}
+          {goldLoans.length > 0 && (
+            <div className="mb-4">
+              <div className="d-flex align-items-center gap-2 mb-3">
+                <Coins size={20} className="text-warning" />
+                <h5 className="text-white fw-bold mb-0">Gold Loans (Interest Servicing)</h5>
+              </div>
+              <div className="row g-3">{goldLoans.map(renderLoanCard)}</div>
+            </div>
+          )}
+
+          {/* 4. Informal & Personal Borrowings */}
+          {informalLoans.length > 0 && (
+            <div className="mb-4">
+              <div className="d-flex align-items-center gap-2 mb-3">
+                <HandCoins size={20} className="text-emerald" />
+                <h5 className="text-white fw-bold mb-0">Personal Borrowings (0% Interest)</h5>
+              </div>
+              <div className="row g-3">{informalLoans.map(renderLoanCard)}</div>
+            </div>
+          )}
+        </>
+      ) : (
+        /* MONEY LENT / GIVEN VIEW */
+        <>
+          {/* Top Lent Summary Banner */}
+          <div className="glass-card p-4 mb-4 border-emerald border-opacity-30">
+            <div className="row g-4 align-items-center">
+              <div className="col-12 col-md-4">
+                <span className="text-dim fs-7 text-uppercase fw-bold d-block mb-1">
+                  Total Pending Recovery
+                </span>
+                <div className="fs-1 fw-bold mono-font text-warning">
+                  {formatINR(totalLentOutstanding)}
+                </div>
+                <span className="text-dim fs-8">Given across {lentLoans.length} person(s)</span>
+              </div>
+
+              <div className="col-12 col-md-4 border-start-md border-white border-opacity-10">
+                <span className="text-dim fs-7 text-uppercase fw-bold d-block mb-1">
+                  Total Recovered So Far
+                </span>
+                <div className="fs-2 fw-bold mono-font text-emerald">
+                  {formatINR(totalLentRecovered)}
+                </div>
+                <span className="text-dim fs-8">
+                  Verified with Official Acknowledgements
+                </span>
+              </div>
+
+              <div className="col-12 col-md-4 border-start-md border-white border-opacity-10">
+                <span className="text-dim fs-7 text-uppercase fw-bold d-block mb-1">
+                  Total Lent Principal
+                </span>
+                <div className="fs-2 fw-bold mono-font text-white">
+                  {formatINR(totalLentPrincipal)}
+                </div>
+                <span className="text-dim fs-8">
+                  {lentLoans.filter(l => l.isOverdue).length > 0 ? (
+                    <span className="text-danger fw-bold">⚠️ Has Overdue Loans</span>
+                  ) : (
+                    <span className="text-success fw-bold">✓ All within promised due dates</span>
+                  )}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {lentLoans.length > 0 ? (
+            <div className="row g-3 mb-4">
+              {lentLoans.map(renderLentCard)}
+            </div>
+          ) : (
+            <div className="glass-card p-5 text-center text-dim mb-4">
+              <HandCoins size={40} className="mb-2 text-dim" />
+              <h6 className="fw-bold text-white mb-1">No Money Lent Out Currently</h6>
+              <p className="fs-8 max-w-md mx-auto mb-0">
+                When you lend money to friends or colleagues, record it here to track promised due dates and generate verified received payment acknowledgements.
+              </p>
+            </div>
+          )}
+        </>
       )}
 
       {/* MODAL: Log Repayment */}
@@ -579,6 +786,24 @@ export const LoanListView: React.FC<Props> = ({ loans, onRefresh }) => {
           </div>
         </div>
       )}
+
+      {/* EMI Commitments Configuration Modal */}
+      <EmiCommitmentsModal
+        isOpen={isEmiConfigOpen}
+        onClose={() => setIsEmiConfigOpen(false)}
+        loans={loans}
+        onRefresh={onRefresh}
+      />
+
+      {/* Received Payment Acknowledgement Modal */}
+      <ReceivedAcknowledgementModal
+        isOpen={Boolean(acknowledgingLoan)}
+        onClose={() => setAcknowledgingLoan(null)}
+        loan={acknowledgingLoan}
+        onSuccess={() => {
+          onRefresh();
+        }}
+      />
     </div>
   );
 };

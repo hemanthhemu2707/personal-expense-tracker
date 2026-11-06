@@ -19,6 +19,7 @@ import { TransactionHistoryView } from './components/Expenses/TransactionHistory
 import { AuthModal } from './components/Auth/AuthModal';
 import { ProfileModal } from './components/Profile/ProfileModal';
 import { CategoryManageModal } from './components/Categories/CategoryManageModal';
+import { BudgetConfigModal } from './components/Budget/BudgetConfigModal';
 import { ErrorBoundary } from './components/Common/ErrorBoundary';
 import {
   Plus,
@@ -47,6 +48,7 @@ export const App: React.FC = () => {
   const [isAuthOpen, setIsAuthOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isCategoriesOpen, setIsCategoriesOpen] = useState(false);
+  const [isBudgetConfigOpen, setIsBudgetConfigOpen] = useState(false);
 
   // Connectivity
   const [isOnline, setIsOnline] = useState(navigator.onLine);
@@ -144,6 +146,18 @@ export const App: React.FC = () => {
       await loadData(false);
     } catch (err: any) {
       alert(err.message || 'Failed to update income');
+    }
+  };
+
+  // Handle Budget & Salary Cycle Update
+  const handleUpdateBudgetConfig = async (config: any): Promise<boolean> => {
+    try {
+      await api.updateBudgetConfig(config);
+      await loadData(false);
+      return true;
+    } catch (err: any) {
+      alert(err.message || 'Failed to update budget configuration');
+      return false;
     }
   };
 
@@ -285,7 +299,11 @@ export const App: React.FC = () => {
 
             {/* Core Metric Grid */}
             <ErrorBoundary fallbackTitle="Could not load metrics grid">
-              <MetricsGrid metrics={data.metrics} onUpdateIncome={handleUpdateIncome} />
+              <MetricsGrid
+                metrics={data.metrics}
+                onUpdateIncome={handleUpdateIncome}
+                onOpenBudgetConfig={() => setIsBudgetConfigOpen(true)}
+              />
             </ErrorBoundary>
 
             {/* Spending Trajectory & Category Doughnut */}
@@ -444,7 +462,17 @@ export const App: React.FC = () => {
         dbStatus={(data as any).dbStatus}
         onUpdateIncome={handleUpdateIncome}
         onOpenCategories={() => setIsCategoriesOpen(true)}
+        onOpenBudgetConfig={() => setIsBudgetConfigOpen(true)}
         onLogout={handleLogout}
+      />
+
+      {/* Daily Budget & Salary Cycle Configuration Modal */}
+      <BudgetConfigModal
+        isOpen={isBudgetConfigOpen}
+        onClose={() => setIsBudgetConfigOpen(false)}
+        user={data.user}
+        metrics={data.metrics}
+        onSave={handleUpdateBudgetConfig}
       />
 
       {/* Login & Register Modal */}

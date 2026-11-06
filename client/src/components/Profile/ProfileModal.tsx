@@ -10,7 +10,8 @@ import {
   Tag,
   ShieldCheck,
   Check,
-  KeyRound
+  KeyRound,
+  Sliders
 } from 'lucide-react';
 
 interface Props {
@@ -20,6 +21,7 @@ interface Props {
   dbStatus: any;
   onUpdateIncome: (income: number) => Promise<void>;
   onOpenCategories: () => void;
+  onOpenBudgetConfig?: () => void;
   onLogout: () => void;
 }
 
@@ -30,6 +32,7 @@ export const ProfileModal: React.FC<Props> = ({
   dbStatus,
   onUpdateIncome,
   onOpenCategories,
+  onOpenBudgetConfig,
   onLogout
 }) => {
   const [incomeVal, setIncomeVal] = useState(user.monthlyIncome.toString());
@@ -127,6 +130,27 @@ export const ProfileModal: React.FC<Props> = ({
         {/* 2. Quick Actions */}
         <div className="glass-card p-3 mb-3 d-flex flex-column gap-2">
           <span className="fs-8 fw-bold text-uppercase text-dim mb-1">Preferences</span>
+
+          {/* Budget & Salary Config Button */}
+          {onOpenBudgetConfig && (
+            <button
+              className="btn btn-outline-light w-100 text-start d-flex justify-content-between align-items-center p-3 rounded-4"
+              style={{ background: 'rgba(255, 255, 255, 0.03)' }}
+              onClick={() => {
+                onClose();
+                onOpenBudgetConfig();
+              }}
+            >
+              <div className="d-flex align-items-center gap-2">
+                <Sliders size={18} className="text-info" />
+                <div>
+                  <span className="fw-semibold text-white d-block">Budget & Salary Day Config</span>
+                  <span className="text-dim fs-8">Salary Day: {user.salaryDay || 1}th of month</span>
+                </div>
+              </div>
+              <span className="text-dim fs-8">Configure ➔</span>
+            </button>
+          )}
 
           {/* Categories Button */}
           <button

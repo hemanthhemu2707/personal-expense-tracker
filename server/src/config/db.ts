@@ -42,6 +42,10 @@ export interface FallbackStore {
     email: string;
     passwordHash: string;
     monthlyIncome: number;
+    salaryDay?: number;
+    dailyBudgetMode?: 'dynamic' | 'custom';
+    customDailyTarget?: number;
+    targetSavings?: number;
     createdAt: string;
   }>;
   categories: Array<{
@@ -67,7 +71,8 @@ export interface FallbackStore {
     id: number;
     userId: number;
     loanName: string;
-    loanType: 'Bank Loan' | 'Credit Card' | 'Gold Loan' | 'Informal Borrowing';
+    loanType: 'Bank Loan' | 'Credit Card' | 'Gold Loan' | 'Informal Borrowing' | 'Personal Lending (Given)';
+    direction?: 'BORROWED' | 'LENT';
     originalPrincipal: number;
     interestRateAnnual: number;
     tenureMonths: number;
@@ -75,6 +80,10 @@ export interface FallbackStore {
     monthlyEMI: number;
     startDate: string;
     maturityDate?: string;
+    dueDate?: string;
+    emiDayOfMonth?: number;
+    isEmiActive?: boolean;
+    borrowerName?: string;
     isActive: boolean;
   }>;
   loanRepayments: Array<{
@@ -85,6 +94,10 @@ export interface FallbackStore {
     principalComponent: number;
     interestComponent: number;
     repaymentType: string;
+    isAcknowledged?: boolean;
+    acknowledgedAt?: string;
+    receiptNumber?: string;
+    notes?: string;
   }>;
   savingsAccounts: Array<{
     id: number;
@@ -102,6 +115,10 @@ export const fallbackStore: FallbackStore = {
       email: 'admin@expensetracker.local',
       passwordHash: '$2a$10$wT8mQzK2kE18xSgL4yQ3Ou7JzO7eA7/G5J4tC9L3IuUjN0yXl6L2S',
       monthlyIncome: 98000.0,
+      salaryDay: 1,
+      dailyBudgetMode: 'dynamic',
+      customDailyTarget: 0,
+      targetSavings: 0,
       createdAt: new Date().toISOString()
     }
   ],
@@ -204,6 +221,7 @@ export const fallbackStore: FallbackStore = {
       userId: 1,
       loanName: 'HDFC Personal Loan',
       loanType: 'Bank Loan',
+      direction: 'BORROWED',
       originalPrincipal: 578000.0,
       interestRateAnnual: 13.07,
       tenureMonths: 60,
@@ -211,6 +229,8 @@ export const fallbackStore: FallbackStore = {
       monthlyEMI: 13172.0,
       startDate: '2026-07-01',
       maturityDate: '2031-06-01',
+      emiDayOfMonth: 5,
+      isEmiActive: true,
       isActive: true
     },
     {
@@ -218,6 +238,7 @@ export const fallbackStore: FallbackStore = {
       userId: 1,
       loanName: 'Education Loan',
       loanType: 'Bank Loan',
+      direction: 'BORROWED',
       originalPrincipal: 225000.0,
       interestRateAnnual: 10.25,
       tenureMonths: 72,
@@ -225,6 +246,8 @@ export const fallbackStore: FallbackStore = {
       monthlyEMI: 4853.0,
       startDate: '2024-03-10',
       maturityDate: '2032-03-10',
+      emiDayOfMonth: 10,
+      isEmiActive: true,
       isActive: true
     },
     {
@@ -232,6 +255,7 @@ export const fallbackStore: FallbackStore = {
       userId: 1,
       loanName: 'Gold Loan',
       loanType: 'Gold Loan',
+      direction: 'BORROWED',
       originalPrincipal: 100000.0,
       interestRateAnnual: 9.0,
       tenureMonths: 12,
@@ -239,6 +263,8 @@ export const fallbackStore: FallbackStore = {
       monthlyEMI: 750.0,
       startDate: '2026-01-01',
       maturityDate: '2027-01-01',
+      emiDayOfMonth: 1,
+      isEmiActive: true,
       isActive: true
     },
     {
@@ -246,6 +272,7 @@ export const fallbackStore: FallbackStore = {
       userId: 1,
       loanName: 'Credit Card Outstanding',
       loanType: 'Credit Card',
+      direction: 'BORROWED',
       originalPrincipal: 42000.0,
       interestRateAnnual: 0.0,
       tenureMonths: 6,
@@ -253,6 +280,8 @@ export const fallbackStore: FallbackStore = {
       monthlyEMI: 8000.0,
       startDate: '2026-09-01',
       maturityDate: '2027-03-01',
+      emiDayOfMonth: 20,
+      isEmiActive: true,
       isActive: true
     },
     {
@@ -260,6 +289,7 @@ export const fallbackStore: FallbackStore = {
       userId: 1,
       loanName: 'Personal Borrowing - Sinchu',
       loanType: 'Informal Borrowing',
+      direction: 'BORROWED',
       originalPrincipal: 20000.0,
       interestRateAnnual: 0.0,
       tenureMonths: 10,
@@ -267,6 +297,8 @@ export const fallbackStore: FallbackStore = {
       monthlyEMI: 2000.0,
       startDate: '2026-08-01',
       maturityDate: '2027-06-01',
+      emiDayOfMonth: 1,
+      isEmiActive: true,
       isActive: true
     },
     {
@@ -274,6 +306,7 @@ export const fallbackStore: FallbackStore = {
       userId: 1,
       loanName: 'Personal Borrowing - Siddu',
       loanType: 'Informal Borrowing',
+      direction: 'BORROWED',
       originalPrincipal: 50000.0,
       interestRateAnnual: 0.0,
       tenureMonths: 10,
@@ -281,10 +314,42 @@ export const fallbackStore: FallbackStore = {
       monthlyEMI: 5000.0,
       startDate: '2026-08-01',
       maturityDate: '2027-06-01',
+      emiDayOfMonth: 1,
+      isEmiActive: true,
+      isActive: true
+    },
+    {
+      id: 7,
+      userId: 1,
+      loanName: 'Hand Loan given to Ramesh',
+      loanType: 'Personal Lending (Given)',
+      direction: 'LENT',
+      borrowerName: 'Ramesh Kumar',
+      originalPrincipal: 25000.0,
+      interestRateAnnual: 0.0,
+      tenureMonths: 3,
+      currentOutstanding: 15000.0,
+      monthlyEMI: 0.0,
+      startDate: '2026-10-01',
+      dueDate: new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
+      isEmiActive: false,
       isActive: true
     }
   ],
   loanRepayments: [
+    {
+      id: 100,
+      loanId: 7,
+      paymentDate: '2026-10-25',
+      totalPaid: 10000.0,
+      principalComponent: 10000.0,
+      interestComponent: 0.0,
+      repaymentType: 'Payment Received',
+      isAcknowledged: true,
+      acknowledgedAt: '2026-10-25T14:30:00Z',
+      receiptNumber: 'ACK-2026-001',
+      notes: 'UPI payment received and acknowledged.'
+    },
     {
       id: 1,
       loanId: 1,

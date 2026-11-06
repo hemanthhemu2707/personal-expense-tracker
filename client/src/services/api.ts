@@ -5,6 +5,9 @@ import {
   CreateExpenseDTO,
   LogLoanRepaymentDTO,
   AdjustLoanBalanceDTO,
+  UpdateBudgetConfigDTO,
+  UpdateEmiCommitmentDTO,
+  AcknowledgeReceivedPaymentDTO,
   AmortizationCalculationResult,
   LoanRepayment,
   ExpenseCategory,
@@ -59,6 +62,12 @@ export const api = {
     request<{ success: boolean; monthlyIncome: number }>('/auth/income', {
       method: 'PUT',
       body: JSON.stringify({ monthlyIncome })
+    }),
+
+  updateBudgetConfig: (dto: UpdateBudgetConfigDTO) =>
+    request<{ success: boolean; config: any }>('/auth/budget-config', {
+      method: 'PUT',
+      body: JSON.stringify(dto)
     }),
 
   // Health
@@ -184,6 +193,18 @@ export const api = {
 
   createLoan: (dto: Partial<Loan>) =>
     request<Loan>('/loans', {
+      method: 'POST',
+      body: JSON.stringify(dto)
+    }),
+
+  updateEmiCommitment: (id: number, dto: UpdateEmiCommitmentDTO) =>
+    request<any>(`/loans/${id}/emi-commitment`, {
+      method: 'PUT',
+      body: JSON.stringify(dto)
+    }),
+
+  acknowledgeReceivedPayment: (id: number, dto: { amount: number; paymentDate?: string; notes?: string }) =>
+    request<any>(`/loans/${id}/acknowledge-payment`, {
       method: 'POST',
       body: JSON.stringify(dto)
     }),

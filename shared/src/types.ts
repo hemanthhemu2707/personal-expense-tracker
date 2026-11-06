@@ -7,6 +7,10 @@ export interface User {
   email: string;
   monthlyIncome: number;
   createdAt: string;
+  salaryDay?: number; // Day of month salary is credited (1-31), default 1
+  dailyBudgetMode?: 'dynamic' | 'custom'; // 'dynamic' auto-calculates, 'custom' uses fixed daily cap
+  customDailyTarget?: number;
+  targetSavings?: number;
 }
 
 export type CategoryType = 'Expense' | 'Debt' | 'Transfer';
@@ -39,13 +43,15 @@ export interface Expense {
   paymentMethodName?: string;
 }
 
-export type LoanType = 'Bank Loan' | 'Credit Card' | 'Gold Loan' | 'Informal Borrowing';
+export type LoanType = 'Bank Loan' | 'Credit Card' | 'Gold Loan' | 'Informal Borrowing' | 'Personal Lending (Given)';
+export type LoanDirection = 'BORROWED' | 'LENT';
 
 export interface Loan {
   id: number;
   userId: number;
   loanName: string;
   loanType: LoanType;
+  direction?: LoanDirection; // 'BORROWED' (I owe money) | 'LENT' (I gave loan to someone)
   originalPrincipal: number;
   interestRateAnnual: number;
   tenureMonths?: number;
@@ -53,13 +59,20 @@ export interface Loan {
   monthlyEMI: number;
   startDate?: string;
   maturityDate?: string;
+  dueDate?: string; // Due date for recovery (for lent loans) or next EMI date
+  emiDayOfMonth?: number; // Day of the month EMI is debited (1-31)
+  isEmiActive?: boolean; // Whether active in monthly fixed budget commitments
+  borrowerName?: string; // For lent loans: name of person who borrowed
   isActive: boolean;
+  
   // Computed fields
   totalPaidSoFar?: number;
   progressPercent?: number;
+  isOverdue?: boolean;
+  daysUntilDue?: number;
 }
 
-export type RepaymentType = 'Monthly EMI' | 'Prepayment' | 'Lump Sum' | 'Interest Only';
+export type RepaymentType = 'Monthly EMI' | 'Prepayment' | 'Lump Sum' | 'Interest Only' | 'Payment Received';
 
 export interface LoanRepayment {
   id: number;
@@ -69,6 +82,10 @@ export interface LoanRepayment {
   principalComponent: number;
   interestComponent: number;
   repaymentType: RepaymentType;
+  isAcknowledged?: boolean;
+  acknowledgedAt?: string;
+  receiptNumber?: string;
+  notes?: string;
 }
 
 export interface MonthlyBudget {
@@ -99,19 +116,32 @@ export interface VibeMessage {
   borderClass: string;
 }
 
+export interface SalaryCycleInfo {
+  cycleStartStr: string;
+  cycleEndStr: string;
+  nextSalaryDateStr: string;
+  remainingDaysToSalary: number;
+  totalDaysInCycle: number;
+}
+
 export interface TargetMetrics {
   monthlyIncome: number;
   totalDebtOutstanding: number;
+  totalLentOutstanding: number; // Money given/lent to others
   fixedMonthlyCommitments: number; // Sum of active EMIs
   targetSavings: number;
   safeVariablePool: number; // Income - EMIs - Savings
   monthlyTarget: number;
   weeklyTarget: number; // Monthly / 4
-  dailyTarget: number; // Remaining Monthly / Remaining Days
+  dailyTarget: number; // Remaining Monthly / Remaining Days to Salary, or customDailyTarget
+  dailyBudgetMode: 'dynamic' | 'custom';
+  customDailyTarget: number;
+  salaryDay: number;
+  salaryCycle: SalaryCycleInfo;
   
   spentToday: number;
   spentThisWeek: number;
-  spentThisMonth: number;
+  spentThisMonth: number; // In current salary cycle
   
   remainingToday: number;
   remainingThisWeek: number;
@@ -186,10 +216,37 @@ export interface LogLoanRepaymentDTO {
   principalComponent?: number;
   interestComponent?: number;
   repaymentType: RepaymentType;
+  isAcknowledged?: boolean;
+  acknowledgedAt?: string;
+  receiptNumber?: string;
+  notes?: string;
 }
 
 export interface AdjustLoanBalanceDTO {
   currentOutstanding: number;
   monthlyEMI?: number;
   interestRateAnnual?: number;
+}
+
+export interface UpdateBudgetConfigDTO {
+  monthlyIncome?: number;
+  salaryDay?: number;
+  dailyBudgetMode?: 'dynamic' | 'custom';
+  customDailyTarget?: number;
+  targetSavings?: number;
+}
+
+export interface UpdateEmiCommitmentDTO {
+  loanId: number;
+  monthlyEMI: number;
+  emiDayOfMonth?: number;
+  isEmiActive?: boolean;
+}
+
+export interface AcknowledgeReceivedPaymentDTO {
+  loanId: number;
+  amount: number;
+  paymentDate?: string;
+  receiptNumber?: string;
+  notes?: string;
 }

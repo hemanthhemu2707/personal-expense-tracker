@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { TargetMetrics, formatINR } from '@expense-tracker/shared';
+import { TargetMetrics, formatINR, formatDateIndian } from '@expense-tracker/shared';
 import {
   Wallet,
   Landmark,
@@ -11,15 +11,19 @@ import {
   TrendingDown,
   Edit2,
   Check,
-  X
+  X,
+  Sliders,
+  Shield,
+  Clock
 } from 'lucide-react';
 
 interface Props {
   metrics: TargetMetrics;
   onUpdateIncome: (newIncome: number) => Promise<void>;
+  onOpenBudgetConfig?: () => void;
 }
 
-export const MetricsGrid: React.FC<Props> = ({ metrics, onUpdateIncome }) => {
+export const MetricsGrid: React.FC<Props> = ({ metrics, onUpdateIncome, onOpenBudgetConfig }) => {
   const [isEditingIncome, setIsEditingIncome] = useState(false);
   const [tempIncome, setTempIncome] = useState(metrics.monthlyIncome.toString());
   const [isSaving, setIsSaving] = useState(false);
@@ -35,9 +39,50 @@ export const MetricsGrid: React.FC<Props> = ({ metrics, onUpdateIncome }) => {
   };
 
   const safeBalance = Math.max(0, metrics.safeVariablePool - metrics.spentThisMonth);
+  const remainingDaysToSalary = metrics.salaryCycle?.remainingDaysToSalary || metrics.remainingDaysInMonth;
+  const nextSalaryDateStr = metrics.salaryCycle?.nextSalaryDateStr;
 
   return (
     <div className="mb-4">
+      {/* Salary Cycle & Budget Mode Quick Bar */}
+      <div className="glass-card p-3 mb-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div className="d-flex align-items-center gap-2 flex-wrap">
+          <div className="p-2 rounded-3 bg-emerald bg-opacity-10 text-emerald">
+            <Clock size={16} />
+          </div>
+          <div>
+            <div className="d-flex align-items-center gap-2">
+              <span className="text-white fw-bold fs-7">
+                Salary Day: {metrics.salaryDay || 1}th of Month
+              </span>
+              <span className="badge-soft badge-soft-success fs-8 fw-bold">
+                {remainingDaysToSalary} days to next salary
+              </span>
+            </div>
+            <span className="text-dim fs-8">
+              Cycle: {metrics.salaryCycle ? `${formatDateIndian(metrics.salaryCycle.cycleStartStr)} → ${formatDateIndian(metrics.salaryCycle.cycleEndStr)}` : 'Current Month'}
+              {nextSalaryDateStr ? ` • Next Payday: ${formatDateIndian(nextSalaryDateStr)}` : ''}
+            </span>
+          </div>
+        </div>
+
+        <div className="d-flex align-items-center gap-2">
+          <span className="badge-soft badge-soft-info fs-8 d-none d-sm-inline">
+            Mode: {metrics.dailyBudgetMode === 'custom' ? `Fixed Cap (₹${metrics.customDailyTarget})` : 'Auto Dynamic'}
+          </span>
+          {onOpenBudgetConfig && (
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-light rounded-4 px-3 py-1 fs-8 d-flex align-items-center gap-1"
+              onClick={onOpenBudgetConfig}
+            >
+              <Sliders size={13} />
+              <span>Config Budget & Salary</span>
+            </button>
+          )}
+        </div>
+      </div>
+
       {/* Primary 4 Metric Highlights */}
       <div className="row g-3 mb-3">
         {/* 1. Monthly Inflow */}
@@ -97,7 +142,7 @@ export const MetricsGrid: React.FC<Props> = ({ metrics, onUpdateIncome }) => {
                 </button>
               </div>
             )}
-            <div className="text-dim fs-8 mt-1">Primary monthly salary & earnings</div>
+            <div className="text-dim fs-8 mt-1">Monthly salary & earnings</div>
           </div>
         </div>
 
@@ -122,11 +167,11 @@ export const MetricsGrid: React.FC<Props> = ({ metrics, onUpdateIncome }) => {
           </div>
         </div>
 
-        {/* 3. Variable Spend Till Date */}
+        {/* 3. Variable Spend Till Date in Current Salary Cycle */}
         <div className="col-12 col-sm-6 col-xl-3">
           <div className="glass-card p-3 p-xl-4 h-100">
             <div className="d-flex justify-content-between align-items-center mb-2">
-              <span className="text-dim fs-7 text-uppercase fw-bold">Variable Spend</span>
+              <span className="text-dim fs-7 text-uppercase fw-bold">Cycle Spend</span>
               <div className="p-2 rounded-3 bg-warning bg-opacity-10 text-warning">
                 <CreditCard size={18} />
               </div>
@@ -135,7 +180,7 @@ export const MetricsGrid: React.FC<Props> = ({ metrics, onUpdateIncome }) => {
               {formatINR(metrics.spentThisMonth)}
             </div>
             <div className="text-dim fs-8 mt-1">
-              Spent across {new Date().getDate()} days this month
+              Spent in current salary cycle
             </div>
           </div>
         </div>
@@ -156,8 +201,9 @@ export const MetricsGrid: React.FC<Props> = ({ metrics, onUpdateIncome }) => {
             >
               {formatINR(safeBalance)}
             </div>
-            <div className="text-dim fs-8 mt-1">
-              Pool after EMIs & commitments
+            <div className="text-dim fs-8 mt-1 d-flex justify-content-between">
+              <span>Savings Target:</span>
+              <span className="text-info mono-font">{formatINR(metrics.targetSavings || 0)}</span>
             </div>
           </div>
         </div>
@@ -173,7 +219,7 @@ export const MetricsGrid: React.FC<Props> = ({ metrics, onUpdateIncome }) => {
                 <Calendar size={14} /> Today's Limit
               </span>
               <span className="badge-soft badge-soft-info mono-font">
-                {metrics.remainingDaysInMonth} days left
+                {remainingDaysToSalary} days to salary
               </span>
             </div>
             <div className="fs-4 fw-bold mono-font text-white mb-1">
@@ -218,7 +264,7 @@ export const MetricsGrid: React.FC<Props> = ({ metrics, onUpdateIncome }) => {
           <div className="glass-card p-3 border-opacity-25 border-success h-100">
             <div className="d-flex justify-content-between align-items-center mb-1">
               <span className="text-success fw-bold fs-7 d-flex align-items-center gap-1">
-                <ArrowUpRight size={14} /> Remaining Monthly Pool
+                <ArrowUpRight size={14} /> Cycle Variable Pool
               </span>
               <span className="badge-soft badge-soft-success mono-font">
                 {formatINR(metrics.monthlyTarget)} total
@@ -232,7 +278,7 @@ export const MetricsGrid: React.FC<Props> = ({ metrics, onUpdateIncome }) => {
               {formatINR(metrics.remainingThisMonth)}
             </div>
             <div className="d-flex justify-content-between align-items-center text-dim fs-8">
-              <span>Spent so far:</span>
+              <span>Cycle spend:</span>
               <span className="mono-font fw-medium text-light">
                 {formatINR(metrics.spentThisMonth)}
               </span>
