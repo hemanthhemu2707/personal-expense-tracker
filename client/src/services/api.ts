@@ -19,7 +19,9 @@ import {
   SendTestEmailDTO,
   BankTransaction,
   BankAccount,
-  CreditBankDTO
+  CreditBankDTO,
+  TransferBankDTO,
+  ReconcileBankDTO
 } from '@expense-tracker/shared';
 import { queueOfflineExpense, flushOfflineQueue, OfflinePendingExpense } from './offlineSync';
 
@@ -216,9 +218,23 @@ export const api = {
       body: JSON.stringify(dto)
     }),
 
-  // Bank Accounts & Inflows
+  // Bank Accounts, Transfers, Credits & Reconciliation
+  getBankAccounts: () => request<BankAccount[]>('/bank-accounts'),
+
   creditBankAccount: (dto: CreditBankDTO) =>
     request<{ success: boolean; message: string; bankName: string; amountCredited: number; newBalance: number; transaction: BankTransaction }>('/bank-accounts/credit', {
+      method: 'POST',
+      body: JSON.stringify(dto)
+    }),
+
+  transferBetweenAccounts: (dto: TransferBankDTO) =>
+    request<{ success: boolean; message: string; fromAccount: any; toAccount: any; amount: number }>('/bank-accounts/transfer', {
+      method: 'POST',
+      body: JSON.stringify(dto)
+    }),
+
+  reconcileBankAccount: (id: number, dto: { targetBalance: number; reason?: string; reconcileDate?: string }) =>
+    request<{ success: boolean; message: string; bankAccountId: number; previousBalance: number; newBalance: number; variation: number }>(`/bank-accounts/${id}/reconcile`, {
       method: 'POST',
       body: JSON.stringify(dto)
     }),

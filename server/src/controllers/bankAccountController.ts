@@ -4,6 +4,40 @@ import { AuthenticatedRequest } from '../middleware/authMiddleware';
 import { getPool, fallbackStore } from '../config/db';
 import { BankAccount, BankTransaction } from '@expense-tracker/shared';
 
+// Get all bank accounts strictly from DB
+export async function getBankAccounts(req: AuthenticatedRequest, res: Response) {
+  const userId = req.user?.id || 1;
+  const pool = getPool();
+
+  if (pool) {
+    try {
+      const result = await pool.request()
+        .input('UserId', sql.Int, userId)
+        .query(`
+          SELECT
+            Id AS id,
+            UserId AS userId,
+            BankName AS bankName,
+            AccountType AS accountType,
+            CAST(CurrentBalance AS FLOAT) AS currentBalance,
+            IsPrimarySalary AS isPrimarySalary,
+            AccountNumberMasked AS accountNumberMasked,
+            CONVERT(VARCHAR(10), LastUpdated, 120) AS lastUpdated
+          FROM BankAccounts
+          WHERE UserId = @UserId
+          ORDER BY IsPrimarySalary DESC, Id ASC
+        `);
+      if (result.recordset && result.recordset.length > 0) {
+        return res.json(result.recordset);
+      }
+    } catch (err: any) {
+      console.error('getBankAccounts DB error:', err.message);
+    }
+  }
+
+  return res.json(fallbackStore.bankAccounts || []);
+}
+
 // Credit money / Inflow / Refund to Bank Account
 export async function creditBankAccount(req: AuthenticatedRequest, res: Response) {
   const userId = req.user?.id || 1;
@@ -28,12 +62,11 @@ export async function creditBankAccount(req: AuthenticatedRequest, res: Response
   const notesVal = notes ? notes.trim() : null;
 
   let newBalance = 0;
-  let bankName = 'Cash / Unknown';
+  let bankName = 'Account';
   const pool = getPool();
 
   if (pool) {
     try {
-      // 1. Fetch current bank account
       const accRes = await pool.request()
         .input('Id', sql.Int, targetBankId)
         .input('UserId', sql.Int, userId)
@@ -44,14 +77,12 @@ export async function creditBankAccount(req: AuthenticatedRequest, res: Response
         bankName = acc.BankName;
         newBalance = Math.round((Number(acc.CurrentBalance) + numAmount) * 100) / 100;
 
-        // 2. Update balance
         await pool.request()
           .input('Id', sql.Int, targetBankId)
           .input('NewBalance', sql.Decimal(18, 2), newBalance)
           .input('LastUpdated', sql.Date, dateVal)
           .query(`UPDATE BankAccounts SET CurrentBalance = @NewBalance, LastUpdated = @LastUpdated WHERE Id = @Id`);
 
-        // 3. Record transaction
         await pool.request()
           .input('UserId', sql.Int, userId)
           .input('BankAccountId', sql.Int, targetBankId)
@@ -71,7 +102,6 @@ export async function creditBankAccount(req: AuthenticatedRequest, res: Response
     }
   }
 
-  // Always update in-memory / fallbackStore
   const fbAccount = fallbackStore.bankAccounts.find(b => b.id === targetBankId && b.userId === userId);
   if (fbAccount) {
     bankName = fbAccount.bankName;
@@ -107,55 +137,232 @@ export async function creditBankAccount(req: AuthenticatedRequest, res: Response
   });
 }
 
-// Adjust Bank Account Balance directly
-export async function adjustBankAccountBalance(req: AuthenticatedRequest, res: Response) {
+// Transfer money from one account to another (Atomic Transaction)
+export async function transferBetweenAccounts(req: AuthenticatedRequest, res: Response) {
   const userId = req.user?.id || 1;
-  const bankAccountId = parseInt(req.params.id, 10);
-  const { currentBalance, notes } = req.body;
+  const { fromAccountId, toAccountId, amount, transferDate, notes } = req.body;
 
-  const numBalance = parseFloat(currentBalance);
-  if (isNaN(numBalance)) {
-    return res.status(400).json({ error: 'Valid numeric balance is required' });
+  const numAmount = parseFloat(amount);
+  if (isNaN(numAmount) || numAmount <= 0) {
+    return res.status(400).json({ error: 'Valid positive transfer amount is required' });
   }
 
+  const sourceId = parseInt(fromAccountId, 10);
+  const destId = parseInt(toAccountId, 10);
+
+  if (sourceId === destId) {
+    return res.status(400).json({ error: 'Source and destination accounts cannot be the same' });
+  }
+
+  const dateVal = transferDate || new Date().toISOString().split('T')[0];
   const pool = getPool();
-  let bankName = '';
-  const dateVal = new Date().toISOString().split('T')[0];
+
+  let sourceBankName = 'Account A';
+  let destBankName = 'Account B';
+  let newSourceBalance = 0;
+  let newDestBalance = 0;
 
   if (pool) {
+    const transaction = new sql.Transaction(pool);
     try {
-      const updateRes = await pool.request()
-        .input('Id', sql.Int, bankAccountId)
+      await transaction.begin();
+
+      // Read source account
+      const srcReq = new sql.Request(transaction);
+      const srcRes = await srcReq
+        .input('SrcId', sql.Int, sourceId)
         .input('UserId', sql.Int, userId)
-        .input('CurrentBalance', sql.Decimal(18, 2), numBalance)
-        .input('LastUpdated', sql.Date, dateVal)
-        .query(`
-          UPDATE BankAccounts
-          SET CurrentBalance = @CurrentBalance, LastUpdated = @LastUpdated
-          OUTPUT INSERTED.BankName
-          WHERE Id = @Id AND UserId = @UserId
-        `);
-      if (updateRes.recordset.length > 0) {
-        bankName = updateRes.recordset[0].BankName;
+        .query(`SELECT Id, BankName, CurrentBalance FROM BankAccounts WHERE Id = @SrcId AND UserId = @UserId`);
+
+      if (srcRes.recordset.length === 0) {
+        await transaction.rollback();
+        return res.status(404).json({ error: 'Source account not found' });
       }
+
+      // Read destination account
+      const dstReq = new sql.Request(transaction);
+      const dstRes = await dstReq
+        .input('DstId', sql.Int, destId)
+        .input('UserId', sql.Int, userId)
+        .query(`SELECT Id, BankName, CurrentBalance FROM BankAccounts WHERE Id = @DstId AND UserId = @UserId`);
+
+      if (dstRes.recordset.length === 0) {
+        await transaction.rollback();
+        return res.status(404).json({ error: 'Destination account not found' });
+      }
+
+      const srcAccount = srcRes.recordset[0];
+      const dstAccount = dstRes.recordset[0];
+      sourceBankName = srcAccount.BankName;
+      destBankName = dstAccount.BankName;
+
+      newSourceBalance = Math.round((Number(srcAccount.CurrentBalance) - numAmount) * 100) / 100;
+      newDestBalance = Math.round((Number(dstAccount.CurrentBalance) + numAmount) * 100) / 100;
+
+      // Update source balance
+      const updateSrc = new sql.Request(transaction);
+      await updateSrc
+        .input('SrcId', sql.Int, sourceId)
+        .input('NewBal', sql.Decimal(18, 2), newSourceBalance)
+        .input('LastUpdated', sql.Date, dateVal)
+        .query(`UPDATE BankAccounts SET CurrentBalance = @NewBal, LastUpdated = @LastUpdated WHERE Id = @SrcId`);
+
+      // Update destination balance
+      const updateDst = new sql.Request(transaction);
+      await updateDst
+        .input('DstId', sql.Int, destId)
+        .input('NewBal', sql.Decimal(18, 2), newDestBalance)
+        .input('LastUpdated', sql.Date, dateVal)
+        .query(`UPDATE BankAccounts SET CurrentBalance = @NewBal, LastUpdated = @LastUpdated WHERE Id = @DstId`);
+
+      // Record DEBIT from Source Account
+      const debitTx = new sql.Request(transaction);
+      await debitTx
+        .input('UserId', sql.Int, userId)
+        .input('BankAccountId', sql.Int, sourceId)
+        .input('Amount', sql.Decimal(18, 2), numAmount)
+        .input('Source', sql.NVarChar(150), `Transfer to ${destBankName}`)
+        .input('Category', sql.NVarChar(50), 'Account Transfer Out')
+        .input('TxDate', sql.Date, dateVal)
+        .input('Notes', sql.NVarChar(255), notes || `Transfer to ${destBankName}`)
+        .input('BalanceAfter', sql.Decimal(18, 2), newSourceBalance)
+        .query(`
+          INSERT INTO BankTransactions (UserId, BankAccountId, TransactionType, Amount, SourceOrRecipient, Category, TransactionDate, Notes, BalanceAfter)
+          VALUES (@UserId, @BankAccountId, 'DEBIT', @Amount, @Source, @Category, @TxDate, @Notes, @BalanceAfter)
+        `);
+
+      // Record CREDIT to Destination Account
+      const creditTx = new sql.Request(transaction);
+      await creditTx
+        .input('UserId', sql.Int, userId)
+        .input('BankAccountId', sql.Int, destId)
+        .input('Amount', sql.Decimal(18, 2), numAmount)
+        .input('Source', sql.NVarChar(150), `Transfer from ${sourceBankName}`)
+        .input('Category', sql.NVarChar(50), 'Account Transfer In')
+        .input('TxDate', sql.Date, dateVal)
+        .input('Notes', sql.NVarChar(255), notes || `Transfer from ${sourceBankName}`)
+        .input('BalanceAfter', sql.Decimal(18, 2), newDestBalance)
+        .query(`
+          INSERT INTO BankTransactions (UserId, BankAccountId, TransactionType, Amount, SourceOrRecipient, Category, TransactionDate, Notes, BalanceAfter)
+          VALUES (@UserId, @BankAccountId, 'CREDIT', @Amount, @Source, @Category, @TxDate, @Notes, @BalanceAfter)
+        `);
+
+      await transaction.commit();
     } catch (err: any) {
-      console.error('adjustBankAccountBalance DB error:', err.message);
+      console.error('transferBetweenAccounts DB transaction error:', err.message);
+      try { await transaction.rollback(); } catch (rbErr) {}
     }
   }
 
+  // Update fallbackStore
+  const fbSrc = fallbackStore.bankAccounts.find(b => b.id === sourceId && b.userId === userId);
+  const fbDst = fallbackStore.bankAccounts.find(b => b.id === destId && b.userId === userId);
+  if (fbSrc && fbDst) {
+    sourceBankName = fbSrc.bankName;
+    destBankName = fbDst.bankName;
+    newSourceBalance = Math.round((Number(fbSrc.currentBalance) - numAmount) * 100) / 100;
+    newDestBalance = Math.round((Number(fbDst.currentBalance) + numAmount) * 100) / 100;
+    fbSrc.currentBalance = newSourceBalance;
+    fbDst.currentBalance = newDestBalance;
+    fbSrc.lastUpdated = dateVal;
+    fbDst.lastUpdated = dateVal;
+  }
+
+  return res.status(200).json({
+    success: true,
+    message: `Transferred ₹${numAmount} from ${sourceBankName} to ${destBankName} successfully!`,
+    fromAccount: { id: sourceId, bankName: sourceBankName, newBalance: newSourceBalance },
+    toAccount: { id: destId, bankName: destBankName, newBalance: newDestBalance },
+    amount: numAmount
+  });
+}
+
+// Reconcile and adjust bank balance to match bank SMS / app, auto-logging the variation
+export async function reconcileAccountBalance(req: AuthenticatedRequest, res: Response) {
+  const userId = req.user?.id || 1;
+  const bankAccountId = parseInt(req.params.id, 10);
+  const { targetBalance, reason, reconcileDate } = req.body;
+
+  const numTarget = parseFloat(targetBalance);
+  if (isNaN(numTarget)) {
+    return res.status(400).json({ error: 'Valid target numeric balance is required' });
+  }
+
+  const dateVal = reconcileDate || new Date().toISOString().split('T')[0];
+  const pool = getPool();
+  let bankName = 'Bank Account';
+  let currentBal = 0;
+  let diff = 0;
+
+  if (pool) {
+    try {
+      const curRes = await pool.request()
+        .input('Id', sql.Int, bankAccountId)
+        .input('UserId', sql.Int, userId)
+        .query(`SELECT Id, BankName, CurrentBalance FROM BankAccounts WHERE Id = @Id AND UserId = @UserId`);
+
+      if (curRes.recordset.length > 0) {
+        bankName = curRes.recordset[0].BankName;
+        currentBal = Number(curRes.recordset[0].CurrentBalance);
+        diff = Math.round((numTarget - currentBal) * 100) / 100;
+
+        // 1. Update the balance in BankAccounts
+        await pool.request()
+          .input('Id', sql.Int, bankAccountId)
+          .input('NewBal', sql.Decimal(18, 2), numTarget)
+          .input('LastUpdated', sql.Date, dateVal)
+          .query(`UPDATE BankAccounts SET CurrentBalance = @NewBal, LastUpdated = @LastUpdated WHERE Id = @Id`);
+
+        // 2. If there is a variation/diff, log as an incoming or adjustment transaction!
+        if (Math.abs(diff) > 0.001) {
+          const txType = diff > 0 ? 'CREDIT' : 'DEBIT';
+          const cat = diff > 0 ? 'Balance Reconciliation (Surplus)' : 'Balance Reconciliation (Adjustment)';
+          const noteText = reason ? reason.trim() : `Statement reconciliation: balance changed from ₹${currentBal} to ₹${numTarget} (variation: ${diff > 0 ? '+' : ''}₹${diff})`;
+
+          await pool.request()
+            .input('UserId', sql.Int, userId)
+            .input('BankAccountId', sql.Int, bankAccountId)
+            .input('Amount', sql.Decimal(18, 2), Math.abs(diff))
+            .input('Source', sql.NVarChar(150), `${bankName} Reconciliation`)
+            .input('Category', sql.NVarChar(50), cat)
+            .input('TxDate', sql.Date, dateVal)
+            .input('Notes', sql.NVarChar(255), noteText)
+            .input('BalanceAfter', sql.Decimal(18, 2), numTarget)
+            .input('TxType', sql.NVarChar(20), txType)
+            .query(`
+              INSERT INTO BankTransactions (UserId, BankAccountId, TransactionType, Amount, SourceOrRecipient, Category, TransactionDate, Notes, BalanceAfter)
+              VALUES (@UserId, @BankAccountId, @TxType, @Amount, @Source, @Category, @TxDate, @Notes, @BalanceAfter)
+            `);
+        }
+      }
+    } catch (err: any) {
+      console.error('reconcileAccountBalance DB error:', err.message);
+    }
+  }
+
+  // Sync fallbackStore
   const fbAccount = fallbackStore.bankAccounts.find(b => b.id === bankAccountId && b.userId === userId);
   if (fbAccount) {
     bankName = fbAccount.bankName;
-    fbAccount.currentBalance = numBalance;
+    currentBal = Number(fbAccount.currentBalance);
+    diff = Math.round((numTarget - currentBal) * 100) / 100;
+    fbAccount.currentBalance = numTarget;
     fbAccount.lastUpdated = dateVal;
   }
 
   return res.json({
     success: true,
-    message: `${bankName || 'Account'} balance updated to ₹${numBalance}`,
+    message: `${bankName} balance reconciled to ₹${numTarget} (variation of ${diff > 0 ? '+' : ''}₹${diff} recorded)`,
     bankAccountId,
-    currentBalance: numBalance
+    previousBalance: currentBal,
+    newBalance: numTarget,
+    variation: diff
   });
+}
+
+// Adjust Bank Account Balance directly
+export async function adjustBankAccountBalance(req: AuthenticatedRequest, res: Response) {
+  return reconcileAccountBalance(req, res);
 }
 
 // Get Recent Bank Transactions / Inflow Credits
@@ -168,7 +375,7 @@ export async function getBankTransactions(req: AuthenticatedRequest, res: Respon
       const txRes = await pool.request()
         .input('UserId', sql.Int, userId)
         .query(`
-          SELECT TOP 25
+          SELECT TOP 50
             Id AS id,
             UserId AS userId,
             BankAccountId AS bankAccountId,

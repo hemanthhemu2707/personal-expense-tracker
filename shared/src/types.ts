@@ -139,6 +139,21 @@ export interface CreditBankDTO {
   notes?: string;
 }
 
+export interface TransferBankDTO {
+  fromAccountId: number;
+  toAccountId: number;
+  amount: number;
+  transferDate?: string;
+  notes?: string;
+}
+
+export interface ReconcileBankDTO {
+  bankAccountId: number;
+  targetBalance: number;
+  reason?: string;
+  reconcileDate?: string;
+}
+
 export type VibeLevel = 'UNDER_TARGET' | 'NEAR_LIMIT' | 'BREACHED';
 
 export interface VibeMessage {

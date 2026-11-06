@@ -18,6 +18,7 @@ import {
   Building2,
   Sparkles,
   ArrowDownLeft,
+  ArrowLeftRight,
   Plus
 } from 'lucide-react';
 
@@ -27,6 +28,7 @@ interface Props {
   onUpdateIncome: (newIncome: number) => Promise<void>;
   onOpenBudgetConfig?: () => void;
   onOpenCreditMoney?: (bankId?: number) => void;
+  onOpenBankAction?: (tab?: 'transfer' | 'credit' | 'reconcile' | 'history', bankId?: number) => void;
 }
 
 export const getOrdinalSuffix = (day: number) => {
@@ -44,7 +46,8 @@ export const MetricsGrid: React.FC<Props> = ({
   bankAccounts,
   onUpdateIncome,
   onOpenBudgetConfig,
-  onOpenCreditMoney
+  onOpenCreditMoney,
+  onOpenBankAction
 }) => {
   const [isEditingIncome, setIsEditingIncome] = useState(false);
   const [tempIncome, setTempIncome] = useState(metrics.monthlyIncome.toString());
@@ -64,26 +67,8 @@ export const MetricsGrid: React.FC<Props> = ({
   const remainingDaysToSalary = metrics.salaryCycle?.remainingDaysToSalary || metrics.remainingDaysInMonth;
   const nextSalaryDateStr = metrics.salaryCycle?.nextSalaryDateStr;
 
-  const accounts = bankAccounts && bankAccounts.length > 0 ? bankAccounts : [
-    {
-      id: 1,
-      userId: 1,
-      bankName: 'Canara Bank',
-      accountType: 'Savings Account',
-      currentBalance: 3884.50,
-      isPrimarySalary: false,
-      accountNumberMasked: '•••450'
-    },
-    {
-      id: 2,
-      userId: 1,
-      bankName: 'HDFC Bank',
-      accountType: 'Salary Account',
-      currentBalance: 26345.86,
-      isPrimarySalary: true,
-      accountNumberMasked: '•••855'
-    }
-  ];
+  // Strictly dynamic bank accounts from DB
+  const accounts = bankAccounts || [];
 
   const totalLiquid = accounts.reduce((sum, a) => sum + Number(a.currentBalance || 0), 0);
 
@@ -148,25 +133,45 @@ export const MetricsGrid: React.FC<Props> = ({
             </div>
           </div>
 
-          <div className="d-flex align-items-center gap-2.5 ms-auto">
-            {onOpenCreditMoney && (
-              <button
-                type="button"
-                className="btn btn-sm fw-bold d-flex align-items-center gap-1 px-2.5 py-1 rounded-4 text-white"
-                style={{
-                  background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)',
-                  border: 'none',
-                  boxShadow: '0 4px 12px rgba(14, 165, 233, 0.35)',
-                  fontSize: '11.5px'
-                }}
-                onClick={() => onOpenCreditMoney()}
-                title="Credit money / Inflow to account"
-              >
-                <ArrowDownLeft size={13} />
-                <span>+ Credit Money</span>
-              </button>
+          <div className="d-flex align-items-center gap-1.5 ms-auto flex-wrap justify-content-end">
+            {onOpenBankAction && (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-info rounded-4 px-2.5 py-1 fs-8 fw-semibold d-flex align-items-center gap-1"
+                  onClick={() => onOpenBankAction('transfer')}
+                  title="Transfer money between accounts"
+                >
+                  <ArrowLeftRight size={13} />
+                  <span>Transfer</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm fw-bold d-flex align-items-center gap-1 px-2.5 py-1 rounded-4 text-white"
+                  style={{
+                    background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)',
+                    border: 'none',
+                    boxShadow: '0 4px 12px rgba(14, 165, 233, 0.35)',
+                    fontSize: '11.5px'
+                  }}
+                  onClick={() => onOpenBankAction('credit')}
+                  title="Credit money / Inflow to account"
+                >
+                  <ArrowDownLeft size={13} />
+                  <span>+ Credit Inflow</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-warning rounded-4 px-2.5 py-1 fs-8 fw-semibold d-flex align-items-center gap-1"
+                  onClick={() => onOpenBankAction('reconcile')}
+                  title="Reconcile bank balance variation against actual bank statement"
+                >
+                  <Sliders size={13} />
+                  <span>Reconcile</span>
+                </button>
+              </>
             )}
-            <div className="text-end">
+            <div className="text-end ps-2 border-start border-white border-opacity-10">
               <span className="text-dim fs-8 d-block">Total Liquid</span>
               <span className="text-emerald fw-bold mono-font fs-6">{formatINR(totalLiquid)}</span>
             </div>
@@ -224,35 +229,63 @@ export const MetricsGrid: React.FC<Props> = ({
                     <span className="text-emerald fw-bold mono-font fs-6 d-block">
                       {formatINR(acc.currentBalance)}
                     </span>
-                    {onOpenCreditMoney && (
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-link text-dim p-0 text-decoration-none fs-8"
-                        onClick={() => onOpenCreditMoney(acc.id)}
-                      >
-                        + Credit
-                      </button>
-                    )}
+                    <div className="d-flex align-items-center justify-content-end gap-1.5 mt-0.5">
+                      {onOpenBankAction ? (
+                        <>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-link text-info p-0 text-decoration-none fs-8"
+                            onClick={() => onOpenBankAction('transfer', acc.id)}
+                            title="Transfer from this account"
+                          >
+                            Transfer
+                          </button>
+                          <span className="text-dim fs-8">•</span>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-link text-emerald p-0 text-decoration-none fs-8"
+                            onClick={() => onOpenBankAction('credit', acc.id)}
+                            title="Credit inflow to this account"
+                          >
+                            + Inflow
+                          </button>
+                          <span className="text-dim fs-8">•</span>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-link text-warning p-0 text-decoration-none fs-8"
+                            onClick={() => onOpenBankAction('reconcile', acc.id)}
+                            title="Reconcile balance against passbook/SMS"
+                          >
+                            Adjust
+                          </button>
+                        </>
+                      ) : onOpenCreditMoney ? (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-link text-dim p-0 text-decoration-none fs-8"
+                          onClick={() => onOpenCreditMoney(acc.id)}
+                        >
+                          + Credit
+                        </button>
+                      ) : null}
+                    </div>
                   </div>
                 </div>
 
-                {/* Card Bottom Row: Masked A/C & Nov Credited Tag */}
+                {/* Card Bottom Row: Masked A/C & Dynamic Account Label */}
                 <div className="d-flex align-items-center justify-content-between pt-2 border-top border-white border-opacity-10 fs-8">
                   <span className="mono-font text-dim">
                     {acc.accountNumberMasked || '••••'}
                   </span>
-                  {acc.isPrimarySalary ? (
-                    <div className="d-flex align-items-center gap-1 flex-wrap justify-content-end">
-                      <span className="text-emerald fw-semibold d-flex align-items-center gap-1">
-                        <Sparkles size={11} /> Nov 2nd Credited: ₹92,400
+                  <div>
+                    {acc.isPrimarySalary ? (
+                      <span className="badge-soft badge-soft-success py-0 px-2 fw-medium d-inline-flex align-items-center gap-1" style={{ fontSize: '10px' }}>
+                        <Sparkles size={11} /> Primary Salary A/c
                       </span>
-                      <span className="badge-soft badge-soft-success py-0 px-1.5" style={{ fontSize: '9px' }}>
-                        +₹387 Anbu (Movie)
-                      </span>
-                    </div>
-                  ) : (
-                    <span className="text-dim">Savings Reserve</span>
-                  )}
+                    ) : (
+                      <span className="text-dim fs-8">Active Bank A/c</span>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>

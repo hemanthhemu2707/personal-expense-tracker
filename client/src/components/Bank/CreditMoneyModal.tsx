@@ -42,26 +42,8 @@ export const CreditMoneyModal: React.FC<Props> = ({
 
   const amountInputRef = useRef<HTMLInputElement>(null);
 
-  const accounts = bankAccounts && bankAccounts.length > 0 ? bankAccounts : [
-    {
-      id: 1,
-      userId: 1,
-      bankName: 'Canara Bank',
-      accountType: 'Savings Account',
-      currentBalance: 3884.50,
-      isPrimarySalary: false,
-      accountNumberMasked: '•••450'
-    },
-    {
-      id: 2,
-      userId: 1,
-      bankName: 'HDFC Bank',
-      accountType: 'Salary Account',
-      currentBalance: 26345.86,
-      isPrimarySalary: true,
-      accountNumberMasked: '•••855'
-    }
-  ];
+  // Strictly dynamic accounts from database
+  const accounts = bankAccounts || [];
 
   useEffect(() => {
     if (isOpen) {

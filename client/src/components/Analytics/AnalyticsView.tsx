@@ -46,27 +46,8 @@ export const AnalyticsView: React.FC<Props> = ({
   dailySpendingHistory,
   categoryDistribution
 }) => {
-  // Accounts
-  const accounts = bankAccounts && bankAccounts.length > 0 ? bankAccounts : [
-    {
-      id: 1,
-      userId: 1,
-      bankName: 'Canara Bank',
-      accountType: 'Savings Account',
-      currentBalance: 3884.50,
-      isPrimarySalary: false,
-      accountNumberMasked: '•••450'
-    },
-    {
-      id: 2,
-      userId: 1,
-      bankName: 'HDFC Bank',
-      accountType: 'Salary Account',
-      currentBalance: 25958.55,
-      isPrimarySalary: true,
-      accountNumberMasked: '•••855'
-    }
-  ];
+  // Strictly dynamic bank accounts from DB
+  const accounts = bankAccounts || [];
 
   const totalLiquid = accounts.reduce((sum, a) => sum + Number(a.currentBalance || 0), 0);
 
@@ -153,16 +134,13 @@ export const AnalyticsView: React.FC<Props> = ({
                 {formatINR(totalLiquid)}
               </div>
               <div className="text-dim fs-8">
-                Across 2 accounts:
-                <div className="text-light fw-medium mt-1">
-                  • HDFC (Salary): {formatINR(25958.55)}
-                </div>
-                <div className="text-light fw-medium">
-                  • Canara (Savings): {formatINR(3884.50)}
-                </div>
-                <div className="text-emerald fs-8 mt-1">
-                  ✓ Nov 2nd Salary Credited: ₹92,400
-                </div>
+                Across {accounts.length} account{accounts.length !== 1 ? 's' : ''}:
+                {accounts.map(acc => (
+                  <div key={acc.id} className="text-light fw-medium mt-1 d-flex justify-content-between align-items-center">
+                    <span>• {acc.bankName} ({acc.accountType})</span>
+                    <span className="mono-font text-emerald fw-semibold">{formatINR(acc.currentBalance)}</span>
+                  </div>
+                ))}
               </div>
             </div>
           </div>

@@ -23,6 +23,7 @@ import { CategoryManageModal } from './components/Categories/CategoryManageModal
 import { BudgetConfigModal } from './components/Budget/BudgetConfigModal';
 import { EmailConfigModal } from './components/Notifications/EmailConfigModal';
 import { CreditMoneyModal } from './components/Bank/CreditMoneyModal';
+import { BankActionModal } from './components/Bank/BankActionModal';
 import { ErrorBoundary } from './components/Common/ErrorBoundary';
 import {
   Plus,
@@ -56,6 +57,9 @@ export const App: React.FC = () => {
   const [isEmailConfigOpen, setIsEmailConfigOpen] = useState(false);
   const [isCreditMoneyOpen, setIsCreditMoneyOpen] = useState(false);
   const [creditBankId, setCreditBankId] = useState<number | undefined>(undefined);
+  const [isBankActionOpen, setIsBankActionOpen] = useState(false);
+  const [bankActionTab, setBankActionTab] = useState<'transfer' | 'credit' | 'reconcile' | 'history'>('transfer');
+  const [bankActionBankId, setBankActionBankId] = useState<number | undefined>(undefined);
 
   // Connectivity
   const [isOnline, setIsOnline] = useState(navigator.onLine);
@@ -345,8 +349,14 @@ export const App: React.FC = () => {
                 onUpdateIncome={handleUpdateIncome}
                 onOpenBudgetConfig={() => setIsBudgetConfigOpen(true)}
                 onOpenCreditMoney={(bankId) => {
-                  setCreditBankId(bankId);
-                  setIsCreditMoneyOpen(true);
+                  setBankActionTab('credit');
+                  setBankActionBankId(bankId);
+                  setIsBankActionOpen(true);
+                }}
+                onOpenBankAction={(tab, bankId) => {
+                  setBankActionTab(tab || 'transfer');
+                  setBankActionBankId(bankId);
+                  setIsBankActionOpen(true);
                 }}
               />
             </ErrorBoundary>
@@ -529,6 +539,16 @@ export const App: React.FC = () => {
         onClose={() => setIsCreditMoneyOpen(false)}
         bankAccounts={data.bankAccounts}
         defaultBankId={creditBankId}
+        onSuccess={() => loadData(false)}
+      />
+
+      {/* Comprehensive Bank Operations Modal: Transfer, Credit Inflow, Reconcile & Audit History */}
+      <BankActionModal
+        isOpen={isBankActionOpen}
+        onClose={() => setIsBankActionOpen(false)}
+        bankAccounts={data.bankAccounts}
+        initialTab={bankActionTab}
+        defaultBankId={bankActionBankId}
         onSuccess={() => loadData(false)}
       />
 

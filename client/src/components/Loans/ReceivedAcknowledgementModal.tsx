@@ -20,32 +20,14 @@ export const ReceivedAcknowledgementModal: React.FC<Props> = ({
   onSuccess
 }) => {
   const [amount, setAmount] = useState('');
-  const [selectedBankId, setSelectedBankId] = useState<number>(2); // Default HDFC Bank
+  const [selectedBankId, setSelectedBankId] = useState<number>(() => bankAccounts?.[0]?.id || 1);
   const [paymentDate, setPaymentDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [notes, setNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [receiptData, setReceiptData] = useState<any | null>(null);
 
-  const accounts = bankAccounts && bankAccounts.length > 0 ? bankAccounts : [
-    {
-      id: 1,
-      userId: 1,
-      bankName: 'Canara Bank',
-      accountType: 'Savings Account',
-      currentBalance: 3884.50,
-      isPrimarySalary: false,
-      accountNumberMasked: '•••450'
-    },
-    {
-      id: 2,
-      userId: 1,
-      bankName: 'HDFC Bank',
-      accountType: 'Salary Account',
-      currentBalance: 26345.86,
-      isPrimarySalary: true,
-      accountNumberMasked: '•••855'
-    }
-  ];
+  // Strictly dynamic accounts from database
+  const accounts = bankAccounts || [];
 
   if (!isOpen || !loan) return null;
 

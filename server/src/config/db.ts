@@ -415,8 +415,6 @@ async function runSchemaMigrations() {
           IF NOT EXISTS (SELECT 1 FROM BankAccounts WHERE BankName = 'HDFC Bank')
               INSERT INTO BankAccounts (UserId, BankName, AccountType, CurrentBalance, IsPrimarySalary, AccountNumberMasked, LastUpdated)
               VALUES (1, 'HDFC Bank', 'Salary Account', 26345.86, 1, '•••855', '2026-11-06');
-          ELSE
-              UPDATE BankAccounts SET CurrentBalance = 26345.86, LastUpdated = '2026-11-06' WHERE BankName = 'HDFC Bank';
 
           -- Active Loans
           IF NOT EXISTS (SELECT 1 FROM Loans WHERE LoanName = 'HDFC Personal Loan')
