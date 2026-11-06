@@ -358,6 +358,51 @@ async function runSchemaMigrations() {
           DELETE FROM Users WHERE Email = 'admin@expensetracker.local';
         `);
       } catch (e) {}
+
+      // Seed / Sync User hemanth G
+      try {
+        await pool.request().query(`
+          IF NOT EXISTS (SELECT 1 FROM Users WHERE Email = 'hemanth.g@expensetracker.local')
+          BEGIN
+              INSERT INTO Users (Email, PasswordHash, MonthlyIncome, CreatedAt)
+              VALUES ('hemanth.g@expensetracker.local', '$2a$10$AaFzZIIwIRsJKagPkKUIZentKH1ZRb0jSBNeJAzzeh5uvhIKLQeHK', 98000.00, SYSUTCDATETIME());
+          END;
+
+          -- Bank Accounts
+          IF NOT EXISTS (SELECT 1 FROM BankAccounts WHERE BankName = 'Canara Bank')
+              INSERT INTO BankAccounts (UserId, BankName, AccountType, CurrentBalance, IsPrimarySalary, AccountNumberMasked, LastUpdated)
+              VALUES (1, 'Canara Bank', 'Savings Account', 3884.50, 0, '•••450', '2026-11-06');
+
+          IF NOT EXISTS (SELECT 1 FROM BankAccounts WHERE BankName = 'HDFC Bank')
+              INSERT INTO BankAccounts (UserId, BankName, AccountType, CurrentBalance, IsPrimarySalary, AccountNumberMasked, LastUpdated)
+              VALUES (1, 'HDFC Bank', 'Salary Account', 25958.55, 1, '•••855', '2026-11-06');
+
+          -- Active Loans
+          IF NOT EXISTS (SELECT 1 FROM Loans WHERE LoanName = 'HDFC Personal Loan')
+              INSERT INTO Loans (UserId, LoanName, LoanType, OriginalPrincipal, CurrentOutstanding, InterestRateAnnual, MonthlyEMI, TenureMonths, IsActive)
+              VALUES (1, 'HDFC Personal Loan', 'Bank Loan', 578000.00, 557145.00, 13.07, 13172.00, 60, 1);
+
+          IF NOT EXISTS (SELECT 1 FROM Loans WHERE LoanName = 'Education Loan')
+              INSERT INTO Loans (UserId, LoanName, LoanType, OriginalPrincipal, CurrentOutstanding, InterestRateAnnual, MonthlyEMI, TenureMonths, MaturityDate, IsActive)
+              VALUES (1, 'Education Loan', 'Bank Loan', 225000.00, 186792.59, 10.25, 4853.00, 72, '2032-03-10', 1);
+
+          IF NOT EXISTS (SELECT 1 FROM Loans WHERE LoanName = 'Gold Loan')
+              INSERT INTO Loans (UserId, LoanName, LoanType, OriginalPrincipal, CurrentOutstanding, InterestRateAnnual, MonthlyEMI, TenureMonths, IsActive)
+              VALUES (1, 'Gold Loan', 'Gold Loan', 100000.00, 100000.00, 9.00, 750.00, 12, 1);
+
+          IF NOT EXISTS (SELECT 1 FROM Loans WHERE LoanName = 'Credit Card Outstanding')
+              INSERT INTO Loans (UserId, LoanName, LoanType, OriginalPrincipal, CurrentOutstanding, InterestRateAnnual, MonthlyEMI, TenureMonths, IsActive)
+              VALUES (1, 'Credit Card Outstanding', 'Credit Card', 42000.00, 42000.00, 0.00, 8000.00, 6, 1);
+
+          IF NOT EXISTS (SELECT 1 FROM Loans WHERE LoanName = 'Personal Borrowing - Sinchu')
+              INSERT INTO Loans (UserId, LoanName, LoanType, OriginalPrincipal, CurrentOutstanding, InterestRateAnnual, MonthlyEMI, TenureMonths, IsActive)
+              VALUES (1, 'Personal Borrowing - Sinchu', 'Informal Borrowing', 20000.00, 20000.00, 0.00, 0.00, 12, 1);
+
+          IF NOT EXISTS (SELECT 1 FROM Loans WHERE LoanName = 'Personal Borrowing - Siddu')
+              INSERT INTO Loans (UserId, LoanName, LoanType, OriginalPrincipal, CurrentOutstanding, InterestRateAnnual, MonthlyEMI, TenureMonths, IsActive)
+              VALUES (1, 'Personal Borrowing - Siddu', 'Informal Borrowing', 50000.00, 50000.00, 0.00, 0.00, 12, 1);
+        `);
+      } catch (e) {}
     }
     console.log('✅ MSSQL Tables & Seed Data Verified');
   } catch (error) {

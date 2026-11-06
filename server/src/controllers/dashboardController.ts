@@ -26,6 +26,7 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
   let loans: Loan[] = [];
   let categories: ExpenseCategory[] = [];
   let paymentMethods: PaymentMethod[] = [];
+  let dbBankAccounts: any[] = [];
 
   if (isDbActive()) {
     try {
@@ -124,6 +125,26 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
             progressPercent: orig > 0 ? Math.min(100, Math.round((repaid / orig) * 100)) : 0
           };
         });
+
+        // Bank Accounts from Remote MSSQL
+        try {
+          const bankRes = await pool.request()
+            .input('UserId', sql.Int, userId)
+            .query(`
+              SELECT 
+                Id AS id,
+                UserId AS userId,
+                BankName AS bankName,
+                AccountType AS accountType,
+                CAST(CurrentBalance AS FLOAT) AS currentBalance,
+                IsPrimarySalary AS isPrimarySalary,
+                AccountNumberMasked AS accountNumberMasked,
+                CONVERT(VARCHAR(10), LastUpdated, 120) AS lastUpdated
+              FROM BankAccounts
+              WHERE UserId = @UserId
+            `);
+          dbBankAccounts = bankRes.recordset;
+        } catch (e) {}
       }
     } catch (err: any) {
       console.error('getDashboardData DB error:', err.message);
@@ -203,7 +224,7 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
   );
 
   // Bank Accounts & Total Liquid Cash
-  const bankAccounts = fallbackStore.bankAccounts || [];
+  const bankAccounts = (dbBankAccounts && dbBankAccounts.length > 0) ? dbBankAccounts : (fallbackStore.bankAccounts || []);
   const totalLiquidCash = bankAccounts.reduce((sum, b) => sum + Number(b.currentBalance || 0), 0);
   metrics.totalLiquidCash = totalLiquidCash;
 
