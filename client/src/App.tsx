@@ -15,6 +15,7 @@ import { SpendingCharts } from './components/Dashboard/SpendingCharts';
 import { QuickExpenseModal } from './components/Expenses/QuickExpenseModal';
 import { LoanListView } from './components/Loans/LoanListView';
 import { TransactionHistoryView } from './components/Expenses/TransactionHistoryView';
+import { ErrorBoundary } from './components/Common/ErrorBoundary';
 import {
   Plus,
   LayoutDashboard,
@@ -23,37 +24,57 @@ import {
   BarChart2,
   Trash2,
   ArrowRight,
-  TrendingDown
+  TrendingDown,
+  AlertCircle,
+  RefreshCw
 } from 'lucide-react';
 
 export const App: React.FC = () => {
   const [data, setData] = useState<DashboardPayload | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'dashboard' | 'expenses' | 'debts' | 'analytics'>('dashboard');
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [offlineCount, setOfflineCount] = useState(getOfflineQueue().length);
 
+  // Unregister any stale legacy service worker from old projects
+  useEffect(() => {
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.getRegistrations().then(registrations => {
+        registrations.forEach(r => r.unregister());
+      });
+    }
+  }, []);
+
   // Fetch all dashboard data
   const loadData = useCallback(async (isInitial = false) => {
     if (isInitial) setLoading(true);
     else setRefreshing(true);
+    setErrorMessage(null);
 
     try {
       // Sync any offline items first if online
       if (navigator.onLine) {
-        const synced = await api.flushOffline();
-        if (synced > 0) {
-          console.log(`Synced ${synced} offline expenses.`);
-        }
+        try {
+          const synced = await api.flushOffline();
+          if (synced > 0) {
+            console.log(`Synced ${synced} offline expenses.`);
+          }
+        } catch (e) {}
       }
 
       const res = await api.getDashboard();
-      setData(res);
+      if (res && res.metrics) {
+        setData(res);
+      } else {
+        throw new Error('Received empty or invalid dashboard payload from server');
+      }
       setOfflineCount(getOfflineQueue().length);
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to load dashboard data:', err);
+      setErrorMessage(err.message || 'Could not connect to API server.');
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -63,7 +84,6 @@ export const App: React.FC = () => {
   useEffect(() => {
     loadData(true);
 
-    // Online / Offline Listeners
     const handleOnline = () => {
       setIsOnline(true);
       api.flushOffline().then(() => loadData(false));
@@ -84,8 +104,7 @@ export const App: React.FC = () => {
   // Handle Quick Add Expense
   const handleQuickAdd = async (dto: CreateExpenseDTO): Promise<boolean> => {
     try {
-      const res = await api.createExpense(dto);
-      // Optimistic update
+      await api.createExpense(dto);
       await loadData(false);
       setOfflineCount(getOfflineQueue().length);
       return true;
@@ -116,20 +135,46 @@ export const App: React.FC = () => {
     }
   };
 
-  if (loading || !data) {
+  if (loading && !data) {
     return (
-      <div className="d-flex flex-column align-items-center justify-content-center min-vh-100 bg-primary text-light">
+      <div
+        className="d-flex flex-column align-items-center justify-content-center min-vh-100 text-light px-3"
+        style={{ background: '#090d16' }}
+      >
         <div className="spinner-border text-emerald mb-3" role="status" style={{ width: '3rem', height: '3rem' }}>
           <span className="visually-hidden">Loading...</span>
         </div>
-        <h5 className="fw-bold">Loading Financial Dashboard...</h5>
+        <h5 className="fw-bold mb-1">Loading Financial Dashboard...</h5>
         <span className="text-dim fs-8">Connecting to MSSQL / Resilient Store</span>
       </div>
     );
   }
 
+  if (!data) {
+    return (
+      <div
+        className="d-flex flex-column align-items-center justify-content-center min-vh-100 text-light px-3"
+        style={{ background: '#090d16' }}
+      >
+        <div className="p-3 rounded-circle bg-danger bg-opacity-20 text-danger mb-3">
+          <AlertCircle size={36} />
+        </div>
+        <h5 className="fw-bold mb-2">Unable to Load Dashboard</h5>
+        <p className="text-dim fs-8 text-center max-w-md mb-3">
+          {errorMessage || 'Connection to the API timed out or server is booting.'}
+        </p>
+        <button
+          className="btn btn-success d-flex align-items-center gap-2 fw-bold px-4 py-2"
+          onClick={() => loadData(true)}
+        >
+          <RefreshCw size={16} /> Retry Now
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <div>
+    <div style={{ background: '#090d16', minHeight: '100vh' }}>
       {/* Navbar */}
       <Navbar
         onOpenQuickAdd={() => setIsQuickAddOpen(true)}
@@ -190,23 +235,27 @@ export const App: React.FC = () => {
           </button>
         </div>
 
-        {/* ==================================================================== */}
-        {/* TAB 1: DASHBOARD VIEW                                                */}
-        {/* ==================================================================== */}
+        {/* TAB 1: DASHBOARD VIEW */}
         {activeTab === 'dashboard' && (
           <div>
             {/* Dynamic Emotional Vibe Banner */}
-            <EmotionalVibeBanner metrics={data.metrics} />
+            <ErrorBoundary fallbackTitle="Could not load vibe banner">
+              <EmotionalVibeBanner metrics={data.metrics} />
+            </ErrorBoundary>
 
             {/* Core Metric Grid */}
-            <MetricsGrid metrics={data.metrics} onUpdateIncome={handleUpdateIncome} />
+            <ErrorBoundary fallbackTitle="Could not load metrics grid">
+              <MetricsGrid metrics={data.metrics} onUpdateIncome={handleUpdateIncome} />
+            </ErrorBoundary>
 
             {/* Spending Trajectory & Category Doughnut */}
-            <SpendingCharts
-              dailySpendingHistory={data.dailySpendingHistory}
-              categoryDistribution={data.categoryDistribution}
-              dailyTarget={data.metrics.dailyTarget}
-            />
+            <ErrorBoundary fallbackTitle="Could not load spending charts">
+              <SpendingCharts
+                dailySpendingHistory={data.dailySpendingHistory}
+                categoryDistribution={data.categoryDistribution}
+                dailyTarget={data.metrics.dailyTarget}
+              />
+            </ErrorBoundary>
 
             {/* Recent Expenses Fast Snapshot */}
             <div className="glass-card p-3 p-xl-4 mb-4">
@@ -236,7 +285,7 @@ export const App: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {data.recentExpenses.length > 0 ? (
+                    {data.recentExpenses && data.recentExpenses.length > 0 ? (
                       data.recentExpenses.map(exp => (
                         <tr key={exp.id}>
                           <td className="mono-font fs-8 text-light">{formatDateIndian(exp.expenseDate)}</td>
@@ -275,43 +324,45 @@ export const App: React.FC = () => {
           </div>
         )}
 
-        {/* ==================================================================== */}
-        {/* TAB 2: EXPENSES & FULL LEDGER                                        */}
-        {/* ==================================================================== */}
+        {/* TAB 2: EXPENSES & FULL LEDGER */}
         {activeTab === 'expenses' && (
-          <TransactionHistoryView
-            expenses={data.recentExpenses}
-            categories={data.categories}
-            paymentMethods={data.paymentMethods}
-            onDelete={handleDeleteExpense}
-            onRefresh={() => loadData(false)}
-          />
-        )}
-
-        {/* ==================================================================== */}
-        {/* TAB 3: LOANS & DEBT TRACKER MODULE                                  */}
-        {/* ==================================================================== */}
-        {activeTab === 'debts' && (
-          <LoanListView loans={data.loans} onRefresh={() => loadData(false)} />
-        )}
-
-        {/* ==================================================================== */}
-        {/* TAB 4: ANALYTICS & REPORTS                                           */}
-        {/* ==================================================================== */}
-        {activeTab === 'analytics' && (
-          <div>
-            <SpendingCharts
-              dailySpendingHistory={data.dailySpendingHistory}
-              categoryDistribution={data.categoryDistribution}
-              dailyTarget={data.metrics.dailyTarget}
-            />
+          <ErrorBoundary fallbackTitle="Could not load transaction history">
             <TransactionHistoryView
-              expenses={data.recentExpenses}
-              categories={data.categories}
-              paymentMethods={data.paymentMethods}
+              expenses={data.recentExpenses || []}
+              categories={data.categories || []}
+              paymentMethods={data.paymentMethods || []}
               onDelete={handleDeleteExpense}
               onRefresh={() => loadData(false)}
             />
+          </ErrorBoundary>
+        )}
+
+        {/* TAB 3: LOANS & DEBT TRACKER MODULE */}
+        {activeTab === 'debts' && (
+          <ErrorBoundary fallbackTitle="Could not load loan tracker">
+            <LoanListView loans={data.loans || []} onRefresh={() => loadData(false)} />
+          </ErrorBoundary>
+        )}
+
+        {/* TAB 4: ANALYTICS & REPORTS */}
+        {activeTab === 'analytics' && (
+          <div>
+            <ErrorBoundary fallbackTitle="Could not load analytics charts">
+              <SpendingCharts
+                dailySpendingHistory={data.dailySpendingHistory}
+                categoryDistribution={data.categoryDistribution}
+                dailyTarget={data.metrics.dailyTarget}
+              />
+            </ErrorBoundary>
+            <ErrorBoundary fallbackTitle="Could not load report ledger">
+              <TransactionHistoryView
+                expenses={data.recentExpenses || []}
+                categories={data.categories || []}
+                paymentMethods={data.paymentMethods || []}
+                onDelete={handleDeleteExpense}
+                onRefresh={() => loadData(false)}
+              />
+            </ErrorBoundary>
           </div>
         )}
       </div>
@@ -329,8 +380,8 @@ export const App: React.FC = () => {
       <QuickExpenseModal
         isOpen={isQuickAddOpen}
         onClose={() => setIsQuickAddOpen(false)}
-        categories={data.categories}
-        paymentMethods={data.paymentMethods}
+        categories={data.categories || []}
+        paymentMethods={data.paymentMethods || []}
         onSubmit={handleQuickAdd}
         dailyTarget={data.metrics.dailyTarget}
         spentToday={data.metrics.spentToday}

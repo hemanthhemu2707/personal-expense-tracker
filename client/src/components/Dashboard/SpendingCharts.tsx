@@ -1,4 +1,5 @@
 import React from 'react';
+import 'chart.js/auto';
 import {
   Chart as ChartJS,
   CategoryScale,
@@ -9,7 +10,10 @@ import {
   ArcElement,
   Title,
   Tooltip,
-  Legend
+  Legend,
+  BarController,
+  LineController,
+  DoughnutController
 } from 'chart.js';
 import { Bar, Doughnut } from 'react-chartjs-2';
 import { DailySpendingPoint, CategoryDistribution, formatINR } from '@expense-tracker/shared';
@@ -24,30 +28,35 @@ ChartJS.register(
   ArcElement,
   Title,
   Tooltip,
-  Legend
+  Legend,
+  BarController,
+  LineController,
+  DoughnutController
 );
 
 interface Props {
-  dailySpendingHistory: DailySpendingPoint[];
-  categoryDistribution: CategoryDistribution[];
-  dailyTarget: number;
+  dailySpendingHistory?: DailySpendingPoint[];
+  categoryDistribution?: CategoryDistribution[];
+  dailyTarget?: number;
 }
 
 export const SpendingCharts: React.FC<Props> = ({
-  dailySpendingHistory,
-  categoryDistribution,
-  dailyTarget
+  dailySpendingHistory = [],
+  categoryDistribution = [],
+  dailyTarget = 0
 }) => {
   // 1. Bar Chart Data (Daily spend over last 14 days + Benchmark Target Line)
+  const history = dailySpendingHistory.length > 0 ? dailySpendingHistory : [];
+
   const barData = {
-    labels: dailySpendingHistory.map(p => p.displayDate),
+    labels: history.map(p => p.displayDate || p.date),
     datasets: [
       {
         type: 'bar' as const,
         label: 'Daily Spend (₹)',
-        data: dailySpendingHistory.map(p => p.amount),
-        backgroundColor: dailySpendingHistory.map(p =>
-          p.amount > dailyTarget && dailyTarget > 0
+        data: history.map(p => p.amount || 0),
+        backgroundColor: history.map(p =>
+          (p.amount || 0) > dailyTarget && dailyTarget > 0
             ? 'rgba(239, 68, 68, 0.8)' // Crimson if breached
             : 'rgba(16, 185, 129, 0.8)' // Emerald if safe
         ),
@@ -56,7 +65,7 @@ export const SpendingCharts: React.FC<Props> = ({
       {
         type: 'line' as const,
         label: 'Daily Target Cap',
-        data: dailySpendingHistory.map(() => dailyTarget),
+        data: history.map(() => dailyTarget),
         borderColor: '#f59e0b',
         borderWidth: 2,
         borderDash: [5, 5],
@@ -99,12 +108,14 @@ export const SpendingCharts: React.FC<Props> = ({
   };
 
   // 2. Doughnut Chart Data (Category-wise distribution)
+  const dist = categoryDistribution.length > 0 ? categoryDistribution : [];
+
   const doughnutData = {
-    labels: categoryDistribution.map(c => `${c.categoryIcon} ${c.categoryName}`),
+    labels: dist.map(c => `${c.categoryIcon || '📦'} ${c.categoryName || 'Other'}`),
     datasets: [
       {
-        data: categoryDistribution.map(c => c.totalAmount),
-        backgroundColor: categoryDistribution.map(c => c.color),
+        data: dist.map(c => c.totalAmount || 0),
+        backgroundColor: dist.map(c => c.color || '#10b981'),
         borderColor: '#0f172a',
         borderWidth: 2
       }
@@ -148,7 +159,13 @@ export const SpendingCharts: React.FC<Props> = ({
             <span className="badge-soft badge-soft-info mono-font">Last 14 Days</span>
           </div>
           <div style={{ height: '260px' }}>
-            <Bar data={barData as any} options={barOptions} />
+            {history.length > 0 ? (
+              <Bar data={barData as any} options={barOptions} />
+            ) : (
+              <div className="d-flex align-items-center justify-content-center h-100 text-dim">
+                No spending data recorded
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -164,7 +181,7 @@ export const SpendingCharts: React.FC<Props> = ({
             <span className="badge-soft badge-soft-primary mono-font">Variable Spends</span>
           </div>
           <div style={{ height: '260px', position: 'relative' }}>
-            {categoryDistribution.length > 0 ? (
+            {dist.length > 0 ? (
               <Doughnut data={doughnutData} options={doughnutOptions} />
             ) : (
               <div className="d-flex align-items-center justify-content-center h-100 text-dim">

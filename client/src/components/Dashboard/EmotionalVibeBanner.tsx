@@ -1,4 +1,4 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useRef } from 'react';
 import { TargetMetrics, formatINR } from '@expense-tracker/shared';
 import confetti from 'canvas-confetti';
 import { Sparkles, AlertTriangle, AlertOctagon, TrendingUp, ShieldCheck } from 'lucide-react';
@@ -8,11 +8,32 @@ interface Props {
 }
 
 export const EmotionalVibeBanner: React.FC<Props> = ({ metrics }) => {
-  const { vibe, dailyTarget, spentToday, remainingToday, dailyBurnRatio } = metrics;
+  const vibe = metrics?.vibe || {
+    level: 'UNDER_TARGET',
+    title: '🎯 Disciplined & Crushing It!',
+    subtitle: "You're under today's target!",
+    icon: '🎉',
+    badgeClass: 'bg-success text-white',
+    bgGradient: 'linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(5, 150, 105, 0.25) 100%)',
+    borderClass: 'border-success'
+  };
 
-  // Trigger celebration confetti if user is under target and has logged an expense today
+  const dailyTarget = metrics?.dailyTarget || 0;
+  const spentToday = metrics?.spentToday || 0;
+  const remainingToday = metrics?.remainingToday ?? (dailyTarget - spentToday);
+  const dailyBurnRatio = metrics?.dailyBurnRatio || 0;
+
+  const confettiTriggeredRef = useRef(false);
+
+  // Trigger celebration confetti once if user is under target and has logged an expense today
   useEffect(() => {
-    if (vibe.level === 'UNDER_TARGET' && spentToday > 0 && spentToday <= dailyTarget) {
+    if (
+      !confettiTriggeredRef.current &&
+      vibe.level === 'UNDER_TARGET' &&
+      spentToday > 0 &&
+      spentToday <= dailyTarget
+    ) {
+      confettiTriggeredRef.current = true;
       try {
         confetti({
           particleCount: 25,
@@ -72,7 +93,7 @@ export const EmotionalVibeBanner: React.FC<Props> = ({ metrics }) => {
                 {vibe.title}
               </span>
               <span className={`badge-soft ${style.badgeClass}`}>
-                {vibe.icon} {vibe.level.replace('_', ' ')}
+                {vibe.icon} {vibe.level?.replace('_', ' ') || 'STATUS'}
               </span>
             </div>
             <p className="mb-0 text-light fw-medium fs-6" style={{ lineHeight: '1.45' }}>
