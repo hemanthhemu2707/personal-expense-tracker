@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { login, register, getProfile, updateMonthlyIncome, updateBudgetConfig } from '../controllers/authController';
 import { getExpenses, createExpense, updateExpense, deleteExpense, syncOfflineExpenses } from '../controllers/expenseController';
 import { getLoans, getLoanById, logLoanRepayment, adjustLoanBalance, createLoan, updateEmiCommitment, acknowledgeReceivedPayment } from '../controllers/loanController';
+import { creditBankAccount, adjustBankAccountBalance, getBankTransactions } from '../controllers/bankAccountController';
 import { getDashboardData } from '../controllers/dashboardController';
 import { getCategories, getPaymentMethods, createCategory, updateCategory, deleteCategory } from '../controllers/categoryController';
 import { exportExpensesCSV } from '../controllers/exportController';
@@ -52,6 +53,11 @@ router.post('/loans/:id/repay', authMiddleware, logLoanRepayment);
 router.put('/loans/:id/adjust', authMiddleware, adjustLoanBalance);
 router.put('/loans/:id/emi-commitment', authMiddleware, updateEmiCommitment);
 router.post('/loans/:id/acknowledge-payment', authMiddleware, acknowledgeReceivedPayment);
+
+// Bank Accounts & Inflows / Credits
+router.post('/bank-accounts/credit', authMiddleware, creditBankAccount);
+router.put('/bank-accounts/:id', authMiddleware, adjustBankAccountBalance);
+router.get('/bank-accounts/transactions', authMiddleware, getBankTransactions);
 
 // Categories & Payment Methods
 router.get('/categories', getCategories);

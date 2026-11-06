@@ -387,7 +387,7 @@ export async function updateEmiCommitment(req: AuthenticatedRequest, res: Respon
 export async function acknowledgeReceivedPayment(req: AuthenticatedRequest, res: Response) {
   const userId = req.user?.id || 1;
   const loanId = parseInt(req.params.id, 10);
-  const { amount, paymentDate, notes } = req.body;
+  const { amount, paymentDate, notes, bankAccountId } = req.body;
 
   const numAmount = parseFloat(amount);
   if (isNaN(numAmount) || numAmount <= 0) {
@@ -405,6 +405,57 @@ export async function acknowledgeReceivedPayment(req: AuthenticatedRequest, res:
   const newOutstanding = Math.max(0, Math.round((loan.currentOutstanding - numAmount) * 100) / 100);
   loan.currentOutstanding = newOutstanding;
 
+  const targetBankId = bankAccountId ? parseInt(bankAccountId, 10) : 0;
+  let depositedBankName = 'Cash in Hand';
+  let newBankBalance: number | undefined = undefined;
+
+  // If a bank account is selected, deposit to it automatically!
+  if (targetBankId > 0) {
+    const pool = getPool();
+    if (pool) {
+      try {
+        const bRes = await pool.request()
+          .input('Id', sql.Int, targetBankId)
+          .input('UserId', sql.Int, userId)
+          .query(`SELECT Id, BankName, CurrentBalance FROM BankAccounts WHERE Id = @Id AND UserId = @UserId`);
+        if (bRes.recordset.length > 0) {
+          depositedBankName = bRes.recordset[0].BankName;
+          newBankBalance = Math.round((Number(bRes.recordset[0].CurrentBalance) + numAmount) * 100) / 100;
+
+          await pool.request()
+            .input('Id', sql.Int, targetBankId)
+            .input('NewBalance', sql.Decimal(18, 2), newBankBalance)
+            .input('LastUpdated', sql.Date, dateVal)
+            .query(`UPDATE BankAccounts SET CurrentBalance = @NewBalance, LastUpdated = @LastUpdated WHERE Id = @Id`);
+
+          await pool.request()
+            .input('UserId', sql.Int, userId)
+            .input('BankAccountId', sql.Int, targetBankId)
+            .input('Amount', sql.Decimal(18, 2), numAmount)
+            .input('Source', sql.NVarChar(150), loan.borrowerName || loan.loanName)
+            .input('Category', sql.NVarChar(50), 'Loan Repayment Recovery')
+            .input('TxDate', sql.Date, dateVal)
+            .input('Notes', sql.NVarChar(255), notes || `Repayment received from ${loan.borrowerName || loan.loanName}`)
+            .input('BalanceAfter', sql.Decimal(18, 2), newBankBalance)
+            .query(`
+              INSERT INTO BankTransactions (UserId, BankAccountId, TransactionType, Amount, SourceOrRecipient, Category, TransactionDate, Notes, BalanceAfter)
+              VALUES (@UserId, @BankAccountId, 'CREDIT', @Amount, @Source, @Category, @TxDate, @Notes, @BalanceAfter)
+            `);
+        }
+      } catch (err: any) {
+        console.error('Error updating bank balance on repayment ack:', err.message);
+      }
+    }
+
+    const fbAccount = fallbackStore.bankAccounts.find(b => b.id === targetBankId && b.userId === userId);
+    if (fbAccount) {
+      depositedBankName = fbAccount.bankName;
+      newBankBalance = Math.round((Number(fbAccount.currentBalance) + numAmount) * 100) / 100;
+      fbAccount.currentBalance = newBankBalance;
+      fbAccount.lastUpdated = dateVal;
+    }
+  }
+
   const repaymentRecord = {
     id: Date.now(),
     loanId,
@@ -416,7 +467,8 @@ export async function acknowledgeReceivedPayment(req: AuthenticatedRequest, res:
     isAcknowledged: true,
     acknowledgedAt: new Date().toISOString(),
     receiptNumber: receiptNum,
-    notes: notes || `Repayment of ₹${numAmount} received and officially acknowledged.`
+    depositedBankAccountId: targetBankId > 0 ? targetBankId : undefined,
+    notes: notes || `Repayment of ₹${numAmount} received and credited to ${depositedBankName}.`
   };
 
   fallbackStore.loanRepayments.unshift(repaymentRecord as any);
@@ -431,9 +483,11 @@ export async function acknowledgeReceivedPayment(req: AuthenticatedRequest, res:
     receiptNumber: receiptNum,
     amountReceived: numAmount,
     newOutstanding,
+    depositedBankName,
+    newBankBalance,
     acknowledgedAt: repaymentRecord.acknowledgedAt,
     borrowerName: loan.borrowerName || loan.loanName,
-    message: `Receipt ${receiptNum}: ₹${numAmount} acknowledged successfully!`
+    message: `Receipt ${receiptNum}: ₹${numAmount} acknowledged & credited to ${depositedBankName}!`
   });
 }
 

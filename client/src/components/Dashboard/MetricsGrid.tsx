@@ -16,7 +16,9 @@ import {
   Shield,
   Clock,
   Building2,
-  Sparkles
+  Sparkles,
+  ArrowDownLeft,
+  Plus
 } from 'lucide-react';
 
 interface Props {
@@ -24,6 +26,7 @@ interface Props {
   bankAccounts?: BankAccount[];
   onUpdateIncome: (newIncome: number) => Promise<void>;
   onOpenBudgetConfig?: () => void;
+  onOpenCreditMoney?: (bankId?: number) => void;
 }
 
 export const getOrdinalSuffix = (day: number) => {
@@ -36,7 +39,13 @@ export const getOrdinalSuffix = (day: number) => {
   }
 };
 
-export const MetricsGrid: React.FC<Props> = ({ metrics, bankAccounts, onUpdateIncome, onOpenBudgetConfig }) => {
+export const MetricsGrid: React.FC<Props> = ({
+  metrics,
+  bankAccounts,
+  onUpdateIncome,
+  onOpenBudgetConfig,
+  onOpenCreditMoney
+}) => {
   const [isEditingIncome, setIsEditingIncome] = useState(false);
   const [tempIncome, setTempIncome] = useState(metrics.monthlyIncome.toString());
   const [isSaving, setIsSaving] = useState(false);
@@ -70,7 +79,7 @@ export const MetricsGrid: React.FC<Props> = ({ metrics, bankAccounts, onUpdateIn
       userId: 1,
       bankName: 'HDFC Bank',
       accountType: 'Salary Account',
-      currentBalance: 25958.55,
+      currentBalance: 26345.86,
       isPrimarySalary: true,
       accountNumberMasked: '•••855'
     }
@@ -121,7 +130,7 @@ export const MetricsGrid: React.FC<Props> = ({ metrics, bankAccounts, onUpdateIn
 
       {/* Liquid Bank Accounts Card (Apple Wallet Style) */}
       <div className="glass-card p-3 mb-3">
-        <div className="d-flex justify-content-between align-items-center mb-3">
+        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
           <div className="d-flex align-items-center gap-2">
             <div
               className="d-flex align-items-center justify-content-center text-white rounded-3 shadow-sm"
@@ -138,9 +147,29 @@ export const MetricsGrid: React.FC<Props> = ({ metrics, bankAccounts, onUpdateIn
               <span className="text-dim fs-8">Available for daily spends & EMIs</span>
             </div>
           </div>
-          <div className="text-end">
-            <span className="text-dim fs-8 d-block">Total Liquid Funds</span>
-            <span className="text-emerald fw-bold mono-font fs-6">{formatINR(totalLiquid)}</span>
+
+          <div className="d-flex align-items-center gap-2.5 ms-auto">
+            {onOpenCreditMoney && (
+              <button
+                type="button"
+                className="btn btn-sm fw-bold d-flex align-items-center gap-1 px-2.5 py-1 rounded-4 text-white"
+                style={{
+                  background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)',
+                  border: 'none',
+                  boxShadow: '0 4px 12px rgba(14, 165, 233, 0.35)',
+                  fontSize: '11.5px'
+                }}
+                onClick={() => onOpenCreditMoney()}
+                title="Credit money / Inflow to account"
+              >
+                <ArrowDownLeft size={13} />
+                <span>+ Credit Money</span>
+              </button>
+            )}
+            <div className="text-end">
+              <span className="text-dim fs-8 d-block">Total Liquid</span>
+              <span className="text-emerald fw-bold mono-font fs-6">{formatINR(totalLiquid)}</span>
+            </div>
           </div>
         </div>
 
@@ -195,6 +224,15 @@ export const MetricsGrid: React.FC<Props> = ({ metrics, bankAccounts, onUpdateIn
                     <span className="text-emerald fw-bold mono-font fs-6 d-block">
                       {formatINR(acc.currentBalance)}
                     </span>
+                    {onOpenCreditMoney && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-link text-dim p-0 text-decoration-none fs-8"
+                        onClick={() => onOpenCreditMoney(acc.id)}
+                      >
+                        + Credit
+                      </button>
+                    )}
                   </div>
                 </div>
 
@@ -204,9 +242,14 @@ export const MetricsGrid: React.FC<Props> = ({ metrics, bankAccounts, onUpdateIn
                     {acc.accountNumberMasked || '••••'}
                   </span>
                   {acc.isPrimarySalary ? (
-                    <span className="text-emerald fw-semibold d-flex align-items-center gap-1">
-                      <Sparkles size={11} /> Nov 2nd Credited: ₹92,400
-                    </span>
+                    <div className="d-flex align-items-center gap-1 flex-wrap justify-content-end">
+                      <span className="text-emerald fw-semibold d-flex align-items-center gap-1">
+                        <Sparkles size={11} /> Nov 2nd Credited: ₹92,400
+                      </span>
+                      <span className="badge-soft badge-soft-success py-0 px-1.5" style={{ fontSize: '9px' }}>
+                        +₹387 Anbu (Movie)
+                      </span>
+                    </div>
                   ) : (
                     <span className="text-dim">Savings Reserve</span>
                   )}

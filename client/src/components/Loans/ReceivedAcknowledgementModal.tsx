@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Loan, formatINR, formatDateIndian } from '@expense-tracker/shared';
-import { X, CheckCircle2, Calendar, Receipt, Sparkles, ShieldCheck } from 'lucide-react';
+import { Loan, BankAccount, formatINR, formatDateIndian } from '@expense-tracker/shared';
+import { X, CheckCircle2, Calendar, Receipt, Sparkles, ShieldCheck, Building2 } from 'lucide-react';
 import { api } from '../../services/api';
 import confetti from 'canvas-confetti';
 
@@ -8,6 +8,7 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
   loan: Loan | null;
+  bankAccounts?: BankAccount[];
   onSuccess: () => void;
 }
 
@@ -15,13 +16,36 @@ export const ReceivedAcknowledgementModal: React.FC<Props> = ({
   isOpen,
   onClose,
   loan,
+  bankAccounts,
   onSuccess
 }) => {
   const [amount, setAmount] = useState('');
+  const [selectedBankId, setSelectedBankId] = useState<number>(2); // Default HDFC Bank
   const [paymentDate, setPaymentDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [notes, setNotes] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [receiptData, setReceiptData] = useState<any | null>(null);
+
+  const accounts = bankAccounts && bankAccounts.length > 0 ? bankAccounts : [
+    {
+      id: 1,
+      userId: 1,
+      bankName: 'Canara Bank',
+      accountType: 'Savings Account',
+      currentBalance: 3884.50,
+      isPrimarySalary: false,
+      accountNumberMasked: '•••450'
+    },
+    {
+      id: 2,
+      userId: 1,
+      bankName: 'HDFC Bank',
+      accountType: 'Salary Account',
+      currentBalance: 26345.86,
+      isPrimarySalary: true,
+      accountNumberMasked: '•••855'
+    }
+  ];
 
   if (!isOpen || !loan) return null;
 
@@ -35,7 +59,8 @@ export const ReceivedAcknowledgementModal: React.FC<Props> = ({
       const res = await api.acknowledgeReceivedPayment(loan.id, {
         amount: numAmount,
         paymentDate,
-        notes: notes.trim()
+        notes: notes.trim(),
+        bankAccountId: selectedBankId
       });
 
       setReceiptData(res);
@@ -127,6 +152,16 @@ export const ReceivedAcknowledgementModal: React.FC<Props> = ({
                   <span className="mono-font text-white fs-7">{formatDateIndian(paymentDate)}</span>
                 </div>
                 <div className="col-6">
+                  <span className="text-dim fs-8 d-block">Credited Account:</span>
+                  <span className="fw-bold text-emerald fs-7">{receiptData.depositedBankName || 'Cash'}</span>
+                </div>
+                {receiptData.newBankBalance !== undefined && (
+                  <div className="col-6">
+                    <span className="text-dim fs-8 d-block">Updated Bank Balance:</span>
+                    <span className="mono-font fw-bold text-white fs-7">{formatINR(receiptData.newBankBalance)}</span>
+                  </div>
+                )}
+                <div className="col-6">
                   <span className="text-dim fs-8 d-block">Previous Pending:</span>
                   <span className="mono-font text-dim fs-7">{formatINR(loan.currentOutstanding)}</span>
                 </div>
@@ -195,10 +230,10 @@ export const ReceivedAcknowledgementModal: React.FC<Props> = ({
                 </button>
               </div>
 
-              <div className="position-relative d-inline-block w-100">
+              <div className="d-flex align-items-center justify-content-center py-2">
                 <span
-                  className="position-absolute fs-1 fw-bold text-emerald mono-font"
-                  style={{ left: '16px', top: '10px' }}
+                  className="mono-font fw-bold text-emerald"
+                  style={{ fontSize: '2.5rem', marginRight: '6px', lineHeight: 1 }}
                 >
                   ₹
                 </span>
@@ -206,18 +241,18 @@ export const ReceivedAcknowledgementModal: React.FC<Props> = ({
                   type="text"
                   inputMode="decimal"
                   pattern="[0-9]*\.?[0-9]*"
-                  className="form-control form-control-lg mono-font text-center fw-bold text-white"
+                  autoComplete="off"
+                  className="mono-font fw-bold text-white bg-transparent border-0 p-0 text-start"
                   style={{
-                    fontSize: '2.5rem',
-                    paddingLeft: '45px',
-                    paddingRight: '45px',
-                    background: 'transparent',
-                    border: 'none',
+                    fontSize: '2.8rem',
                     outline: 'none',
-                    boxShadow: 'none',
-                    letterSpacing: '-0.03em'
+                    letterSpacing: '-0.02em',
+                    width: amount ? `${Math.max(2, amount.length + 0.3)}ch` : '3ch',
+                    maxWidth: '240px',
+                    lineHeight: 1,
+                    caretColor: '#30d158'
                   }}
-                  placeholder="0.00"
+                  placeholder="0"
                   value={amount}
                   onChange={e => {
                     const val = e.target.value;
@@ -227,6 +262,84 @@ export const ReceivedAcknowledgementModal: React.FC<Props> = ({
                   required
                 />
               </div>
+            </div>
+
+            {/* Destination Account Selection */}
+            <div className="glass-card p-3 mb-3">
+              <label className="text-dim fs-8 fw-bold text-uppercase mb-2 d-flex align-items-center gap-1">
+                <Building2 size={14} className="text-emerald" />
+                <span>Deposit / Credit Received Money To:</span>
+              </label>
+
+              <div className="d-flex flex-column gap-2">
+                {accounts.map(acc => {
+                  const isSelected = selectedBankId === acc.id;
+                  return (
+                    <div
+                      key={acc.id}
+                      className="p-2.5 rounded-3 d-flex align-items-center justify-content-between"
+                      style={{
+                        background: isSelected ? 'rgba(48, 209, 88, 0.14)' : 'rgba(255, 255, 255, 0.04)',
+                        border: isSelected ? '1.5px solid var(--ios-green)' : '1px solid rgba(255, 255, 255, 0.08)',
+                        cursor: 'pointer'
+                      }}
+                      onClick={() => setSelectedBankId(acc.id)}
+                    >
+                      <div className="d-flex align-items-center gap-2">
+                        <input
+                          type="radio"
+                          className="form-check-input mt-0"
+                          checked={isSelected}
+                          onChange={() => setSelectedBankId(acc.id)}
+                        />
+                        <div>
+                          <div className="d-flex align-items-center gap-1">
+                            <span className="text-white fw-bold fs-7">{acc.bankName}</span>
+                            {acc.isPrimarySalary && (
+                              <span className="badge-soft badge-soft-success py-0 px-1.5" style={{ fontSize: '9px' }}>
+                                Salary A/c
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-dim fs-8">{acc.accountType} ({acc.accountNumberMasked || '••••'})</span>
+                        </div>
+                      </div>
+                      <div className="text-end">
+                        <span className="text-emerald mono-font fw-bold fs-7">{formatINR(acc.currentBalance)}</span>
+                      </div>
+                    </div>
+                  );
+                })}
+
+                {/* Option for Cash in Hand */}
+                <div
+                  className="p-2.5 rounded-3 d-flex align-items-center justify-content-between"
+                  style={{
+                    background: selectedBankId === 0 ? 'rgba(48, 209, 88, 0.14)' : 'rgba(255, 255, 255, 0.04)',
+                    border: selectedBankId === 0 ? '1.5px solid var(--ios-green)' : '1px solid rgba(255, 255, 255, 0.08)',
+                    cursor: 'pointer'
+                  }}
+                  onClick={() => setSelectedBankId(0)}
+                >
+                  <div className="d-flex align-items-center gap-2">
+                    <input
+                      type="radio"
+                      className="form-check-input mt-0"
+                      checked={selectedBankId === 0}
+                      onChange={() => setSelectedBankId(0)}
+                    />
+                    <div>
+                      <span className="text-white fw-bold fs-7">Cash in Hand</span>
+                      <span className="text-dim fs-8 d-block">Physical cash (do not deposit to bank)</span>
+                    </div>
+                  </div>
+                  <span className="badge-soft badge-soft-info fs-8">Cash</span>
+                </div>
+              </div>
+
+              <span className="text-emerald fs-8 mt-2 d-block fw-semibold">
+                ⚡ Selected account balance automatically updates upon confirmation.
+              </span>
             </div>
 
             {/* Date Received */}

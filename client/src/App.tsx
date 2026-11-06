@@ -22,6 +22,7 @@ import { ProfileModal } from './components/Profile/ProfileModal';
 import { CategoryManageModal } from './components/Categories/CategoryManageModal';
 import { BudgetConfigModal } from './components/Budget/BudgetConfigModal';
 import { EmailConfigModal } from './components/Notifications/EmailConfigModal';
+import { CreditMoneyModal } from './components/Bank/CreditMoneyModal';
 import { ErrorBoundary } from './components/Common/ErrorBoundary';
 import {
   Plus,
@@ -53,6 +54,8 @@ export const App: React.FC = () => {
   const [isCategoriesOpen, setIsCategoriesOpen] = useState(false);
   const [isBudgetConfigOpen, setIsBudgetConfigOpen] = useState(false);
   const [isEmailConfigOpen, setIsEmailConfigOpen] = useState(false);
+  const [isCreditMoneyOpen, setIsCreditMoneyOpen] = useState(false);
+  const [creditBankId, setCreditBankId] = useState<number | undefined>(undefined);
 
   // Connectivity
   const [isOnline, setIsOnline] = useState(navigator.onLine);
@@ -341,6 +344,10 @@ export const App: React.FC = () => {
                 bankAccounts={data.bankAccounts}
                 onUpdateIncome={handleUpdateIncome}
                 onOpenBudgetConfig={() => setIsBudgetConfigOpen(true)}
+                onOpenCreditMoney={(bankId) => {
+                  setCreditBankId(bankId);
+                  setIsCreditMoneyOpen(true);
+                }}
               />
             </ErrorBoundary>
 
@@ -436,7 +443,11 @@ export const App: React.FC = () => {
         {/* TAB 3: LOANS & DEBT TRACKER MODULE */}
         {activeTab === 'debts' && (
           <ErrorBoundary fallbackTitle="Could not load loan tracker">
-            <LoanListView loans={data.loans || []} onRefresh={() => loadData(false)} />
+            <LoanListView
+              loans={data.loans || []}
+              bankAccounts={data.bankAccounts}
+              onRefresh={() => loadData(false)}
+            />
           </ErrorBoundary>
         )}
 
@@ -510,6 +521,15 @@ export const App: React.FC = () => {
         isOpen={isEmailConfigOpen}
         onClose={() => setIsEmailConfigOpen(false)}
         user={data.user}
+      />
+
+      {/* Credit Money / Inflow Modal */}
+      <CreditMoneyModal
+        isOpen={isCreditMoneyOpen}
+        onClose={() => setIsCreditMoneyOpen(false)}
+        bankAccounts={data.bankAccounts}
+        defaultBankId={creditBankId}
+        onSuccess={() => loadData(false)}
       />
 
       {/* Login & Register Modal */}

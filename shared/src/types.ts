@@ -116,6 +116,29 @@ export interface BankAccount {
   lastUpdated?: string;
 }
 
+export interface BankTransaction {
+  id: number;
+  userId: number;
+  bankAccountId?: number;
+  transactionType: 'CREDIT' | 'DEBIT';
+  amount: number;
+  sourceOrRecipient: string;
+  category: string;
+  transactionDate: string;
+  notes?: string;
+  balanceAfter?: number;
+  createdAt?: string;
+}
+
+export interface CreditBankDTO {
+  bankAccountId: number;
+  amount: number;
+  sourceOrRecipient: string;
+  category: string;
+  transactionDate?: string;
+  notes?: string;
+}
+
 export type VibeLevel = 'UNDER_TARGET' | 'NEAR_LIMIT' | 'BREACHED';
 
 export interface VibeMessage {
@@ -211,6 +234,7 @@ export interface DashboardPayload {
   paymentMethods: PaymentMethod[];
   loans: Loan[];
   bankAccounts?: BankAccount[];
+  bankTransactions?: BankTransaction[];
   dailySpendingHistory: DailySpendingPoint[];
   categoryDistribution: CategoryDistribution[];
 }

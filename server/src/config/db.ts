@@ -7,7 +7,7 @@ import sql from 'mssql';
 import fs from 'fs';
 import path from 'path';
 import { ENV } from './env';
-import { EmailNotificationConfig, EmailLogEntry, BankAccount } from '@expense-tracker/shared';
+import { EmailNotificationConfig, EmailLogEntry, BankAccount, BankTransaction } from '@expense-tracker/shared';
 
 export const dbConfig: sql.config = {
   server: ENV.DB_SERVER,
@@ -109,6 +109,7 @@ export interface FallbackStore {
     currentAmount: number;
   }>;
   bankAccounts: BankAccount[];
+  bankTransactions: BankTransaction[];
   emailConfigs: Record<number, EmailNotificationConfig>;
   emailLogs: EmailLogEntry[];
 }
@@ -156,7 +157,7 @@ export const fallbackStore: FallbackStore = {
       userId: 1,
       bankName: 'HDFC Bank',
       accountType: 'Salary Account',
-      currentBalance: 25958.55,
+      currentBalance: 26345.86,
       isPrimarySalary: true,
       accountNumberMasked: '•••855',
       lastUpdated: '2026-11-06'
@@ -301,7 +302,22 @@ export const fallbackStore: FallbackStore = {
       senderName: 'FinTracker Alerts'
     }
   },
-  emailLogs: []
+  emailLogs: [],
+  bankTransactions: [
+    {
+      id: 1,
+      userId: 1,
+      bankAccountId: 2,
+      transactionType: 'CREDIT',
+      amount: 387.0,
+      sourceOrRecipient: 'Anbu',
+      category: 'Movie Ticket',
+      transactionDate: '2026-11-06',
+      notes: 'Movie ticket split payment received from Anbu',
+      balanceAfter: 26345.86,
+      createdAt: '2026-11-06T13:50:40.000Z'
+    }
+  ]
 };
 
 // ============================================================================
@@ -398,7 +414,9 @@ async function runSchemaMigrations() {
 
           IF NOT EXISTS (SELECT 1 FROM BankAccounts WHERE BankName = 'HDFC Bank')
               INSERT INTO BankAccounts (UserId, BankName, AccountType, CurrentBalance, IsPrimarySalary, AccountNumberMasked, LastUpdated)
-              VALUES (1, 'HDFC Bank', 'Salary Account', 25958.55, 1, '•••855', '2026-11-06');
+              VALUES (1, 'HDFC Bank', 'Salary Account', 26345.86, 1, '•••855', '2026-11-06');
+          ELSE
+              UPDATE BankAccounts SET CurrentBalance = 26345.86, LastUpdated = '2026-11-06' WHERE BankName = 'HDFC Bank';
 
           -- Active Loans
           IF NOT EXISTS (SELECT 1 FROM Loans WHERE LoanName = 'HDFC Personal Loan')

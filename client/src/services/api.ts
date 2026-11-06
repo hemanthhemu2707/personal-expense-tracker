@@ -16,7 +16,10 @@ import {
   EmailNotificationConfig,
   EmailLogEntry,
   EmailTriggerType,
-  SendTestEmailDTO
+  SendTestEmailDTO,
+  BankTransaction,
+  BankAccount,
+  CreditBankDTO
 } from '@expense-tracker/shared';
 import { queueOfflineExpense, flushOfflineQueue, OfflinePendingExpense } from './offlineSync';
 
@@ -207,11 +210,26 @@ export const api = {
       body: JSON.stringify(dto)
     }),
 
-  acknowledgeReceivedPayment: (id: number, dto: { amount: number; paymentDate?: string; notes?: string }) =>
+  acknowledgeReceivedPayment: (id: number, dto: { amount: number; paymentDate?: string; notes?: string; bankAccountId?: number }) =>
     request<any>(`/loans/${id}/acknowledge-payment`, {
       method: 'POST',
       body: JSON.stringify(dto)
     }),
+
+  // Bank Accounts & Inflows
+  creditBankAccount: (dto: CreditBankDTO) =>
+    request<{ success: boolean; message: string; bankName: string; amountCredited: number; newBalance: number; transaction: BankTransaction }>('/bank-accounts/credit', {
+      method: 'POST',
+      body: JSON.stringify(dto)
+    }),
+
+  adjustBankAccount: (id: number, dto: { currentBalance: number; notes?: string }) =>
+    request<{ success: boolean; message: string; bankAccountId: number; currentBalance: number }>(`/bank-accounts/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(dto)
+    }),
+
+  getBankTransactions: () => request<BankTransaction[]>('/bank-accounts/transactions'),
 
   // Notifications & Email Automation
   getNotificationConfig: () => request<EmailNotificationConfig>('/notifications/config'),
