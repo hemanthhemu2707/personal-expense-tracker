@@ -1,0 +1,568 @@
+import React, { useState } from 'react';
+import {
+  Loan,
+  formatINR,
+  LoanRepayment,
+  AmortizationCalculationResult,
+  LoanType
+} from '@expense-tracker/shared';
+import {
+  Landmark,
+  CreditCard,
+  Coins,
+  HandCoins,
+  Calendar,
+  CheckCircle2,
+  DollarSign,
+  TrendingDown,
+  Layers,
+  Sparkles,
+  Info,
+  Clock,
+  Plus
+} from 'lucide-react';
+import { api } from '../../services/api';
+
+interface Props {
+  loans: Loan[];
+  onRefresh: () => void;
+}
+
+export const LoanListView: React.FC<Props> = ({ loans, onRefresh }) => {
+  const [selectedLoan, setSelectedLoan] = useState<Loan | null>(null);
+  const [activeModal, setActiveModal] = useState<'repay' | 'adjust' | 'schedule' | 'create' | null>(null);
+
+  // Modal form states
+  const [repayAmount, setRepayAmount] = useState('');
+  const [repaymentType, setRepaymentType] = useState('Monthly EMI');
+  const [repayDate, setRepayDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Amortization modal state
+  const [amortizationResult, setAmortizationResult] = useState<AmortizationCalculationResult | null>(null);
+  const [repaymentsHistory, setRepaymentsHistory] = useState<LoanRepayment[]>([]);
+
+  // Adjust modal states
+  const [adjustBalance, setAdjustBalance] = useState('');
+  const [adjustEmi, setAdjustEmi] = useState('');
+  const [adjustRate, setAdjustRate] = useState('');
+
+  // Total summary calculations
+  const totalDebt = loans.reduce((sum, l) => sum + Number(l.currentOutstanding || 0), 0);
+  const totalMonthlyCommitment = loans.reduce((sum, l) => sum + Number(l.monthlyEMI || 0), 0);
+  const totalPrincipal = loans.reduce((sum, l) => sum + Number(l.originalPrincipal || 0), 0);
+  const overallRepaid = Math.max(0, totalPrincipal - totalDebt);
+  const overallRepaidPct = totalPrincipal > 0 ? Math.round((overallRepaid / totalPrincipal) * 100) : 0;
+
+  // Group by category
+  const bankLoans = loans.filter(l => l.loanType === 'Bank Loan');
+  const cardLoans = loans.filter(l => l.loanType === 'Credit Card');
+  const goldLoans = loans.filter(l => l.loanType === 'Gold Loan');
+  const informalLoans = loans.filter(l => l.loanType === 'Informal Borrowing');
+
+  const openRepayModal = (loan: Loan, type: 'Monthly EMI' | 'Prepayment' = 'Monthly EMI') => {
+    setSelectedLoan(loan);
+    setRepayAmount(type === 'Monthly EMI' ? loan.monthlyEMI.toString() : '');
+    setRepaymentType(type);
+    setRepayDate(new Date().toISOString().split('T')[0]);
+    setActiveModal('repay');
+  };
+
+  const openAdjustModal = (loan: Loan) => {
+    setSelectedLoan(loan);
+    setAdjustBalance(loan.currentOutstanding.toString());
+    setAdjustEmi(loan.monthlyEMI.toString());
+    setAdjustRate(loan.interestRateAnnual.toString());
+    setActiveModal('adjust');
+  };
+
+  const openScheduleModal = async (loan: Loan) => {
+    setSelectedLoan(loan);
+    setActiveModal('schedule');
+    try {
+      const data = await api.getLoanById(loan.id);
+      setAmortizationResult(data.amortization);
+      setRepaymentsHistory(data.repayments);
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const handleRepaySubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedLoan) return;
+    const amount = parseFloat(repayAmount);
+    if (isNaN(amount) || amount <= 0) return;
+
+    setIsSubmitting(true);
+    try {
+      await api.logRepayment(selectedLoan.id, {
+        totalPaid: amount,
+        paymentDate: repayDate,
+        repaymentType
+      });
+      setActiveModal(null);
+      onRefresh();
+    } catch (err: any) {
+      alert(err.message || 'Error logging payment');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleAdjustSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedLoan) return;
+    const balance = parseFloat(adjustBalance);
+    if (isNaN(balance) || balance < 0) return;
+
+    setIsSubmitting(true);
+    try {
+      await api.adjustLoan(selectedLoan.id, {
+        currentOutstanding: balance,
+        monthlyEMI: parseFloat(adjustEmi) || 0,
+        interestRateAnnual: parseFloat(adjustRate) || 0
+      });
+      setActiveModal(null);
+      onRefresh();
+    } catch (err: any) {
+      alert(err.message || 'Error adjusting loan');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const renderLoanCard = (loan: Loan) => {
+    const progress = loan.progressPercent || 0;
+    const isGold = loan.loanType === 'Gold Loan';
+    const isCard = loan.loanType === 'Credit Card';
+
+    return (
+      <div key={loan.id} className="col-12 col-md-6 col-xl-4">
+        <div className="glass-card p-3 p-xl-4 h-100 d-flex flex-column justify-content-between">
+          <div>
+            <div className="d-flex justify-content-between align-items-start mb-2">
+              <div>
+                <span className="badge-soft badge-soft-info mb-1">{loan.loanType}</span>
+                <h6 className="fw-bold text-white mb-0 fs-6">{loan.loanName}</h6>
+              </div>
+              <span className="badge-soft badge-soft-danger mono-font">
+                {loan.interestRateAnnual > 0 ? `${loan.interestRateAnnual}% APR` : '0% Interest'}
+              </span>
+            </div>
+
+            {/* Balances */}
+            <div className="my-3">
+              <div className="d-flex justify-content-between text-dim fs-8 mb-1">
+                <span>Outstanding Balance</span>
+                <span>Original Principal: {formatINR(loan.originalPrincipal)}</span>
+              </div>
+              <div className="fs-3 fw-bold mono-font text-danger">
+                {formatINR(loan.currentOutstanding)}
+              </div>
+            </div>
+
+            {/* Progress Bar */}
+            <div className="mb-3">
+              <div className="d-flex justify-content-between align-items-center fs-8 text-dim mb-1">
+                <span>Repaid: {formatINR(loan.totalPaidSoFar || 0)}</span>
+                <span className="mono-font fw-bold text-white">{progress}% Complete</span>
+              </div>
+              <div className="progress-modern">
+                <div
+                  className="progress-bar-modern bg-success"
+                  style={{ width: `${progress}%`, height: '100%' }}
+                />
+              </div>
+            </div>
+
+            {/* Commitments & Terms */}
+            <div className="p-2 rounded-3 bg-dark bg-opacity-40 border border-white border-opacity-5 mb-3 fs-8">
+              <div className="d-flex justify-content-between mb-1">
+                <span className="text-dim">Monthly Commitment:</span>
+                <span className="mono-font fw-bold text-white">
+                  {formatINR(loan.monthlyEMI)} {isGold ? '/mo interest' : ''}
+                </span>
+              </div>
+              {loan.maturityDate && (
+                <div className="d-flex justify-content-between">
+                  <span className="text-dim">Target Maturity:</span>
+                  <span className="mono-font text-light">{loan.maturityDate}</span>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Action Buttons */}
+          <div className="d-flex gap-2 pt-2 border-top border-white border-opacity-5">
+            <button
+              className="btn btn-sm btn-success flex-grow-1 fw-bold"
+              style={{ background: '#10b981', borderColor: '#10b981' }}
+              onClick={() => openRepayModal(loan, 'Monthly EMI')}
+            >
+              Pay EMI
+            </button>
+            <button
+              className="btn btn-sm btn-outline-light flex-grow-1"
+              onClick={() => openRepayModal(loan, 'Prepayment')}
+            >
+              Prepay
+            </button>
+            <button
+              className="btn btn-sm btn-outline-secondary"
+              onClick={() => openScheduleModal(loan)}
+              title="Amortization Schedule"
+            >
+              <Clock size={16} />
+            </button>
+            <button
+              className="btn btn-sm btn-outline-secondary"
+              onClick={() => openAdjustModal(loan)}
+              title="Adjust Balance"
+            >
+              Adjust
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div>
+      {/* Top Debt Summary Banner */}
+      <div className="glass-card p-4 mb-4 border-danger border-opacity-25">
+        <div className="row g-4 align-items-center">
+          <div className="col-12 col-md-4">
+            <span className="text-dim fs-7 text-uppercase fw-bold d-block mb-1">
+              Total Debt Outstanding
+            </span>
+            <div className="fs-1 fw-bold mono-font text-danger">
+              {formatINR(totalDebt)}
+            </div>
+            <span className="text-dim fs-8">Across 6 active bank & personal facilities</span>
+          </div>
+
+          <div className="col-12 col-md-4 border-start-md border-white border-opacity-10">
+            <span className="text-dim fs-7 text-uppercase fw-bold d-block mb-1">
+              Monthly Debt Burden (EMIs)
+            </span>
+            <div className="fs-2 fw-bold mono-font text-warning">
+              {formatINR(totalMonthlyCommitment)}
+            </div>
+            <span className="text-dim fs-8">
+              {((totalMonthlyCommitment / 98000) * 100).toFixed(1)}% of ₹98,000 monthly income
+            </span>
+          </div>
+
+          <div className="col-12 col-md-4 border-start-md border-white border-opacity-10">
+            <div className="d-flex justify-content-between mb-1">
+              <span className="text-dim fs-7 text-uppercase fw-bold">Overall Debt Freedom</span>
+              <span className="mono-font fw-bold text-success">{overallRepaidPct}%</span>
+            </div>
+            <div className="progress-modern mb-2">
+              <div
+                className="progress-bar-modern bg-success"
+                style={{ width: `${overallRepaidPct}%`, height: '100%' }}
+              />
+            </div>
+            <div className="text-dim fs-8">
+              Total Repaid: <span className="mono-font text-white">{formatINR(overallRepaid)}</span> of {formatINR(totalPrincipal)}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 1. Bank Loans */}
+      {bankLoans.length > 0 && (
+        <div className="mb-4">
+          <div className="d-flex align-items-center gap-2 mb-3">
+            <Landmark size={20} className="text-primary" />
+            <h5 className="text-white fw-bold mb-0">Bank Loans (Amortized)</h5>
+          </div>
+          <div className="row g-3">{bankLoans.map(renderLoanCard)}</div>
+        </div>
+      )}
+
+      {/* 2. Credit Cards */}
+      {cardLoans.length > 0 && (
+        <div className="mb-4">
+          <div className="d-flex align-items-center gap-2 mb-3">
+            <CreditCard size={20} className="text-purple" />
+            <h5 className="text-white fw-bold mb-0">Credit Cards</h5>
+          </div>
+          <div className="row g-3">{cardLoans.map(renderLoanCard)}</div>
+        </div>
+      )}
+
+      {/* 3. Gold Loan */}
+      {goldLoans.length > 0 && (
+        <div className="mb-4">
+          <div className="d-flex align-items-center gap-2 mb-3">
+            <Coins size={20} className="text-warning" />
+            <h5 className="text-white fw-bold mb-0">Gold Loans (Interest Servicing)</h5>
+          </div>
+          <div className="row g-3">{goldLoans.map(renderLoanCard)}</div>
+        </div>
+      )}
+
+      {/* 4. Informal & Personal Borrowings */}
+      {informalLoans.length > 0 && (
+        <div className="mb-4">
+          <div className="d-flex align-items-center gap-2 mb-3">
+            <HandCoins size={20} className="text-emerald" />
+            <h5 className="text-white fw-bold mb-0">Personal Borrowings (0% Interest)</h5>
+          </div>
+          <div className="row g-3">{informalLoans.map(renderLoanCard)}</div>
+        </div>
+      )}
+
+      {/* MODAL: Log Repayment */}
+      {activeModal === 'repay' && selectedLoan && (
+        <div
+          className="modal show d-block"
+          style={{ backgroundColor: 'rgba(0,0,0,0.75)', zIndex: 1060 }}
+          onClick={() => setActiveModal(null)}
+        >
+          <div className="modal-dialog modal-dialog-centered" onClick={e => e.stopPropagation()}>
+            <div className="modal-content glass-card p-4">
+              <h5 className="modal-title fw-bold text-white mb-2">
+                Log Repayment: {selectedLoan.loanName}
+              </h5>
+              <p className="text-dim fs-8 mb-3">
+                Calculates Principal vs. Reducing-Balance Interest split automatically.
+              </p>
+
+              <form onSubmit={handleRepaySubmit}>
+                <div className="mb-3">
+                  <label className="text-dim fs-8 fw-bold text-uppercase mb-1">Repayment Type</label>
+                  <select
+                    className="form-select form-control-custom"
+                    value={repaymentType}
+                    onChange={e => setRepaymentType(e.target.value)}
+                  >
+                    <option value="Monthly EMI">Monthly EMI (Regular)</option>
+                    <option value="Prepayment">Prepayment / Lump Sum (Direct Principal Cut)</option>
+                    <option value="Interest Only">Interest Only (Servicing)</option>
+                  </select>
+                </div>
+
+                <div className="mb-3">
+                  <label className="text-dim fs-8 fw-bold text-uppercase mb-1">Payment Amount (₹)</label>
+                  <input
+                    type="number"
+                    step="any"
+                    className="form-control form-control-custom mono-font fs-4 text-white"
+                    value={repayAmount}
+                    onChange={e => setRepayAmount(e.target.value)}
+                    required
+                  />
+                </div>
+
+                <div className="mb-3">
+                  <label className="text-dim fs-8 fw-bold text-uppercase mb-1">Payment Date</label>
+                  <input
+                    type="date"
+                    className="form-control form-control-custom"
+                    value={repayDate}
+                    onChange={e => setRepayDate(e.target.value)}
+                    required
+                  />
+                </div>
+
+                <div className="d-flex gap-2">
+                  <button
+                    type="submit"
+                    className="btn btn-success flex-grow-1 fw-bold py-2"
+                    disabled={isSubmitting}
+                  >
+                    Confirm Repayment
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary"
+                    onClick={() => setActiveModal(null)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Adjust Balance */}
+      {activeModal === 'adjust' && selectedLoan && (
+        <div
+          className="modal show d-block"
+          style={{ backgroundColor: 'rgba(0,0,0,0.75)', zIndex: 1060 }}
+          onClick={() => setActiveModal(null)}
+        >
+          <div className="modal-dialog modal-dialog-centered" onClick={e => e.stopPropagation()}>
+            <div className="modal-content glass-card p-4">
+              <h5 className="modal-title fw-bold text-white mb-2">
+                Adjust Opening Balance: {selectedLoan.loanName}
+              </h5>
+
+              <form onSubmit={handleAdjustSubmit}>
+                <div className="mb-3">
+                  <label className="text-dim fs-8 fw-bold text-uppercase mb-1">
+                    Current Outstanding (₹)
+                  </label>
+                  <input
+                    type="number"
+                    step="any"
+                    className="form-control form-control-custom mono-font fs-5 text-white"
+                    value={adjustBalance}
+                    onChange={e => setAdjustBalance(e.target.value)}
+                    required
+                  />
+                </div>
+
+                <div className="mb-3">
+                  <label className="text-dim fs-8 fw-bold text-uppercase mb-1">Monthly EMI (₹)</label>
+                  <input
+                    type="number"
+                    step="any"
+                    className="form-control form-control-custom mono-font"
+                    value={adjustEmi}
+                    onChange={e => setAdjustEmi(e.target.value)}
+                  />
+                </div>
+
+                <div className="mb-3">
+                  <label className="text-dim fs-8 fw-bold text-uppercase mb-1">
+                    Annual Interest Rate (%)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    className="form-control form-control-custom mono-font"
+                    value={adjustRate}
+                    onChange={e => setAdjustRate(e.target.value)}
+                  />
+                </div>
+
+                <div className="d-flex gap-2">
+                  <button
+                    type="submit"
+                    className="btn btn-primary flex-grow-1 fw-bold py-2"
+                    disabled={isSubmitting}
+                  >
+                    Update Balance
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary"
+                    onClick={() => setActiveModal(null)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Amortization Schedule */}
+      {activeModal === 'schedule' && selectedLoan && (
+        <div
+          className="modal show d-block"
+          style={{ backgroundColor: 'rgba(0,0,0,0.85)', zIndex: 1060 }}
+          onClick={() => setActiveModal(null)}
+        >
+          <div
+            className="modal-dialog modal-dialog-centered modal-xl modal-dialog-scrollable"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="modal-content glass-card p-4">
+              <div className="d-flex justify-content-between align-items-center mb-3">
+                <div>
+                  <h5 className="modal-title fw-bold text-white mb-0">
+                    {selectedLoan.loanName} — Reducing Balance Schedule
+                  </h5>
+                  <span className="text-dim fs-8">
+                    Principal: {formatINR(selectedLoan.currentOutstanding)} | Rate:{' '}
+                    {selectedLoan.interestRateAnnual}% APR | EMI: {formatINR(selectedLoan.monthlyEMI)}
+                  </span>
+                </div>
+                <button
+                  className="btn btn-sm btn-outline-secondary"
+                  onClick={() => setActiveModal(null)}
+                >
+                  Close
+                </button>
+              </div>
+
+              {amortizationResult ? (
+                <div>
+                  <div className="row g-2 mb-3">
+                    <div className="col-4">
+                      <div className="p-2 rounded bg-dark border border-white border-opacity-10 text-center">
+                        <span className="text-dim fs-8 d-block">Total Interest Payable</span>
+                        <span className="mono-font fw-bold text-warning">
+                          {formatINR(amortizationResult.totalInterest)}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="col-4">
+                      <div className="p-2 rounded bg-dark border border-white border-opacity-10 text-center">
+                        <span className="text-dim fs-8 d-block">Total Repayment</span>
+                        <span className="mono-font fw-bold text-white">
+                          {formatINR(amortizationResult.totalPayment)}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="col-4">
+                      <div className="p-2 rounded bg-dark border border-white border-opacity-10 text-center">
+                        <span className="text-dim fs-8 d-block">Estimated Debt Free Date</span>
+                        <span className="mono-font fw-bold text-success">
+                          {amortizationResult.estimatedMaturityDate || 'N/A'}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="table-responsive" style={{ maxHeight: '380px' }}>
+                    <table className="table table-dark table-hover table-sm mono-font fs-8 align-middle mb-0">
+                      <thead>
+                        <tr className="text-dim">
+                          <th>#</th>
+                          <th>Payment Date</th>
+                          <th>Beginning Balance</th>
+                          <th>EMI Amount</th>
+                          <th>Principal Component</th>
+                          <th>Interest Component</th>
+                          <th>Ending Balance</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {amortizationResult.schedule.map(row => (
+                          <tr key={row.installmentNumber}>
+                            <td>{row.installmentNumber}</td>
+                            <td>{row.paymentDate}</td>
+                            <td>{formatINR(row.beginningBalance)}</td>
+                            <td className="text-white fw-bold">{formatINR(row.emi)}</td>
+                            <td className="text-success">{formatINR(row.principalComponent)}</td>
+                            <td className="text-warning">{formatINR(row.interestComponent)}</td>
+                            <td>{formatINR(row.endingBalance)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-center py-5 text-dim">
+                  Calculating reducing-balance amortization schedule...
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

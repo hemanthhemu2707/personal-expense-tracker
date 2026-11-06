@@ -1,22 +1,22 @@
 {
-  "name": "personal-expense-tracker-app",
+  "name": "personal-expense-tracker-monorepo",
   "version": "1.0.0",
-  "description": "Full-Stack Personal Expense Tracker Mobile Application with Express.js & MonsterASP MSSQL",
-  "main": "server.js",
+  "private": true,
+  "workspaces": [
+    "shared",
+    "server",
+    "client"
+  ],
   "scripts": {
-    "start": "node server.js",
-    "dev": "node server.js"
-  },
-  "dependencies": {
-    "cors": "^2.8.5",
-    "express": "^4.18.2",
-    "mssql": "^10.0.1",
-    "web-push": "^3.6.6"
+    "dev": "concurrently \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
+    "dev:server": "npm --prefix server run dev",
+    "dev:client": "npm --prefix client run dev",
+    "build": "npm --prefix shared run build && npm --prefix server run build && npm --prefix client run build",
+    "start": "npm --prefix server run start",
+    "db:init": "sqlcmd -S \"(localdb)\\MSSQLLocalDB\" -d db68614 -i db/schema.sql && sqlcmd -S \"(localdb)\\MSSQLLocalDB\" -d db68614 -i db/seed.sql"
   },
   "devDependencies": {
-    "@vercel/node": "^3.0.0"
-  },
-  "engines": {
-    "node": ">=18.0.0"
+    "@vercel/node": "^30.0.0",
+    "concurrently": "^8.2.2"
   }
 }

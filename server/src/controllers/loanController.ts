@@ -1,0 +1,398 @@
+import { Response } from 'express';
+import { getPool, isDbActive, fallbackStore, sql } from '../config/db';
+import { AuthenticatedRequest } from '../middleware/authMiddleware';
+import { calculateAmortizationSchedule, Loan } from '@expense-tracker/shared';
+
+export async function getLoans(req: AuthenticatedRequest, res: Response) {
+  const userId = req.user?.id || 1;
+
+  if (isDbActive()) {
+    try {
+      const pool = getPool();
+      if (pool) {
+        const result = await pool.request()
+          .input('UserId', sql.Int, userId)
+          .query(`
+            SELECT 
+              l.Id AS id,
+              l.UserId AS userId,
+              l.LoanName AS loanName,
+              l.LoanType AS loanType,
+              CAST(l.OriginalPrincipal AS FLOAT) AS originalPrincipal,
+              CAST(l.InterestRateAnnual AS FLOAT) AS interestRateAnnual,
+              l.TenureMonths AS tenureMonths,
+              CAST(l.CurrentOutstanding AS FLOAT) AS currentOutstanding,
+              CAST(l.MonthlyEMI AS FLOAT) AS monthlyEMI,
+              CONVERT(VARCHAR(10), l.StartDate, 120) AS startDate,
+              CONVERT(VARCHAR(10), l.MaturityDate, 120) AS maturityDate,
+              l.IsActive AS isActive,
+              ISNULL(SUM(CAST(r.TotalPaid AS FLOAT)), 0) AS totalPaidSoFar
+            FROM Loans l
+            LEFT JOIN LoanRepayments r ON l.Id = r.LoanId
+            WHERE l.UserId = @UserId AND l.IsActive = 1
+            GROUP BY 
+              l.Id, l.UserId, l.LoanName, l.LoanType, l.OriginalPrincipal, 
+              l.InterestRateAnnual, l.TenureMonths, l.CurrentOutstanding, 
+              l.MonthlyEMI, l.StartDate, l.MaturityDate, l.IsActive
+            ORDER BY l.CurrentOutstanding DESC
+          `);
+
+        const loans = result.recordset.map((loan: any) => {
+          const orig = loan.originalPrincipal || 0;
+          const curr = loan.currentOutstanding || 0;
+          const repaid = Math.max(0, orig - curr);
+          const pct = orig > 0 ? Math.min(100, Math.round((repaid / orig) * 100)) : 0;
+
+          return {
+            ...loan,
+            totalPaidSoFar: loan.totalPaidSoFar || repaid,
+            progressPercent: pct
+          };
+        });
+
+        return res.json(loans);
+      }
+    } catch (err: any) {
+      console.error('getLoans DB error:', err.message);
+    }
+  }
+
+  // Fallback store loans
+  const loans = fallbackStore.loans
+    .filter(l => l.userId === userId && l.isActive)
+    .map(loan => {
+      const repayments = fallbackStore.loanRepayments.filter(r => r.loanId === loan.id);
+      const totalRepaidFromLog = repayments.reduce((s, r) => s + r.totalPaid, 0);
+      const repaid = Math.max(totalRepaidFromLog, loan.originalPrincipal - loan.currentOutstanding);
+      const progressPercent = loan.originalPrincipal > 0
+        ? Math.min(100, Math.round((repaid / loan.originalPrincipal) * 100))
+        : 0;
+
+      return {
+        ...loan,
+        totalPaidSoFar: repaid,
+        progressPercent
+      };
+    });
+
+  return res.json(loans);
+}
+
+export async function getLoanById(req: AuthenticatedRequest, res: Response) {
+  const userId = req.user?.id || 1;
+  const loanId = parseInt(req.params.id, 10);
+
+  let loanData: any = null;
+  let repayments: any[] = [];
+
+  if (isDbActive()) {
+    try {
+      const pool = getPool();
+      if (pool) {
+        const loanRes = await pool.request()
+          .input('Id', sql.Int, loanId)
+          .input('UserId', sql.Int, userId)
+          .query(`
+            SELECT 
+              Id AS id,
+              UserId AS userId,
+              LoanName AS loanName,
+              LoanType AS loanType,
+              CAST(OriginalPrincipal AS FLOAT) AS originalPrincipal,
+              CAST(InterestRateAnnual AS FLOAT) AS interestRateAnnual,
+              TenureMonths AS tenureMonths,
+              CAST(CurrentOutstanding AS FLOAT) AS currentOutstanding,
+              CAST(MonthlyEMI AS FLOAT) AS monthlyEMI,
+              CONVERT(VARCHAR(10), StartDate, 120) AS startDate,
+              CONVERT(VARCHAR(10), MaturityDate, 120) AS maturityDate,
+              IsActive AS isActive
+            FROM Loans
+            WHERE Id = @Id AND UserId = @UserId
+          `);
+
+        if (loanRes.recordset.length > 0) {
+          loanData = loanRes.recordset[0];
+          const repRes = await pool.request()
+            .input('LoanId', sql.Int, loanId)
+            .query(`
+              SELECT 
+                Id AS id,
+                LoanId AS loanId,
+                CONVERT(VARCHAR(10), PaymentDate, 120) AS paymentDate,
+                CAST(TotalPaid AS FLOAT) AS totalPaid,
+                CAST(PrincipalComponent AS FLOAT) AS principalComponent,
+                CAST(InterestComponent AS FLOAT) AS interestComponent,
+                RepaymentType AS repaymentType
+              FROM LoanRepayments
+              WHERE LoanId = @LoanId
+              ORDER BY PaymentDate DESC
+            `);
+          repayments = repRes.recordset;
+        }
+      }
+    } catch (e) {}
+  }
+
+  if (!loanData) {
+    loanData = fallbackStore.loans.find(l => l.id === loanId && l.userId === userId);
+    repayments = fallbackStore.loanRepayments.filter(r => r.loanId === loanId);
+  }
+
+  if (!loanData) {
+    return res.status(404).json({ error: 'Loan not found' });
+  }
+
+  // Calculate Amortization Schedule with Reducing-Balance Formula
+  const amortization = calculateAmortizationSchedule(
+    loanData.currentOutstanding,
+    loanData.interestRateAnnual,
+    loanData.tenureMonths || 36,
+    loanData.monthlyEMI,
+    loanData.startDate
+  );
+
+  return res.json({
+    loan: loanData,
+    repayments,
+    amortization
+  });
+}
+
+export async function logLoanRepayment(req: AuthenticatedRequest, res: Response) {
+  const userId = req.user?.id || 1;
+  const loanId = parseInt(req.params.id, 10);
+  const { paymentDate, totalPaid, repaymentType = 'Monthly EMI' } = req.body;
+
+  const paidAmount = parseFloat(totalPaid);
+  if (isNaN(paidAmount) || paidAmount <= 0) {
+    return res.status(400).json({ error: 'Valid payment amount greater than 0 is required' });
+  }
+
+  const dateVal = paymentDate || new Date().toISOString().split('T')[0];
+
+  // Fetch current loan
+  let loan: any = null;
+  if (isDbActive()) {
+    try {
+      const pool = getPool();
+      if (pool) {
+        const lr = await pool.request()
+          .input('Id', sql.Int, loanId)
+          .input('UserId', sql.Int, userId)
+          .query('SELECT * FROM Loans WHERE Id = @Id AND UserId = @UserId');
+        if (lr.recordset.length > 0) loan = lr.recordset[0];
+      }
+    } catch (e) {}
+  }
+  if (!loan) {
+    loan = fallbackStore.loans.find(l => l.id === loanId && l.userId === userId);
+  }
+
+  if (!loan) {
+    return res.status(404).json({ error: 'Loan not found' });
+  }
+
+  const currentOutstanding = Number(loan.CurrentOutstanding ?? loan.currentOutstanding);
+  const annualRate = Number(loan.InterestRateAnnual ?? loan.interestRateAnnual);
+
+  // Reducing Balance Interest Split Calculation
+  const monthlyRate = annualRate > 0 ? annualRate / (12 * 100) : 0;
+  let interestComponent = 0;
+  let principalComponent = 0;
+
+  if (repaymentType === 'Interest Only') {
+    interestComponent = paidAmount;
+    principalComponent = 0;
+  } else {
+    interestComponent = Math.round(currentOutstanding * monthlyRate * 100) / 100;
+    if (interestComponent > paidAmount) {
+      interestComponent = paidAmount;
+      principalComponent = 0;
+    } else {
+      principalComponent = Math.round((paidAmount - interestComponent) * 100) / 100;
+    }
+  }
+
+  if (principalComponent > currentOutstanding) {
+    principalComponent = currentOutstanding;
+  }
+
+  const newOutstanding = Math.max(0, Math.round((currentOutstanding - principalComponent) * 100) / 100);
+
+  if (isDbActive()) {
+    try {
+      const pool = getPool();
+      if (pool) {
+        // Update loan outstanding
+        await pool.request()
+          .input('Id', sql.Int, loanId)
+          .input('NewOutstanding', sql.Decimal(18, 2), newOutstanding)
+          .query('UPDATE Loans SET CurrentOutstanding = @NewOutstanding WHERE Id = @Id');
+
+        // Insert repayment record
+        const insertRep = await pool.request()
+          .input('LoanId', sql.Int, loanId)
+          .input('PaymentDate', sql.Date, dateVal)
+          .input('TotalPaid', sql.Decimal(18, 2), paidAmount)
+          .input('PrincipalComponent', sql.Decimal(18, 2), principalComponent)
+          .input('InterestComponent', sql.Decimal(18, 2), interestComponent)
+          .input('RepaymentType', sql.NVarChar(30), repaymentType)
+          .query(`
+            INSERT INTO LoanRepayments (LoanId, PaymentDate, TotalPaid, PrincipalComponent, InterestComponent, RepaymentType)
+            OUTPUT INSERTED.Id
+            VALUES (@LoanId, @PaymentDate, @TotalPaid, @PrincipalComponent, @InterestComponent, @RepaymentType)
+          `);
+
+        return res.status(201).json({
+          success: true,
+          repaymentId: insertRep.recordset[0]?.Id,
+          loanId,
+          totalPaid: paidAmount,
+          principalComponent,
+          interestComponent,
+          newOutstanding,
+          repaymentType
+        });
+      }
+    } catch (e: any) {
+      console.error('logLoanRepayment DB error:', e.message);
+    }
+  }
+
+  // Fallback update
+  loan.currentOutstanding = newOutstanding;
+  const newRep = {
+    id: Date.now(),
+    loanId,
+    paymentDate: dateVal,
+    totalPaid: paidAmount,
+    principalComponent,
+    interestComponent,
+    repaymentType
+  };
+  fallbackStore.loanRepayments.unshift(newRep);
+
+  return res.status(201).json({
+    success: true,
+    repaymentId: newRep.id,
+    loanId,
+    totalPaid: paidAmount,
+    principalComponent,
+    interestComponent,
+    newOutstanding,
+    repaymentType
+  });
+}
+
+export async function adjustLoanBalance(req: AuthenticatedRequest, res: Response) {
+  const userId = req.user?.id || 1;
+  const loanId = parseInt(req.params.id, 10);
+  const { currentOutstanding, monthlyEMI, interestRateAnnual } = req.body;
+
+  const newOutstanding = parseFloat(currentOutstanding);
+  if (isNaN(newOutstanding) || newOutstanding < 0) {
+    return res.status(400).json({ error: 'Valid outstanding amount is required' });
+  }
+
+  if (isDbActive()) {
+    try {
+      const pool = getPool();
+      if (pool) {
+        await pool.request()
+          .input('Id', sql.Int, loanId)
+          .input('UserId', sql.Int, userId)
+          .input('CurrentOutstanding', sql.Decimal(18, 2), newOutstanding)
+          .input('MonthlyEMI', sql.Decimal(18, 2), monthlyEMI ? parseFloat(monthlyEMI) : 0)
+          .input('InterestRateAnnual', sql.Decimal(5, 2), interestRateAnnual ? parseFloat(interestRateAnnual) : 0)
+          .query(`
+            UPDATE Loans 
+            SET CurrentOutstanding = @CurrentOutstanding,
+                MonthlyEMI = CASE WHEN @MonthlyEMI > 0 THEN @MonthlyEMI ELSE MonthlyEMI END,
+                InterestRateAnnual = CASE WHEN @InterestRateAnnual >= 0 THEN @InterestRateAnnual ELSE InterestRateAnnual END
+            WHERE Id = @Id AND UserId = @UserId
+          `);
+      }
+    } catch (e) {}
+  }
+
+  const loan = fallbackStore.loans.find(l => l.id === loanId && l.userId === userId);
+  if (loan) {
+    loan.currentOutstanding = newOutstanding;
+    if (monthlyEMI && parseFloat(monthlyEMI) > 0) loan.monthlyEMI = parseFloat(monthlyEMI);
+    if (interestRateAnnual && parseFloat(interestRateAnnual) >= 0) loan.interestRateAnnual = parseFloat(interestRateAnnual);
+  }
+
+  return res.json({ success: true, loanId, currentOutstanding: newOutstanding });
+}
+
+export async function createLoan(req: AuthenticatedRequest, res: Response) {
+  const userId = req.user?.id || 1;
+  const {
+    loanName,
+    loanType,
+    originalPrincipal,
+    interestRateAnnual = 0,
+    tenureMonths = 12,
+    currentOutstanding,
+    monthlyEMI = 0,
+    startDate,
+    maturityDate
+  } = req.body;
+
+  const principal = parseFloat(originalPrincipal);
+  const outstanding = currentOutstanding ? parseFloat(currentOutstanding) : principal;
+  const rate = parseFloat(interestRateAnnual) || 0;
+  const emi = parseFloat(monthlyEMI) || 0;
+  const tenure = parseInt(tenureMonths, 10) || 12;
+
+  if (isDbActive()) {
+    try {
+      const pool = getPool();
+      if (pool) {
+        const resInsert = await pool.request()
+          .input('UserId', sql.Int, userId)
+          .input('LoanName', sql.NVarChar(100), loanName)
+          .input('LoanType', sql.NVarChar(50), loanType || 'Bank Loan')
+          .input('OriginalPrincipal', sql.Decimal(18, 2), principal)
+          .input('InterestRateAnnual', sql.Decimal(5, 2), rate)
+          .input('TenureMonths', sql.Int, tenure)
+          .input('CurrentOutstanding', sql.Decimal(18, 2), outstanding)
+          .input('MonthlyEMI', sql.Decimal(18, 2), emi)
+          .input('StartDate', sql.Date, startDate || new Date().toISOString().split('T')[0])
+          .input('MaturityDate', sql.Date, maturityDate || null)
+          .query(`
+            INSERT INTO Loans (UserId, LoanName, LoanType, OriginalPrincipal, InterestRateAnnual, TenureMonths, CurrentOutstanding, MonthlyEMI, StartDate, MaturityDate)
+            OUTPUT INSERTED.Id
+            VALUES (@UserId, @LoanName, @LoanType, @OriginalPrincipal, @InterestRateAnnual, @TenureMonths, @CurrentOutstanding, @MonthlyEMI, @StartDate, @MaturityDate)
+          `);
+
+        return res.status(201).json({
+          id: resInsert.recordset[0]?.Id,
+          loanName,
+          currentOutstanding: outstanding,
+          monthlyEMI: emi
+        });
+      }
+    } catch (e: any) {
+      console.error('createLoan DB error:', e.message);
+    }
+  }
+
+  const newLoan = {
+    id: Date.now(),
+    userId,
+    loanName,
+    loanType: loanType || 'Bank Loan',
+    originalPrincipal: principal,
+    interestRateAnnual: rate,
+    tenureMonths: tenure,
+    currentOutstanding: outstanding,
+    monthlyEMI: emi,
+    startDate: startDate || new Date().toISOString().split('T')[0],
+    maturityDate,
+    isActive: true
+  };
+  fallbackStore.loans.push(newLoan);
+
+  return res.status(201).json(newLoan);
+}

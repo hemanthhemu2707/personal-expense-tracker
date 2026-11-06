@@ -1,0 +1,357 @@
+// ============================================================================
+// FINANCIAL CALCULATION ENGINE & AMORTIZATION UTILITIES
+// Strict Financial Precision & Reducing-Balance Calculations
+// ============================================================================
+
+import {
+  Loan,
+  Expense,
+  TargetMetrics,
+  VibeMessage,
+  VibeLevel,
+  AmortizationScheduleEntry,
+  AmortizationCalculationResult,
+  DailySpendingPoint,
+  CategoryDistribution
+} from './types';
+import { formatINR } from './currency';
+
+/**
+ * Calculates Reducing-Balance Amortization Schedule
+ * Formulas:
+ *   Monthly Rate r = AnnualRate / (12 * 100)
+ *   EMI = [P * r * (1 + r)^n] / [(1 + r)^n - 1]
+ *   Interest Per Month = CurrentBalance * r
+ *   Principal Component = MonthlyEMI - Interest Per Month
+ */
+export function calculateAmortizationSchedule(
+  principal: number,
+  interestRateAnnual: number,
+  tenureMonths: number,
+  existingEMI?: number,
+  startDateStr?: string
+): AmortizationCalculationResult {
+  const p = Math.max(0, principal);
+  const n = Math.max(1, tenureMonths || 12);
+  const annualRate = Math.max(0, interestRateAnnual);
+  const r = annualRate / (12 * 100);
+
+  let calculatedEMI = existingEMI && existingEMI > 0 ? existingEMI : 0;
+
+  if (calculatedEMI <= 0) {
+    if (annualRate === 0 || r === 0) {
+      calculatedEMI = Math.round((p / n) * 100) / 100;
+    } else {
+      const pow = Math.pow(1 + r, n);
+      calculatedEMI = Math.round(((p * r * pow) / (pow - 1)) * 100) / 100;
+    }
+  }
+
+  let balance = p;
+  let totalInterest = 0;
+  let totalPayment = 0;
+  const schedule: AmortizationScheduleEntry[] = [];
+
+  const startDate = startDateStr ? new Date(startDateStr) : new Date();
+
+  for (let i = 1; i <= n && balance > 0.01; i++) {
+    const interest = r > 0 ? Math.round(balance * r * 100) / 100 : 0;
+    let principalPaid = Math.round((calculatedEMI - interest) * 100) / 100;
+
+    if (principalPaid > balance || i === n) {
+      principalPaid = balance;
+    }
+    if (principalPaid < 0) {
+      principalPaid = 0;
+    }
+
+    const emiThisMonth = Math.round((principalPaid + interest) * 100) / 100;
+    const ending = Math.max(0, Math.round((balance - principalPaid) * 100) / 100);
+
+    const paymentDate = new Date(startDate);
+    paymentDate.setMonth(paymentDate.getMonth() + i);
+
+    schedule.push({
+      installmentNumber: i,
+      paymentDate: paymentDate.toISOString().split('T')[0],
+      beginningBalance: balance,
+      emi: emiThisMonth,
+      principalComponent: principalPaid,
+      interestComponent: interest,
+      endingBalance: ending
+    });
+
+    totalInterest += interest;
+    totalPayment += emiThisMonth;
+    balance = ending;
+  }
+
+  const maturityDate = schedule.length > 0 ? schedule[schedule.length - 1].paymentDate : '';
+
+  return {
+    monthlyEMI: calculatedEMI,
+    totalInterest: Math.round(totalInterest * 100) / 100,
+    totalPayment: Math.round(totalPayment * 100) / 100,
+    estimatedMaturityDate: maturityDate,
+    monthsRemaining: schedule.length,
+    schedule
+  };
+}
+
+/**
+ * Dynamic Budget Target Engine with Motivational & Regret Emotional Feedback
+ */
+export function calculateTargetEngine(
+  monthlyIncome: number,
+  loans: Loan[],
+  expenses: Expense[],
+  targetSavings: number = 0,
+  currentDate: Date = new Date()
+): TargetMetrics {
+  // 1. Fixed Monthly Commitments: Sum of active loan EMIs
+  const fixedMonthlyCommitments = loans
+    .filter(l => l.isActive)
+    .reduce((sum, loan) => sum + Number(loan.monthlyEMI || 0), 0);
+
+  // Total Debt Outstanding across all loans
+  const totalDebtOutstanding = loans
+    .filter(l => l.isActive)
+    .reduce((sum, loan) => sum + Number(loan.currentOutstanding || 0), 0);
+
+  // 2. Safe Variable Pool = Income - Fixed Commitments - Target Savings
+  const safeVariablePool = Math.max(0, monthlyIncome - fixedMonthlyCommitments - targetSavings);
+
+  // 3. Targets
+  const monthlyTarget = safeVariablePool;
+  const weeklyTarget = Math.round((monthlyTarget / 4) * 100) / 100;
+
+  // Days in Month calculations
+  const year = currentDate.getFullYear();
+  const month = currentDate.getMonth();
+  const daysInMonth = new Date(year, month + 1, 0).getDate();
+  const currentDay = currentDate.getDate();
+  const remainingDaysInMonth = Math.max(1, daysInMonth - currentDay + 1);
+
+  // Current Month String: YYYY-MM
+  const currentMonthStr = `${year}-${String(month + 1).padStart(2, '0')}`;
+  const currentDayStr = `${currentMonthStr}-${String(currentDay).padStart(2, '0')}`;
+
+  // Current Week Bounds (Monday - Sunday)
+  const dayOfWeek = (currentDate.getDay() + 6) % 7; // 0 = Mon, 6 = Sun
+  const weekStart = new Date(currentDate);
+  weekStart.setDate(currentDate.getDate() - dayOfWeek);
+  const weekStartStr = weekStart.toISOString().split('T')[0];
+
+  // Exclude debt transfers or credit card bill payment from variable daily expenses!
+  // Per Financial Rule: "Credit card spend is logged as expense. Paying CC bill is an internal debt clearance/transfer, NOT an expense."
+  // And Loan EMI payments are tracked in fixed commitments!
+  const variableExpenses = expenses.filter(e => {
+    if (!e.isActive) return false;
+    const cat = (e.categoryName || '').toLowerCase();
+    return !cat.includes('credit card repayment') && !cat.includes('loan emi') && !cat.includes('personal debt repayment');
+  });
+
+  // Calculate Spends
+  const spentThisMonth = variableExpenses
+    .filter(e => e.expenseDate.startsWith(currentMonthStr))
+    .reduce((sum, e) => sum + Number(e.amount), 0);
+
+  const spentToday = variableExpenses
+    .filter(e => e.expenseDate === currentDayStr)
+    .reduce((sum, e) => sum + Number(e.amount), 0);
+
+  const spentThisWeek = variableExpenses
+    .filter(e => e.expenseDate >= weekStartStr && e.expenseDate.startsWith(currentMonthStr))
+    .reduce((sum, e) => sum + Number(e.amount), 0);
+
+  // Remaining Targets
+  const remainingThisMonth = Math.round((monthlyTarget - spentThisMonth) * 100) / 100;
+  const remainingThisWeek = Math.round((weeklyTarget - spentThisWeek) * 100) / 100;
+
+  // Dynamic Daily Target = Remaining Monthly Pool / Remaining Days
+  const dailyTarget = remainingThisMonth > 0 
+    ? Math.max(0, Math.round((remainingThisMonth / remainingDaysInMonth) * 100) / 100)
+    : 0;
+
+  const remainingToday = Math.round((dailyTarget - spentToday) * 100) / 100;
+  const dailyBurnRatio = dailyTarget > 0 ? spentToday / dailyTarget : (spentToday > 0 ? 2.0 : 0);
+
+  // 4. Emotional Vibe Feedback Logic
+  const vibe = computeVibeFeedback(
+    spentToday,
+    dailyTarget,
+    dailyBurnRatio,
+    remainingToday,
+    remainingDaysInMonth,
+    remainingThisMonth,
+    totalDebtOutstanding
+  );
+
+  return {
+    monthlyIncome,
+    totalDebtOutstanding,
+    fixedMonthlyCommitments,
+    targetSavings,
+    safeVariablePool,
+    monthlyTarget,
+    weeklyTarget,
+    dailyTarget,
+    spentToday,
+    spentThisWeek,
+    spentThisMonth,
+    remainingToday,
+    remainingThisWeek,
+    remainingThisMonth,
+    dailyBurnRatio,
+    daysInMonth,
+    remainingDaysInMonth,
+    vibe
+  };
+}
+
+/**
+ * Generate Gamified Emotional Feedback State
+ */
+function computeVibeFeedback(
+  spentToday: number,
+  dailyTarget: number,
+  burnRatio: number,
+  remainingToday: number,
+  remainingDaysInMonth: number,
+  remainingThisMonth: number,
+  totalDebtOutstanding: number
+): VibeMessage {
+  // Scenario 1: Breached / Over Budget
+  if (spentToday > dailyTarget || remainingToday < 0) {
+    const overAmount = Math.abs(remainingToday);
+    const squeezedTomorrow = Math.max(0, Math.round(((remainingThisMonth) / Math.max(1, remainingDaysInMonth - 1)) * 100) / 100);
+
+    let subtitle = `🛑 Target Blown! You exceeded today's cap by ${formatINR(overAmount)}. What was that expense for?`;
+    if (totalDebtOutstanding > 400000) {
+      subtitle += ` Remember your ${formatINR(totalDebtOutstanding)} loan balance—reign it in before month-end!`;
+    } else {
+      subtitle += ` Tomorrow's daily limit has been squeezed down to ${formatINR(squeezedTomorrow)} to compensate.`;
+    }
+
+    return {
+      level: 'BREACHED',
+      title: '🛑 Over Budget Alert: Cap Blown!',
+      subtitle,
+      icon: '🚨',
+      badgeClass: 'bg-danger text-white',
+      bgGradient: 'linear-gradient(135deg, rgba(239, 68, 68, 0.15) 0%, rgba(185, 28, 28, 0.25) 100%)',
+      borderClass: 'border-danger'
+    };
+  }
+
+  // Scenario 2: Near Limit (80% - 99%)
+  if (burnRatio >= 0.8 && burnRatio <= 1.0) {
+    const percent = Math.round(burnRatio * 100);
+    return {
+      level: 'NEAR_LIMIT',
+      title: '⚠️ Danger Zone: Near Daily Limit',
+      subtitle: `⚠️ You've consumed ${percent}% of your daily allowance (${formatINR(spentToday)} of ${formatINR(dailyTarget)}). Hands off the ordering apps!`,
+      icon: '⚠️',
+      badgeClass: 'bg-warning text-dark',
+      bgGradient: 'linear-gradient(135deg, rgba(245, 158, 11, 0.15) 0%, rgba(217, 119, 6, 0.25) 100%)',
+      borderClass: 'border-warning'
+    };
+  }
+
+  // Scenario 3: Under Target (Disciplined / Celebratory)
+  const savedAmount = Math.max(0, remainingToday);
+  const potentialExtraSavings = Math.max(0, remainingThisMonth);
+
+  return {
+    level: 'UNDER_TARGET',
+    title: '🎯 Disciplined & Crushing It!',
+    subtitle: `🎯 You're ${formatINR(savedAmount)} under today's target! Keep this pace and you'll bank ${formatINR(potentialExtraSavings)} extra savings this month.`,
+    icon: '🎉',
+    badgeClass: 'bg-success text-white',
+    bgGradient: 'linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(5, 150, 105, 0.25) 100%)',
+    borderClass: 'border-success'
+  };
+}
+
+/**
+ * Generate 14-day spending trajectory with benchmark target
+ */
+export function generateDailySpendingPoints(
+  expenses: Expense[],
+  dailyTarget: number,
+  daysCount: number = 14,
+  referenceDate: Date = new Date()
+): DailySpendingPoint[] {
+  const points: DailySpendingPoint[] = [];
+
+  for (let i = daysCount - 1; i >= 0; i--) {
+    const d = new Date(referenceDate);
+    d.setDate(referenceDate.getDate() - i);
+    const dateStr = d.toISOString().split('T')[0];
+    const displayDate = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+
+    const totalForDay = expenses
+      .filter(e => {
+        if (!e.isActive || e.expenseDate !== dateStr) return false;
+        const cat = (e.categoryName || '').toLowerCase();
+        return !cat.includes('credit card repayment') && !cat.includes('loan emi');
+      })
+      .reduce((sum, e) => sum + Number(e.amount), 0);
+
+    points.push({
+      date: dateStr,
+      displayDate,
+      amount: totalForDay,
+      targetBenchmark: dailyTarget,
+      isOverLimit: totalForDay > dailyTarget && dailyTarget > 0
+    });
+  }
+
+  return points;
+}
+
+/**
+ * Category-wise Distribution with vibrant colors
+ */
+export function calculateCategoryDistribution(expenses: Expense[]): CategoryDistribution[] {
+  const catMap = new Map<number, { name: string; icon: string; total: number }>();
+  let grandTotal = 0;
+
+  for (const exp of expenses) {
+    if (!exp.isActive) continue;
+    const catName = exp.categoryName || 'Other';
+    // ignore internal loan or card repayments in expense pie
+    if (catName.toLowerCase().includes('repayment')) continue;
+
+    const current = catMap.get(exp.categoryId) || {
+      name: catName,
+      icon: exp.categoryIcon || '📦',
+      total: 0
+    };
+    current.total += Number(exp.amount);
+    grandTotal += Number(exp.amount);
+    catMap.set(exp.categoryId, current);
+  }
+
+  const vibrantColors = [
+    '#10b981', '#6366f1', '#f59e0b', '#ec4899', '#3b82f6',
+    '#8b5cf6', '#14b8a6', '#f97316', '#ef4444', '#84cc16'
+  ];
+
+  let colorIdx = 0;
+  const result: CategoryDistribution[] = [];
+
+  for (const [id, val] of catMap.entries()) {
+    result.push({
+      categoryId: id,
+      categoryName: val.name,
+      categoryIcon: val.icon,
+      totalAmount: Math.round(val.total * 100) / 100,
+      percentage: grandTotal > 0 ? Math.round((val.total / grandTotal) * 1000) / 10 : 0,
+      color: vibrantColors[colorIdx % vibrantColors.length]
+    });
+    colorIdx++;
+  }
+
+  return result.sort((a, b) => b.totalAmount - a.totalAmount);
+}

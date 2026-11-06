@@ -1,21 +1,17 @@
 {
   "version": 2,
-  "builds": [
+  "framework": "vite",
+  "outputDirectory": "client/dist",
+  "buildCommand": "npm run build",
+  "installCommand": "npm install",
+  "rewrites": [
     {
-      "src": "server.js",
-      "use": "@vercel/node"
-    }
-  ],
-  "routes": [
+      "source": "/api/(.*)",
+      "destination": "/api"
+    },
     {
-      "src": "/(.*)",
-      "dest": "server.js"
-    }
-  ],
-  "crons": [
-    {
-      "path": "/api/push/cron",
-      "schedule": "0 12 * * *"
+      "source": "/(.*)",
+      "destination": "/index.html"
     }
   ]
 }

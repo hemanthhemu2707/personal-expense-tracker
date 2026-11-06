@@ -1,0 +1,335 @@
+import { Response } from 'express';
+import { getPool, isDbActive, fallbackStore, sql } from '../config/db';
+import { AuthenticatedRequest } from '../middleware/authMiddleware';
+import { Expense } from '@expense-tracker/shared';
+
+export async function getExpenses(req: AuthenticatedRequest, res: Response) {
+  const userId = req.user?.id || 1;
+  const {
+    startDate,
+    endDate,
+    categoryId,
+    paymentMethodId,
+    minAmount,
+    maxAmount,
+    search,
+    limit = 100,
+    offset = 0
+  } = req.query;
+
+  if (isDbActive()) {
+    try {
+      const pool = getPool();
+      if (pool) {
+        let query = `
+          SELECT 
+            e.Id AS id,
+            e.UserId AS userId,
+            CAST(e.Amount AS FLOAT) AS amount,
+            e.CategoryId AS categoryId,
+            e.PaymentMethodId AS paymentMethodId,
+            CONVERT(VARCHAR(10), e.ExpenseDate, 120) AS expenseDate,
+            e.Description AS description,
+            e.CreatedAt AS createdAt,
+            e.IsActive AS isActive,
+            c.Name AS categoryName,
+            c.Icon AS categoryIcon,
+            p.Name AS paymentMethodName
+          FROM Expenses e
+          JOIN ExpenseCategories c ON e.CategoryId = c.Id
+          JOIN PaymentMethods p ON e.PaymentMethodId = p.Id
+          WHERE e.UserId = @UserId AND e.IsActive = 1
+        `;
+
+        const request = pool.request().input('UserId', sql.Int, userId);
+
+        if (startDate) {
+          query += ` AND e.ExpenseDate >= @StartDate`;
+          request.input('StartDate', sql.Date, startDate as string);
+        }
+        if (endDate) {
+          query += ` AND e.ExpenseDate <= @EndDate`;
+          request.input('EndDate', sql.Date, endDate as string);
+        }
+        if (categoryId) {
+          query += ` AND e.CategoryId = @CategoryId`;
+          request.input('CategoryId', sql.Int, parseInt(categoryId as string, 10));
+        }
+        if (paymentMethodId) {
+          query += ` AND e.PaymentMethodId = @PaymentMethodId`;
+          request.input('PaymentMethodId', sql.Int, parseInt(paymentMethodId as string, 10));
+        }
+        if (minAmount) {
+          query += ` AND e.Amount >= @MinAmount`;
+          request.input('MinAmount', sql.Decimal(18, 2), parseFloat(minAmount as string));
+        }
+        if (maxAmount) {
+          query += ` AND e.Amount <= @MaxAmount`;
+          request.input('MaxAmount', sql.Decimal(18, 2), parseFloat(maxAmount as string));
+        }
+        if (search) {
+          query += ` AND (e.Description LIKE @Search OR c.Name LIKE @Search)`;
+          request.input('Search', sql.NVarChar, `%${search}%`);
+        }
+
+        query += ` ORDER BY e.ExpenseDate DESC, e.CreatedAt DESC OFFSET @Offset ROWS FETCH NEXT @Limit ROWS ONLY`;
+        request.input('Offset', sql.Int, parseInt(offset as string, 10) || 0);
+        request.input('Limit', sql.Int, parseInt(limit as string, 10) || 100);
+
+        const result = await request.query(query);
+        return res.json(result.recordset);
+      }
+    } catch (err: any) {
+      console.error('getExpenses DB error:', err.message);
+    }
+  }
+
+  // Fallback store handling
+  let list = fallbackStore.expenses
+    .filter(e => e.userId === userId && e.isActive)
+    .map(e => {
+      const cat = fallbackStore.categories.find(c => c.id === e.categoryId);
+      const pm = fallbackStore.paymentMethods.find(p => p.id === e.paymentMethodId);
+      return {
+        ...e,
+        categoryName: cat?.name || 'Other',
+        categoryIcon: cat?.icon || '📦',
+        paymentMethodName: pm?.name || 'UPI'
+      };
+    });
+
+  if (startDate) list = list.filter(e => e.expenseDate >= (startDate as string));
+  if (endDate) list = list.filter(e => e.expenseDate <= (endDate as string));
+  if (categoryId) list = list.filter(e => e.categoryId === parseInt(categoryId as string, 10));
+  if (paymentMethodId) list = list.filter(e => e.paymentMethodId === parseInt(paymentMethodId as string, 10));
+  if (minAmount) list = list.filter(e => e.amount >= parseFloat(minAmount as string));
+  if (maxAmount) list = list.filter(e => e.amount <= parseFloat(maxAmount as string));
+  if (search) {
+    const s = (search as string).toLowerCase();
+    list = list.filter(e => (e.description || '').toLowerCase().includes(s) || (e.categoryName || '').toLowerCase().includes(s));
+  }
+
+  list.sort((a, b) => (b.expenseDate > a.expenseDate ? 1 : -1));
+  const page = list.slice(
+    parseInt(offset as string, 10) || 0,
+    (parseInt(offset as string, 10) || 0) + (parseInt(limit as string, 10) || 100)
+  );
+  return res.json(page);
+}
+
+export async function createExpense(req: AuthenticatedRequest, res: Response) {
+  const userId = req.user?.id || 1;
+  const { amount, categoryId, paymentMethodId, expenseDate, description } = req.body;
+
+  const numAmount = parseFloat(amount);
+  if (isNaN(numAmount) || numAmount <= 0) {
+    return res.status(400).json({ error: 'Valid expense amount greater than 0 is required' });
+  }
+
+  const catId = parseInt(categoryId, 10);
+  const pmId = parseInt(paymentMethodId, 10);
+  const dateVal = expenseDate || new Date().toISOString().split('T')[0];
+  const desc = (description || '').trim();
+
+  if (isDbActive()) {
+    try {
+      const pool = getPool();
+      if (pool) {
+        const insertRes = await pool.request()
+          .input('UserId', sql.Int, userId)
+          .input('Amount', sql.Decimal(18, 2), numAmount)
+          .input('CategoryId', sql.Int, catId)
+          .input('PaymentMethodId', sql.Int, pmId)
+          .input('ExpenseDate', sql.Date, dateVal)
+          .input('Description', sql.NVarChar(255), desc)
+          .query(`
+            INSERT INTO Expenses (UserId, Amount, CategoryId, PaymentMethodId, ExpenseDate, Description)
+            OUTPUT 
+              INSERTED.Id AS id,
+              INSERTED.UserId AS userId,
+              CAST(INSERTED.Amount AS FLOAT) AS amount,
+              INSERTED.CategoryId AS categoryId,
+              INSERTED.PaymentMethodId AS paymentMethodId,
+              CONVERT(VARCHAR(10), INSERTED.ExpenseDate, 120) AS expenseDate,
+              INSERTED.Description AS description,
+              INSERTED.CreatedAt AS createdAt,
+              INSERTED.IsActive AS isActive
+            VALUES (@UserId, @Amount, @CategoryId, @PaymentMethodId, @ExpenseDate, @Description)
+          `);
+
+        if (insertRes.recordset.length > 0) {
+          const item = insertRes.recordset[0];
+          // Attach category and payment method
+          const catRes = await pool.request().input('Id', sql.Int, catId).query('SELECT Name, Icon FROM ExpenseCategories WHERE Id = @Id');
+          const pmRes = await pool.request().input('Id', sql.Int, pmId).query('SELECT Name FROM PaymentMethods WHERE Id = @Id');
+
+          item.categoryName = catRes.recordset[0]?.Name || 'Other';
+          item.categoryIcon = catRes.recordset[0]?.Icon || '📦';
+          item.paymentMethodName = pmRes.recordset[0]?.Name || 'UPI';
+
+          return res.status(201).json(item);
+        }
+      }
+    } catch (err: any) {
+      console.error('createExpense DB error:', err.message);
+    }
+  }
+
+  // Fallback store create
+  const newId = Date.now();
+  const cat = fallbackStore.categories.find(c => c.id === catId);
+  const pm = fallbackStore.paymentMethods.find(p => p.id === pmId);
+
+  const newExpense = {
+    id: newId,
+    userId,
+    amount: numAmount,
+    categoryId: catId,
+    paymentMethodId: pmId,
+    expenseDate: dateVal,
+    description: desc,
+    createdAt: new Date().toISOString(),
+    isActive: true,
+    categoryName: cat?.name || 'Other',
+    categoryIcon: cat?.icon || '📦',
+    paymentMethodName: pm?.name || 'UPI'
+  };
+
+  fallbackStore.expenses.unshift(newExpense);
+  return res.status(201).json(newExpense);
+}
+
+export async function updateExpense(req: AuthenticatedRequest, res: Response) {
+  const userId = req.user?.id || 1;
+  const id = parseInt(req.params.id, 10);
+  const { amount, categoryId, paymentMethodId, expenseDate, description } = req.body;
+
+  const numAmount = parseFloat(amount);
+  const catId = parseInt(categoryId, 10);
+  const pmId = parseInt(paymentMethodId, 10);
+  const dateVal = expenseDate;
+  const desc = (description || '').trim();
+
+  if (isDbActive()) {
+    try {
+      const pool = getPool();
+      if (pool) {
+        await pool.request()
+          .input('Id', sql.Int, id)
+          .input('UserId', sql.Int, userId)
+          .input('Amount', sql.Decimal(18, 2), numAmount)
+          .input('CategoryId', sql.Int, catId)
+          .input('PaymentMethodId', sql.Int, pmId)
+          .input('ExpenseDate', sql.Date, dateVal)
+          .input('Description', sql.NVarChar(255), desc)
+          .query(`
+            UPDATE Expenses 
+            SET Amount = @Amount, CategoryId = @CategoryId, PaymentMethodId = @PaymentMethodId, 
+                ExpenseDate = @ExpenseDate, Description = @Description
+            WHERE Id = @Id AND UserId = @UserId
+          `);
+      }
+    } catch (e) {}
+  }
+
+  const exp = fallbackStore.expenses.find(e => e.id === id && e.userId === userId);
+  if (exp) {
+    exp.amount = numAmount;
+    exp.categoryId = catId;
+    exp.paymentMethodId = pmId;
+    exp.expenseDate = dateVal;
+    exp.description = desc;
+  }
+
+  return res.json({ success: true, id });
+}
+
+export async function deleteExpense(req: AuthenticatedRequest, res: Response) {
+  const userId = req.user?.id || 1;
+  const id = parseInt(req.params.id, 10);
+
+  if (isDbActive()) {
+    try {
+      const pool = getPool();
+      if (pool) {
+        await pool.request()
+          .input('Id', sql.Int, id)
+          .input('UserId', sql.Int, userId)
+          .query('UPDATE Expenses SET IsActive = 0 WHERE Id = @Id AND UserId = @UserId');
+      }
+    } catch (e) {}
+  }
+
+  const exp = fallbackStore.expenses.find(e => e.id === id && e.userId === userId);
+  if (exp) {
+    exp.isActive = false;
+  }
+
+  return res.json({ success: true, message: 'Expense deleted successfully' });
+}
+
+/**
+ * PWA Offline Batch Synchronization Endpoint
+ */
+export async function syncOfflineExpenses(req: AuthenticatedRequest, res: Response) {
+  const userId = req.user?.id || 1;
+  const { expenses } = req.body;
+
+  if (!Array.isArray(expenses) || expenses.length === 0) {
+    return res.json({ success: true, syncedCount: 0 });
+  }
+
+  const syncedResults = [];
+
+  for (const item of expenses) {
+    const numAmount = parseFloat(item.amount);
+    if (isNaN(numAmount) || numAmount <= 0) continue;
+
+    const catId = parseInt(item.categoryId, 10) || 1;
+    const pmId = parseInt(item.paymentMethodId, 10) || 1;
+    const dateVal = item.expenseDate || new Date().toISOString().split('T')[0];
+    const desc = (item.description || '').trim();
+
+    if (isDbActive()) {
+      try {
+        const pool = getPool();
+        if (pool) {
+          const insertRes = await pool.request()
+            .input('UserId', sql.Int, userId)
+            .input('Amount', sql.Decimal(18, 2), numAmount)
+            .input('CategoryId', sql.Int, catId)
+            .input('PaymentMethodId', sql.Int, pmId)
+            .input('ExpenseDate', sql.Date, dateVal)
+            .input('Description', sql.NVarChar(255), desc)
+            .query(`
+              INSERT INTO Expenses (UserId, Amount, CategoryId, PaymentMethodId, ExpenseDate, Description)
+              OUTPUT INSERTED.Id
+              VALUES (@UserId, @Amount, @CategoryId, @PaymentMethodId, @ExpenseDate, @Description)
+            `);
+          syncedResults.push({ localId: item.localId, serverId: insertRes.recordset[0]?.Id });
+          continue;
+        }
+      } catch (e) {}
+    }
+
+    const fallbackId = Date.now() + Math.floor(Math.random() * 1000);
+    fallbackStore.expenses.unshift({
+      id: fallbackId,
+      userId,
+      amount: numAmount,
+      categoryId: catId,
+      paymentMethodId: pmId,
+      expenseDate: dateVal,
+      description: desc,
+      createdAt: new Date().toISOString(),
+      isActive: true
+    });
+    syncedResults.push({ localId: item.localId, serverId: fallbackId });
+  }
+
+  return res.json({
+    success: true,
+    syncedCount: syncedResults.length,
+    results: syncedResults
+  });
+}
