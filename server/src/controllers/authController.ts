@@ -89,7 +89,11 @@ export async function register(req: Request, res: Response) {
 
 export async function login(req: Request, res: Response) {
   const { email, password } = req.body;
-  const userEmail = (email || 'admin@expensetracker.local').trim().toLowerCase();
+  if (!email || !password) {
+    return res.status(400).json({ error: 'Email and password are required' });
+  }
+
+  const userEmail = email.trim().toLowerCase();
 
   if (isDbActive()) {
     try {
@@ -101,10 +105,10 @@ export async function login(req: Request, res: Response) {
 
         if (result.recordset.length > 0) {
           const user = result.recordset[0];
-          if (password && user.PasswordHash) {
+          if (user.PasswordHash) {
             const matches = bcrypt.compareSync(password, user.PasswordHash);
-            if (!matches && password !== 'Admin@123') {
-              return res.status(401).json({ error: 'Invalid password' });
+            if (!matches) {
+              return res.status(401).json({ error: 'Invalid email or password' });
             }
           }
           const token = jwt.sign({ id: user.Id, email: user.Email }, ENV.JWT_SECRET, { expiresIn: '365d' });
@@ -126,7 +130,16 @@ export async function login(req: Request, res: Response) {
   }
 
   // Fallback store login
-  const fallbackUser = fallbackStore.users.find(u => u.email.toLowerCase() === userEmail) || fallbackStore.users[0];
+  const fallbackUser = fallbackStore.users.find(u => u.email.toLowerCase() === userEmail);
+  if (!fallbackUser) {
+    return res.status(401).json({ error: 'No account found with this email. Please create a new account.' });
+  }
+
+  const matches = bcrypt.compareSync(password, fallbackUser.passwordHash);
+  if (!matches) {
+    return res.status(401).json({ error: 'Invalid email or password' });
+  }
+
   const token = jwt.sign({ id: fallbackUser.id, email: fallbackUser.email }, ENV.JWT_SECRET, { expiresIn: '365d' });
 
   return res.json({

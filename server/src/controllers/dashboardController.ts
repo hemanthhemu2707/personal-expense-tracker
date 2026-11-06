@@ -132,14 +132,23 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
 
   // If DB was not active or returned empty
   if (categories.length === 0) {
-    const user = fallbackStore.users.find(u => u.id === userId) || fallbackStore.users[0];
-    monthlyIncome = user.monthlyIncome;
+    const user = fallbackStore.users.find(u => u.id === userId) || {
+      id: userId,
+      email: req.user?.email || 'user@expensetracker.local',
+      monthlyIncome: 0,
+      salaryDay: 1,
+      dailyBudgetMode: 'dynamic' as const,
+      customDailyTarget: 0,
+      targetSavings: 0,
+      createdAt: new Date().toISOString()
+    };
+    monthlyIncome = user.monthlyIncome || 0;
     salaryDay = user.salaryDay || 1;
     dailyBudgetMode = user.dailyBudgetMode || 'dynamic';
     customDailyTarget = user.customDailyTarget || 0;
     targetSavings = user.targetSavings || 0;
-    userEmail = user.email;
-    userCreatedAt = user.createdAt;
+    userEmail = user.email || req.user?.email || 'user@expensetracker.local';
+    userCreatedAt = user.createdAt || new Date().toISOString();
     categories = fallbackStore.categories;
     paymentMethods = fallbackStore.paymentMethods;
     expenses = fallbackStore.expenses

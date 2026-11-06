@@ -14,7 +14,7 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, onAuthSuccess, dis
   const [tab, setTab] = useState<'login' | 'register'>('login');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [monthlyIncome, setMonthlyIncome] = useState('98000');
+  const [monthlyIncome, setMonthlyIncome] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -27,37 +27,29 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, onAuthSuccess, dis
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+
+    if (!email.trim() || !password) {
+      setError('Please provide both email and password.');
+      return;
+    }
+
     setLoading(true);
 
     try {
       if (tab === 'login') {
-        const res = await api.login(email || 'admin@expensetracker.local', password || 'Admin@123');
+        const res = await api.login(email.trim(), password);
         if (res.token) localStorage.setItem('token', res.token);
         onAuthSuccess(res.user);
         onClose();
       } else {
-        const res = await api.register(email, password, parseFloat(monthlyIncome) || 98000);
+        const income = parseFloat(monthlyIncome) || 0;
+        const res = await api.register(email.trim(), password, income);
         if (res.token) localStorage.setItem('token', res.token);
         onAuthSuccess(res.user);
         onClose();
       }
     } catch (err: any) {
       setError(err.message || 'Authentication failed');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleQuickDemo = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await api.login('admin@expensetracker.local', 'Admin@123');
-      if (res.token) localStorage.setItem('token', res.token);
-      onAuthSuccess(res.user);
-      onClose();
-    } catch (err: any) {
-      setError(err.message);
     } finally {
       setLoading(false);
     }
@@ -83,7 +75,7 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, onAuthSuccess, dis
             </div>
             <div>
               <h5 className="text-white fw-bold mb-0">
-                {tab === 'login' ? 'Sign In to FinTracker' : 'Create Account'}
+                {tab === 'login' ? 'Sign In to FinTracker' : 'Create New Account'}
               </h5>
               <span className="text-dim fs-8">Personal Expense & Debt Manager</span>
             </div>
@@ -96,10 +88,10 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, onAuthSuccess, dis
         </div>
 
         {/* iOS Segmented Control */}
-        <div className="ios-segmented mb-3">
+        <div className="ios-segmented-control mb-3">
           <button
             type="button"
-            className={`ios-segmented-item ${tab === 'login' ? 'active' : ''}`}
+            className={`ios-segment-btn ${tab === 'login' ? 'active' : ''}`}
             onClick={() => {
               setTab('login');
               setError(null);
@@ -109,7 +101,7 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, onAuthSuccess, dis
           </button>
           <button
             type="button"
-            className={`ios-segmented-item ${tab === 'register' ? 'active' : ''}`}
+            className={`ios-segment-btn ${tab === 'register' ? 'active' : ''}`}
             onClick={() => {
               setTab('register');
               setError(null);
@@ -136,10 +128,10 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, onAuthSuccess, dis
               <input
                 type="email"
                 className="ios-input"
-                placeholder={tab === 'login' ? 'admin@expensetracker.local' : 'you@example.com'}
+                placeholder="you@example.com"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
-                required={tab === 'register'}
+                required
               />
             </div>
           </div>
@@ -157,7 +149,7 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, onAuthSuccess, dis
                 placeholder="••••••••"
                 value={password}
                 onChange={e => setPassword(e.target.value)}
-                required={tab === 'register'}
+                required
               />
             </div>
           </div>
@@ -166,7 +158,7 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, onAuthSuccess, dis
           {tab === 'register' && (
             <div className="mb-3">
               <label className="text-dim fs-8 fw-bold text-uppercase mb-1 d-block">
-                Initial Monthly Income (₹)
+                Monthly Income / Inflow (₹)
               </label>
               <div className="ios-input-group d-flex align-items-center gap-2">
                 <span className="mono-font fw-bold text-success">₹</span>
@@ -175,7 +167,7 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, onAuthSuccess, dis
                   inputMode="decimal"
                   pattern="[0-9]*\.?[0-9]*"
                   className="ios-input mono-font"
-                  placeholder="98000"
+                  placeholder="e.g. 50000"
                   value={monthlyIncome}
                   onChange={e => {
                     const val = e.target.value;
@@ -187,7 +179,7 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, onAuthSuccess, dis
                 />
               </div>
               <span className="text-dim fs-8 mt-1 d-block">
-                Defaults to ₹98,000 for your daily/weekly target calculation.
+                Used to automatically calibrate your daily & weekly safe variable budget targets.
               </span>
             </div>
           )}
@@ -207,18 +199,6 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, onAuthSuccess, dis
             <ArrowRight size={18} />
           </button>
         </form>
-
-        {/* Quick Demo 1-Tap Login */}
-        <div className="text-center pt-2">
-          <button
-            type="button"
-            className="btn btn-sm btn-link text-dim text-decoration-none fs-8"
-            onClick={handleQuickDemo}
-            disabled={loading}
-          >
-            ⚡ Quick 1-Tap Sign In as Admin (₹98,000 Portfolio)
-          </button>
-        </div>
       </div>
     </div>
   );

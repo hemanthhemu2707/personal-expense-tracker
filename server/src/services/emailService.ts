@@ -259,7 +259,16 @@ export async function getUserMetrics(userId: number = 1): Promise<{
   loans: Loan[];
   expenses: Expense[];
 }> {
-  const userRecord = fallbackStore.users.find(u => u.id === userId) || fallbackStore.users[0];
+  const userRecord = fallbackStore.users.find(u => u.id === userId) || {
+    id: userId,
+    email: 'user@expensetracker.local',
+    monthlyIncome: 0,
+    salaryDay: 1,
+    dailyBudgetMode: 'dynamic' as const,
+    customDailyTarget: 0,
+    targetSavings: 0,
+    createdAt: new Date().toISOString()
+  };
   const user: User = {
     id: userRecord.id,
     email: userRecord.email,
