@@ -5,6 +5,14 @@ import { getLoans, getLoanById, logLoanRepayment, adjustLoanBalance, createLoan,
 import { getDashboardData } from '../controllers/dashboardController';
 import { getCategories, getPaymentMethods, createCategory, updateCategory, deleteCategory } from '../controllers/categoryController';
 import { exportExpensesCSV } from '../controllers/exportController';
+import {
+  getEmailConfig,
+  updateEmailConfig,
+  sendTestNotification,
+  getEmailLogsHandler,
+  getTemplatePreviewHandler,
+  triggerDailyDigestHandler
+} from '../controllers/notificationController';
 import { authMiddleware } from '../middleware/authMiddleware';
 import { getDbStatus } from '../config/db';
 
@@ -54,5 +62,13 @@ router.get('/payment-methods', getPaymentMethods);
 
 // Export
 router.get('/export/csv', authMiddleware, exportExpensesCSV);
+
+// Notifications & Email Automation
+router.get('/notifications/config', authMiddleware, getEmailConfig);
+router.put('/notifications/config', authMiddleware, updateEmailConfig);
+router.post('/notifications/test', authMiddleware, sendTestNotification);
+router.get('/notifications/logs', authMiddleware, getEmailLogsHandler);
+router.get('/notifications/preview/:type', authMiddleware, getTemplatePreviewHandler);
+router.post('/notifications/trigger-digest', authMiddleware, triggerDailyDigestHandler);
 
 export default router;

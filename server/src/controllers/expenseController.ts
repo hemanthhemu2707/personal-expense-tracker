@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { getPool, isDbActive, fallbackStore, sql } from '../config/db';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
 import { Expense } from '@expense-tracker/shared';
+import { triggerBudgetBreachAlert } from '../services/emailService';
 
 export async function getExpenses(req: AuthenticatedRequest, res: Response) {
   const userId = req.user?.id || 1;
@@ -196,6 +197,12 @@ export async function createExpense(req: AuthenticatedRequest, res: Response) {
   };
 
   fallbackStore.expenses.unshift(newExpense);
+
+  // Background email alert if budget breached
+  triggerBudgetBreachAlert(userId, newExpense).catch(err => {
+    console.warn('Background budget breach trigger warning:', err.message);
+  });
+
   return res.status(201).json(newExpense);
 }
 

@@ -11,7 +11,8 @@ import {
   ShieldCheck,
   Check,
   KeyRound,
-  Sliders
+  Sliders,
+  Bell
 } from 'lucide-react';
 
 interface Props {
@@ -22,6 +23,7 @@ interface Props {
   onUpdateIncome: (income: number) => Promise<void>;
   onOpenCategories: () => void;
   onOpenBudgetConfig?: () => void;
+  onOpenEmailConfig?: () => void;
   onLogout: () => void;
 }
 
@@ -33,6 +35,7 @@ export const ProfileModal: React.FC<Props> = ({
   onUpdateIncome,
   onOpenCategories,
   onOpenBudgetConfig,
+  onOpenEmailConfig,
   onLogout
 }) => {
   const [incomeVal, setIncomeVal] = useState(user.monthlyIncome.toString());
@@ -167,6 +170,27 @@ export const ProfileModal: React.FC<Props> = ({
             </div>
             <span className="text-dim fs-8">Configure ➔</span>
           </button>
+
+          {/* Email Notifications Button */}
+          {onOpenEmailConfig && (
+            <button
+              className="btn btn-outline-light w-100 text-start d-flex justify-content-between align-items-center p-3 rounded-4"
+              style={{ background: 'rgba(255, 255, 255, 0.03)' }}
+              onClick={() => {
+                onClose();
+                onOpenEmailConfig();
+              }}
+            >
+              <div className="d-flex align-items-center gap-2">
+                <Bell size={18} className="text-warning" />
+                <div>
+                  <span className="fw-semibold text-white d-block">Automated Email Alerts & Triggers</span>
+                  <span className="text-dim fs-8">Daily digests, breach warnings & SMTP</span>
+                </div>
+              </div>
+              <span className="text-dim fs-8">Configure ➔</span>
+            </button>
+          )}
 
           {/* Database Info */}
           <div

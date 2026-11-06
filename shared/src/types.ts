@@ -250,3 +250,46 @@ export interface AcknowledgeReceivedPaymentDTO {
   receiptNumber?: string;
   notes?: string;
 }
+
+export type EmailTriggerType =
+  | 'DAILY_DIGEST'
+  | 'BUDGET_BREACH'
+  | 'EMI_REMINDER'
+  | 'LENT_REPAYMENT_DUE'
+  | 'PAYMENT_ACKNOWLEDGEMENT';
+
+export interface EmailNotificationConfig {
+  enabled: boolean;
+  recipientEmail: string;
+  dailyDigestEnabled: boolean;
+  dailyDigestTime: string; // e.g. "21:00"
+  budgetBreachAlert: boolean;
+  emiReminders: boolean;
+  emiDaysBefore: number;
+  lentDueReminders: boolean;
+  paymentAcknowledgements: boolean;
+  
+  // Custom SMTP (optional)
+  smtpHost?: string;
+  smtpPort?: number;
+  smtpUser?: string;
+  smtpPassword?: string;
+  senderName?: string;
+}
+
+export interface EmailLogEntry {
+  id: string;
+  userId: number;
+  triggerType: EmailTriggerType;
+  recipient: string;
+  subject: string;
+  sentAt: string;
+  status: 'SENT' | 'SIMULATED' | 'FAILED';
+  previewHtml?: string;
+  errorMessage?: string;
+}
+
+export interface SendTestEmailDTO {
+  triggerType: EmailTriggerType;
+  targetEmail?: string;
+}

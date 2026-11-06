@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus, Database, ShieldCheck, Wallet, RefreshCw, WifiOff, User as UserIcon, Tag } from 'lucide-react';
+import { Plus, Database, ShieldCheck, Wallet, RefreshCw, WifiOff, User as UserIcon, Tag, Bell } from 'lucide-react';
 import { formatINR, User } from '@expense-tracker/shared';
 
 interface Props {
@@ -12,6 +12,7 @@ interface Props {
   offlineCount: number;
   onOpenProfile: () => void;
   onOpenCategories: () => void;
+  onOpenEmailConfig?: () => void;
 }
 
 export const Navbar: React.FC<Props> = ({
@@ -23,7 +24,8 @@ export const Navbar: React.FC<Props> = ({
   isOnline,
   offlineCount,
   onOpenProfile,
-  onOpenCategories
+  onOpenCategories,
+  onOpenEmailConfig
 }) => {
   const isMssql = dbStatus?.connected;
 
@@ -96,6 +98,18 @@ export const Navbar: React.FC<Props> = ({
             <Tag size={13} />
             <span>Categories</span>
           </button>
+
+          {/* Email Notifications Button */}
+          {onOpenEmailConfig && (
+            <button
+              className="btn btn-sm btn-outline-secondary d-flex align-items-center justify-content-center rounded-circle"
+              style={{ width: '34px', height: '34px' }}
+              onClick={onOpenEmailConfig}
+              title="Automated Email Alerts & Triggers"
+            >
+              <Bell size={14} className="text-warning" />
+            </button>
+          )}
 
           {/* Refresh Button */}
           <button

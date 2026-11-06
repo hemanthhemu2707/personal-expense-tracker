@@ -20,6 +20,7 @@ import { AuthModal } from './components/Auth/AuthModal';
 import { ProfileModal } from './components/Profile/ProfileModal';
 import { CategoryManageModal } from './components/Categories/CategoryManageModal';
 import { BudgetConfigModal } from './components/Budget/BudgetConfigModal';
+import { EmailConfigModal } from './components/Notifications/EmailConfigModal';
 import { ErrorBoundary } from './components/Common/ErrorBoundary';
 import {
   Plus,
@@ -49,6 +50,7 @@ export const App: React.FC = () => {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isCategoriesOpen, setIsCategoriesOpen] = useState(false);
   const [isBudgetConfigOpen, setIsBudgetConfigOpen] = useState(false);
+  const [isEmailConfigOpen, setIsEmailConfigOpen] = useState(false);
 
   // Connectivity
   const [isOnline, setIsOnline] = useState(navigator.onLine);
@@ -232,6 +234,7 @@ export const App: React.FC = () => {
         offlineCount={offlineCount}
         onOpenProfile={() => setIsProfileOpen(true)}
         onOpenCategories={() => setIsCategoriesOpen(true)}
+        onOpenEmailConfig={() => setIsEmailConfigOpen(true)}
       />
 
       <div className="container-fluid px-3 px-md-4">
@@ -463,6 +466,7 @@ export const App: React.FC = () => {
         onUpdateIncome={handleUpdateIncome}
         onOpenCategories={() => setIsCategoriesOpen(true)}
         onOpenBudgetConfig={() => setIsBudgetConfigOpen(true)}
+        onOpenEmailConfig={() => setIsEmailConfigOpen(true)}
         onLogout={handleLogout}
       />
 
@@ -473,6 +477,13 @@ export const App: React.FC = () => {
         user={data.user}
         metrics={data.metrics}
         onSave={handleUpdateBudgetConfig}
+      />
+
+      {/* Automated Email Notifications & Trigger Configuration */}
+      <EmailConfigModal
+        isOpen={isEmailConfigOpen}
+        onClose={() => setIsEmailConfigOpen(false)}
+        user={data.user}
       />
 
       {/* Login & Register Modal */}

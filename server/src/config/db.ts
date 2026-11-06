@@ -7,6 +7,7 @@ import sql from 'mssql';
 import fs from 'fs';
 import path from 'path';
 import { ENV } from './env';
+import { EmailNotificationConfig, EmailLogEntry } from '@expense-tracker/shared';
 
 export const dbConfig: sql.config = {
   server: ENV.DB_SERVER,
@@ -106,6 +107,8 @@ export interface FallbackStore {
     targetAmount: number;
     currentAmount: number;
   }>;
+  emailConfigs: Record<number, EmailNotificationConfig>;
+  emailLogs: EmailLogEntry[];
 }
 
 export const fallbackStore: FallbackStore = {
@@ -393,7 +396,22 @@ export const fallbackStore: FallbackStore = {
       targetAmount: 50000.0,
       currentAmount: 12000.0
     }
-  ]
+  ],
+  emailConfigs: {
+    1: {
+      enabled: true,
+      recipientEmail: 'admin@expensetracker.local',
+      dailyDigestEnabled: true,
+      dailyDigestTime: '21:00',
+      budgetBreachAlert: true,
+      emiReminders: true,
+      emiDaysBefore: 2,
+      lentDueReminders: true,
+      paymentAcknowledgements: true,
+      senderName: 'FinTracker Alerts'
+    }
+  },
+  emailLogs: []
 };
 
 // ============================================================================

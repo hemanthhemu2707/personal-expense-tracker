@@ -2,6 +2,7 @@ import { Response } from 'express';
 import { getPool, isDbActive, fallbackStore, sql } from '../config/db';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
 import { calculateAmortizationSchedule, Loan } from '@expense-tracker/shared';
+import { triggerPaymentAcknowledgement } from '../services/emailService';
 
 export async function getLoans(req: AuthenticatedRequest, res: Response) {
   const userId = req.user?.id || 1;
@@ -419,6 +420,11 @@ export async function acknowledgeReceivedPayment(req: AuthenticatedRequest, res:
   };
 
   fallbackStore.loanRepayments.unshift(repaymentRecord as any);
+
+  // Background email acknowledgement trigger
+  triggerPaymentAcknowledgement(userId, loanId, repaymentRecord).catch(err => {
+    console.warn('Background payment ack trigger warning:', err.message);
+  });
 
   return res.status(201).json({
     success: true,

@@ -105,6 +105,29 @@ BEGIN
     );
 END;
 
+IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'EmailNotificationConfigs')
+BEGIN
+    CREATE TABLE EmailNotificationConfigs (
+        Id INT IDENTITY(1,1) PRIMARY KEY,
+        UserId INT NOT NULL UNIQUE FOREIGN KEY REFERENCES Users(Id) ON DELETE CASCADE,
+        Enabled BIT NOT NULL DEFAULT 1,
+        RecipientEmail NVARCHAR(150) NOT NULL,
+        DailyDigestEnabled BIT NOT NULL DEFAULT 1,
+        DailyDigestTime NVARCHAR(10) NOT NULL DEFAULT '21:00',
+        BudgetBreachAlert BIT NOT NULL DEFAULT 1,
+        EmiReminders BIT NOT NULL DEFAULT 1,
+        EmiDaysBefore INT NOT NULL DEFAULT 2,
+        LentDueReminders BIT NOT NULL DEFAULT 1,
+        PaymentAcknowledgements BIT NOT NULL DEFAULT 1,
+        SmtpHost NVARCHAR(150) NULL,
+        SmtpPort INT NULL DEFAULT 587,
+        SmtpUser NVARCHAR(150) NULL,
+        SmtpPassword NVARCHAR(255) NULL,
+        SenderName NVARCHAR(100) NULL DEFAULT 'FinTracker Alerts',
+        UpdatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+    );
+END;
+
 -- ============================================================================
 -- PERFORMANCE INDEXES
 -- ============================================================================

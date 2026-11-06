@@ -12,7 +12,11 @@ import {
   LoanRepayment,
   ExpenseCategory,
   PaymentMethod,
-  User
+  User,
+  EmailNotificationConfig,
+  EmailLogEntry,
+  EmailTriggerType,
+  SendTestEmailDTO
 } from '@expense-tracker/shared';
 import { queueOfflineExpense, flushOfflineQueue, OfflinePendingExpense } from './offlineSync';
 
@@ -207,6 +211,31 @@ export const api = {
     request<any>(`/loans/${id}/acknowledge-payment`, {
       method: 'POST',
       body: JSON.stringify(dto)
+    }),
+
+  // Notifications & Email Automation
+  getNotificationConfig: () => request<EmailNotificationConfig>('/notifications/config'),
+
+  updateNotificationConfig: (dto: Partial<EmailNotificationConfig>) =>
+    request<{ message: string; config: EmailNotificationConfig }>('/notifications/config', {
+      method: 'PUT',
+      body: JSON.stringify(dto)
+    }),
+
+  sendTestNotification: (dto: SendTestEmailDTO) =>
+    request<{ message: string; log: EmailLogEntry }>('/notifications/test', {
+      method: 'POST',
+      body: JSON.stringify(dto)
+    }),
+
+  getNotificationLogs: () => request<EmailLogEntry[]>('/notifications/logs'),
+
+  getTemplatePreview: (type: EmailTriggerType) =>
+    request<{ subject: string; html: string }>(`/notifications/preview/${type}`),
+
+  triggerDailyDigest: () =>
+    request<{ message: string; log: EmailLogEntry }>('/notifications/trigger-digest', {
+      method: 'POST'
     }),
 
   // Offline queue trigger
