@@ -1,5 +1,26 @@
 import React, { useState, useMemo } from 'react';
-import { Expense, ExpenseCategory, PaymentMethod, formatINR, formatDateIndian } from '@expense-tracker/shared';
+import {
+  Expense,
+  ExpenseCategory,
+  PaymentMethod,
+  BankAccount,
+  formatINR,
+  formatDateIndian
+} from '@expense-tracker/shared';
+import 'chart.js/auto';
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  PointElement,
+  LineElement,
+  ArcElement,
+  Title,
+  Tooltip,
+  Legend
+} from 'chart.js';
+import { Bar, Doughnut } from 'react-chartjs-2';
 import {
   Search,
   Filter,
@@ -11,34 +32,127 @@ import {
   CreditCard,
   Tag,
   ArrowUpDown,
-  Pencil
+  Pencil,
+  BarChart3,
+  PieChart,
+  TrendingDown,
+  TrendingUp,
+  Sparkles,
+  Zap,
+  ArrowRight,
+  Layers,
+  Landmark,
+  Wallet,
+  Clock,
+  ListFilter,
+  Eye,
+  SlidersHorizontal,
+  RotateCcw
 } from 'lucide-react';
 import { exportToCSV, exportToExcel, exportToPDF } from '../../services/exportService';
+
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  PointElement,
+  LineElement,
+  ArcElement,
+  Title,
+  Tooltip,
+  Legend
+);
 
 interface Props {
   expenses: Expense[];
   categories: ExpenseCategory[];
   paymentMethods: PaymentMethod[];
+  bankAccounts?: BankAccount[];
   onDelete: (id: number) => Promise<void>;
   onEdit?: (expense: Expense) => void;
   onRefresh: () => void;
 }
 
+const CATEGORY_COLORS = [
+  '#10b981', // Emerald
+  '#38bdf8', // Sky Blue
+  '#818cf8', // Indigo
+  '#f59e0b', // Amber
+  '#f43f5e', // Rose
+  '#a855f7', // Purple
+  '#06b6d4', // Cyan
+  '#ec4899', // Pink
+  '#84cc16', // Lime
+  '#64748b'  // Slate
+];
+
 export const TransactionHistoryView: React.FC<Props> = ({
   expenses,
   categories,
   paymentMethods,
+  bankAccounts = [],
   onDelete,
   onEdit,
   onRefresh
 }) => {
+  // Filter & Search states
   const [search, setSearch] = useState('');
   const [selectedCat, setSelectedCat] = useState<string>('all');
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<string>('all');
+  const [selectedBank, setSelectedBank] = useState<string>('all');
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
+  const [minAmount, setMinAmount] = useState<number>(0);
   const [sortBy, setSortBy] = useState<'date' | 'amount'>('date');
   const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
+  const [activePreset, setActivePreset] = useState<string>('all');
+
+  // UI View toggles
+  const [viewMode, setViewMode] = useState<'hybrid' | 'charts' | 'ledger'>('hybrid');
+  const [groupByDate, setGroupByDate] = useState<boolean>(false);
+
+  // Quick Preset Handlers
+  const applyPreset = (preset: 'all' | 'today' | '7days' | 'thisMonth' | 'highTicket') => {
+    setActivePreset(preset);
+    const today = new Date();
+    const pad = (n: number) => n.toString().padStart(2, '0');
+    const todayStr = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+
+    if (preset === 'all') {
+      setStartDate('');
+      setEndDate('');
+      setSelectedCat('all');
+      setSelectedPaymentMethod('all');
+      setSelectedBank('all');
+      setSearch('');
+      setMinAmount(0);
+    } else if (preset === 'today') {
+      setStartDate(todayStr);
+      setEndDate(todayStr);
+      setMinAmount(0);
+    } else if (preset === '7days') {
+      const d7 = new Date();
+      d7.setDate(d7.getDate() - 7);
+      const d7Str = `${d7.getFullYear()}-${pad(d7.getMonth() + 1)}-${pad(d7.getDate())}`;
+      setStartDate(d7Str);
+      setEndDate(todayStr);
+      setMinAmount(0);
+    } else if (preset === 'thisMonth') {
+      const mStart = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-01`;
+      setStartDate(mStart);
+      setEndDate(todayStr);
+      setMinAmount(0);
+    } else if (preset === 'highTicket') {
+      setStartDate('');
+      setEndDate('');
+      setMinAmount(500);
+    }
+  };
+
+  // Reset all filters
+  const resetFilters = () => {
+    applyPreset('all');
+  };
 
   // Filtered and sorted expenses
   const filteredExpenses = useMemo(() => {
@@ -47,13 +161,19 @@ export const TransactionHistoryView: React.FC<Props> = ({
         if (!e.isActive) return false;
         if (selectedCat !== 'all' && e.categoryId !== parseInt(selectedCat, 10)) return false;
         if (selectedPaymentMethod !== 'all' && e.paymentMethodId !== parseInt(selectedPaymentMethod, 10)) return false;
+        if (selectedBank !== 'all') {
+          const bName = e.bankName || '';
+          if (bName.toLowerCase() !== selectedBank.toLowerCase()) return false;
+        }
         if (startDate && e.expenseDate < startDate) return false;
         if (endDate && e.expenseDate > endDate) return false;
+        if (minAmount > 0 && Number(e.amount) < minAmount) return false;
         if (search) {
           const s = search.toLowerCase();
           const descMatch = (e.description || '').toLowerCase().includes(s);
           const catMatch = (e.categoryName || '').toLowerCase().includes(s);
-          if (!descMatch && !catMatch) return false;
+          const bankMatch = (e.bankName || '').toLowerCase().includes(s);
+          if (!descMatch && !catMatch && !bankMatch) return false;
         }
         return true;
       })
@@ -66,275 +186,1110 @@ export const TransactionHistoryView: React.FC<Props> = ({
           return sortOrder === 'desc' ? b.amount - a.amount : a.amount - b.amount;
         }
       });
-  }, [expenses, selectedCat, selectedPaymentMethod, startDate, endDate, search, sortBy, sortOrder]);
+  }, [
+    expenses,
+    selectedCat,
+    selectedPaymentMethod,
+    selectedBank,
+    startDate,
+    endDate,
+    minAmount,
+    search,
+    sortBy,
+    sortOrder
+  ]);
 
+  // Analytical Metrics Computations
   const totalFilteredAmount = useMemo(() => {
     return filteredExpenses.reduce((sum, e) => sum + Number(e.amount), 0);
   }, [filteredExpenses]);
 
+  const txCount = filteredExpenses.length;
+  const avgTicket = txCount > 0 ? Math.round(totalFilteredAmount / txCount) : 0;
+
+  const uniqueDates = useMemo(() => {
+    return Array.from(new Set(filteredExpenses.map(e => e.expenseDate)));
+  }, [filteredExpenses]);
+
+  const activeDaysCount = Math.max(1, uniqueDates.length);
+  const avgDailySpend = Math.round(totalFilteredAmount / activeDaysCount);
+
+  const maxExpense = useMemo(() => {
+    if (filteredExpenses.length === 0) return null;
+    return filteredExpenses.reduce((max, e) => (Number(e.amount) > Number(max.amount) ? e : max), filteredExpenses[0]);
+  }, [filteredExpenses]);
+
+  // Category Distribution & Aggregates
+  const categoryStats = useMemo(() => {
+    const map = new Map<number, { id: number; name: string; icon: string; amount: number; count: number }>();
+    filteredExpenses.forEach(e => {
+      const cur = map.get(e.categoryId) || {
+        id: e.categoryId,
+        name: e.categoryName || 'Other',
+        icon: e.categoryIcon || '📦',
+        amount: 0,
+        count: 0
+      };
+      cur.amount += Number(e.amount);
+      cur.count += 1;
+      map.set(e.categoryId, cur);
+    });
+
+    return Array.from(map.values())
+      .sort((a, b) => b.amount - a.amount)
+      .map((item, index) => ({
+        ...item,
+        color: CATEGORY_COLORS[index % CATEGORY_COLORS.length],
+        percentage: totalFilteredAmount > 0 ? Math.round((item.amount / totalFilteredAmount) * 100) : 0
+      }));
+  }, [filteredExpenses, totalFilteredAmount]);
+
+  const topCategory = categoryStats[0] || null;
+
+  // Payment Mode Aggregates
+  const paymentMethodStats = useMemo(() => {
+    const map = new Map<number, { id: number; name: string; amount: number; count: number }>();
+    filteredExpenses.forEach(e => {
+      const cur = map.get(e.paymentMethodId) || {
+        id: e.paymentMethodId,
+        name: e.paymentMethodName || 'UPI',
+        amount: 0,
+        count: 0
+      };
+      cur.amount += Number(e.amount);
+      cur.count += 1;
+      map.set(e.paymentMethodId, cur);
+    });
+
+    return Array.from(map.values())
+      .sort((a, b) => b.amount - a.amount)
+      .map(item => ({
+        ...item,
+        percentage: totalFilteredAmount > 0 ? Math.round((item.amount / totalFilteredAmount) * 100) : 0
+      }));
+  }, [filteredExpenses, totalFilteredAmount]);
+
+  const topPaymentMethod = paymentMethodStats[0] || null;
+
+  // Bank Account Aggregates
+  const bankStats = useMemo(() => {
+    const map = new Map<string, { name: string; amount: number; count: number }>();
+    filteredExpenses.forEach(e => {
+      const bName = e.bankName || 'Direct / Unassigned';
+      const cur = map.get(bName) || { name: bName, amount: 0, count: 0 };
+      cur.amount += Number(e.amount);
+      cur.count += 1;
+      map.set(bName, cur);
+    });
+
+    return Array.from(map.values())
+      .sort((a, b) => b.amount - a.amount)
+      .map(item => ({
+        ...item,
+        percentage: totalFilteredAmount > 0 ? Math.round((item.amount / totalFilteredAmount) * 100) : 0
+      }));
+  }, [filteredExpenses, totalFilteredAmount]);
+
+  // Chronological Daily Trend Data for Chart
+  const chronologicalDailyData = useMemo(() => {
+    const dayMap = new Map<string, { date: string; amount: number; count: number }>();
+    filteredExpenses.forEach(e => {
+      const cur = dayMap.get(e.expenseDate) || { date: e.expenseDate, amount: 0, count: 0 };
+      cur.amount += Number(e.amount);
+      cur.count += 1;
+      dayMap.set(e.expenseDate, cur);
+    });
+
+    return Array.from(dayMap.values()).sort((a, b) => a.date.localeCompare(b.date));
+  }, [filteredExpenses]);
+
+  // Date Grouped Expenses
+  const groupedExpenses = useMemo(() => {
+    if (!groupByDate) return [];
+    const groups: { date: string; total: number; items: Expense[] }[] = [];
+    const groupMap = new Map<string, { total: number; items: Expense[] }>();
+
+    filteredExpenses.forEach(exp => {
+      const cur = groupMap.get(exp.expenseDate) || { total: 0, items: [] };
+      cur.total += Number(exp.amount);
+      cur.items.push(exp);
+      groupMap.set(exp.expenseDate, cur);
+    });
+
+    // Sort descending by date
+    const sortedKeys = Array.from(groupMap.keys()).sort((a, b) => b.localeCompare(a));
+    sortedKeys.forEach(date => {
+      const grp = groupMap.get(date)!;
+      groups.push({ date, total: grp.total, items: grp.items });
+    });
+
+    return groups;
+  }, [filteredExpenses, groupByDate]);
+
+  // Chart 1: Daily Velocity Trend Chart Data & Options
+  const trendChartData = {
+    labels: chronologicalDailyData.map(d => {
+      const parts = d.date.split('-');
+      if (parts.length === 3) {
+        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const mIdx = parseInt(parts[1], 10) - 1;
+        return `${parseInt(parts[2], 10)} ${monthNames[mIdx] || ''}`;
+      }
+      return d.date;
+    }),
+    datasets: [
+      {
+        type: 'bar' as const,
+        label: 'Daily Outflow (₹)',
+        data: chronologicalDailyData.map(d => d.amount),
+        backgroundColor: 'rgba(16, 185, 129, 0.75)',
+        hoverBackgroundColor: '#10b981',
+        borderRadius: 6,
+        borderSkipped: false
+      }
+    ]
+  };
+
+  const trendChartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: 'rgba(15, 23, 42, 0.95)',
+        titleColor: '#f8fafc',
+        bodyColor: '#38bdf8',
+        borderColor: 'rgba(255, 255, 255, 0.1)',
+        borderWidth: 1,
+        padding: 10,
+        boxPadding: 4,
+        callbacks: {
+          label: (ctx: any) => `Spent: ₹${Number(ctx.raw).toLocaleString('en-IN')}`
+        }
+      }
+    },
+    scales: {
+      x: {
+        grid: { display: false },
+        ticks: { color: '#94a3b8', font: { size: 10 } }
+      },
+      y: {
+        grid: { color: 'rgba(255, 255, 255, 0.05)' },
+        ticks: {
+          color: '#94a3b8',
+          font: { size: 10 },
+          callback: (value: any) => `₹${value >= 1000 ? `${(value / 1000).toFixed(0)}k` : value}`
+        }
+      }
+    }
+  };
+
+  // Chart 2: Category Distribution Doughnut Chart Data & Options
+  const categoryChartData = {
+    labels: categoryStats.map(c => `${c.icon} ${c.name}`),
+    datasets: [
+      {
+        data: categoryStats.map(c => c.amount),
+        backgroundColor: categoryStats.map(c => c.color),
+        borderColor: '#0b1120',
+        borderWidth: 2,
+        hoverOffset: 6
+      }
+    ]
+  };
+
+  const categoryChartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    cutout: '72%',
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: 'rgba(15, 23, 42, 0.95)',
+        titleColor: '#f8fafc',
+        bodyColor: '#10b981',
+        borderColor: 'rgba(255, 255, 255, 0.1)',
+        borderWidth: 1,
+        padding: 10,
+        callbacks: {
+          label: (ctx: any) => {
+            const val = Number(ctx.raw);
+            const pct = totalFilteredAmount > 0 ? Math.round((val / totalFilteredAmount) * 100) : 0;
+            return `₹${val.toLocaleString('en-IN')} (${pct}%)`;
+          }
+        }
+      }
+    }
+  };
+
   return (
-    <div className="glass-card p-3 p-xl-4 mb-4">
-      {/* Header & Export Bar */}
-      <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
-        <div>
-          <h5 className="text-white fw-bold mb-0">Expense Ledger & Transaction History</h5>
-          <span className="text-dim fs-8">
-            Showing {filteredExpenses.length} entries — Total: {formatINR(totalFilteredAmount)}
-          </span>
+    <div className="d-flex flex-column gap-3 mb-4">
+      {/* 1. TOP ANALYTICAL HERO HEADER */}
+      <div
+        className="glass-card p-3 p-md-4 rounded-4 position-relative overflow-hidden"
+        style={{
+          background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.9) 0%, rgba(13, 20, 36, 0.95) 100%)',
+          border: '1px solid rgba(255, 255, 255, 0.08)'
+        }}
+      >
+        <div className="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3 mb-3">
+          <div>
+            <div className="d-flex align-items-center gap-2 mb-1">
+              <span className="badge-soft badge-soft-success fs-9 px-2.5 py-1 text-uppercase fw-bold letter-spacing-1">
+                <BarChart3 size={12} className="me-1" /> Analytical Expense Ledger
+              </span>
+              <span className="badge-soft badge-soft-light text-dim fs-9">
+                {txCount} records
+              </span>
+            </div>
+            <h4 className="text-white fw-bold mb-0">Financial Ledger & Outflow Insights</h4>
+            <div className="text-dim fs-8 mt-1">
+              Deep analytical breakdown of categorized spending, transaction velocity & payment channels.
+            </div>
+          </div>
+
+          {/* Quick View Mode Switcher & Export */}
+          <div className="d-flex flex-wrap align-items-center gap-2">
+            {/* View Mode Switcher */}
+            <div
+              className="p-1 rounded-3 d-flex align-items-center"
+              style={{ background: 'rgba(255, 255, 255, 0.06)', border: '1px solid rgba(255, 255, 255, 0.1)' }}
+            >
+              <button
+                type="button"
+                className={`btn btn-sm px-2.5 py-1 rounded-2 fs-8 fw-semibold d-flex align-items-center gap-1 ${
+                  viewMode === 'hybrid' ? 'btn-success text-white shadow-sm' : 'text-dim text-hover-white'
+                }`}
+                onClick={() => setViewMode('hybrid')}
+              >
+                <Layers size={13} />
+                <span>Analytical</span>
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm px-2.5 py-1 rounded-2 fs-8 fw-semibold d-flex align-items-center gap-1 ${
+                  viewMode === 'charts' ? 'btn-success text-white shadow-sm' : 'text-dim text-hover-white'
+                }`}
+                onClick={() => setViewMode('charts')}
+              >
+                <PieChart size={13} />
+                <span>Charts Focus</span>
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm px-2.5 py-1 rounded-2 fs-8 fw-semibold d-flex align-items-center gap-1 ${
+                  viewMode === 'ledger' ? 'btn-success text-white shadow-sm' : 'text-dim text-hover-white'
+                }`}
+                onClick={() => setViewMode('ledger')}
+              >
+                <ListFilter size={13} />
+                <span>Ledger Only</span>
+              </button>
+            </div>
+
+            {/* Export Suite */}
+            <div className="d-flex align-items-center gap-1">
+              <button
+                className="btn btn-sm btn-outline-light d-flex align-items-center gap-1 px-2.5 py-1 fs-8"
+                onClick={() => exportToCSV(filteredExpenses)}
+                title="Download CSV"
+              >
+                <Download size={13} /> CSV
+              </button>
+              <button
+                className="btn btn-sm btn-outline-success d-flex align-items-center gap-1 px-2.5 py-1 fs-8"
+                onClick={() => exportToExcel(filteredExpenses)}
+                title="Download Excel"
+              >
+                <FileSpreadsheet size={13} /> Excel
+              </button>
+              <button
+                className="btn btn-sm btn-outline-danger d-flex align-items-center gap-1 px-2.5 py-1 fs-8"
+                onClick={() => exportToPDF(filteredExpenses)}
+                title="Download PDF"
+              >
+                <FileText size={13} /> PDF
+              </button>
+            </div>
+          </div>
         </div>
 
-        {/* Export Buttons */}
-        <div className="d-flex align-items-center gap-2">
-          <button
-            className="btn btn-sm btn-outline-light d-flex align-items-center gap-1"
-            onClick={() => exportToCSV(filteredExpenses)}
-            title="Download CSV"
-          >
-            <Download size={14} /> CSV
-          </button>
-          <button
-            className="btn btn-sm btn-outline-success d-flex align-items-center gap-1"
-            onClick={() => exportToExcel(filteredExpenses)}
-            title="Download Excel"
-          >
-            <FileSpreadsheet size={14} /> Excel
-          </button>
-          <button
-            className="btn btn-sm btn-outline-danger d-flex align-items-center gap-1"
-            onClick={() => exportToPDF(filteredExpenses)}
-            title="Download PDF"
-          >
-            <FileText size={14} /> PDF
-          </button>
+        {/* 2. DYNAMIC ANALYTICAL KPI METRIC TILES */}
+        <div className="row g-2 pt-2 border-top border-white border-opacity-10">
+          {/* Tile 1: Total Outflow */}
+          <div className="col-6 col-lg-3">
+            <div
+              className="p-3 rounded-3 h-100 position-relative overflow-hidden"
+              style={{
+                background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(5, 150, 105, 0.04) 100%)',
+                border: '1px solid rgba(16, 185, 129, 0.25)'
+              }}
+            >
+              <div className="d-flex align-items-center justify-content-between text-emerald fs-8 fw-semibold mb-1">
+                <span>Total Outflow</span>
+                <Sparkles size={14} />
+              </div>
+              <div className="mono-font fw-bold fs-5 text-white">
+                {formatINR(totalFilteredAmount)}
+              </div>
+              <div className="fs-9 text-dim mt-1">
+                Across {txCount} logged transactions
+              </div>
+            </div>
+          </div>
+
+          {/* Tile 2: Spending Velocity / Avg Daily */}
+          <div className="col-6 col-lg-3">
+            <div
+              className="p-3 rounded-3 h-100 position-relative overflow-hidden"
+              style={{
+                background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.12) 0%, rgba(2, 132, 199, 0.04) 100%)',
+                border: '1px solid rgba(56, 189, 248, 0.25)'
+              }}
+            >
+              <div className="d-flex align-items-center justify-content-between text-info fs-8 fw-semibold mb-1">
+                <span>Velocity / Day</span>
+                <Clock size={14} />
+              </div>
+              <div className="mono-font fw-bold fs-5 text-white">
+                {formatINR(avgDailySpend)}
+              </div>
+              <div className="fs-9 text-dim mt-1">
+                Avg: {formatINR(avgTicket)} / txn ({activeDaysCount} active days)
+              </div>
+            </div>
+          </div>
+
+          {/* Tile 3: Top Category Driver */}
+          <div className="col-6 col-lg-3">
+            <div
+              className="p-3 rounded-3 h-100 position-relative overflow-hidden"
+              style={{
+                background: 'linear-gradient(135deg, rgba(129, 140, 248, 0.12) 0%, rgba(99, 102, 241, 0.04) 100%)',
+                border: '1px solid rgba(129, 140, 248, 0.25)'
+              }}
+            >
+              <div className="d-flex align-items-center justify-content-between text-indigo fs-8 fw-semibold mb-1">
+                <span>Top Category Driver</span>
+                <Tag size={14} />
+              </div>
+              {topCategory ? (
+                <>
+                  <div className="mono-font fw-bold fs-5 text-white text-truncate">
+                    {topCategory.icon} {topCategory.name}
+                  </div>
+                  <div className="fs-9 text-dim mt-1">
+                    {formatINR(topCategory.amount)} ({topCategory.percentage}% of outflow)
+                  </div>
+                </>
+              ) : (
+                <div className="fs-8 text-dim mt-2">No records</div>
+              )}
+            </div>
+          </div>
+
+          {/* Tile 4: Dominant Account / Peak Ticket */}
+          <div className="col-6 col-lg-3">
+            <div
+              className="p-3 rounded-3 h-100 position-relative overflow-hidden"
+              style={{
+                background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.12) 0%, rgba(217, 119, 6, 0.04) 100%)',
+                border: '1px solid rgba(245, 158, 11, 0.25)'
+              }}
+            >
+              <div className="d-flex align-items-center justify-content-between text-warning fs-8 fw-semibold mb-1">
+                <span>Peak Transaction</span>
+                <Zap size={14} />
+              </div>
+              {maxExpense ? (
+                <>
+                  <div className="mono-font fw-bold fs-5 text-white">
+                    {formatINR(maxExpense.amount)}
+                  </div>
+                  <div className="fs-9 text-dim mt-1 text-truncate">
+                    {maxExpense.categoryIcon || '📦'} {maxExpense.description || maxExpense.categoryName} ({formatDateIndian(maxExpense.expenseDate)})
+                  </div>
+                </>
+              ) : (
+                <div className="fs-8 text-dim mt-2">No records</div>
+              )}
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Filter Controls Bar */}
-      <div className="row g-2 mb-3">
-        {/* Search */}
-        <div className="col-12 col-md-4">
-          <div className="position-relative">
-            <Search size={16} className="position-absolute text-dim" style={{ left: '12px', top: '12px' }} />
+      {/* 3. QUICK ANALYTICS PRESETS & FILTER BAR */}
+      <div
+        className="glass-card p-3 rounded-4"
+        style={{
+          background: 'rgba(15, 23, 42, 0.75)',
+          border: '1px solid rgba(255, 255, 255, 0.08)'
+        }}
+      >
+        {/* Preset Chips */}
+        <div className="d-flex align-items-center gap-1.5 overflow-x-auto pb-2 mb-3 scrollbar-none">
+          <span className="text-dim fs-8 fw-semibold me-1 d-flex align-items-center gap-1 text-nowrap">
+            <ListFilter size={13} /> Quick Filter:
+          </span>
+          <button
+            type="button"
+            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap ${activePreset === 'all' ? 'active' : ''}`}
+            onClick={() => applyPreset('all')}
+          >
+            All Records ({expenses.length})
+          </button>
+          <button
+            type="button"
+            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap ${activePreset === 'today' ? 'active' : ''}`}
+            onClick={() => applyPreset('today')}
+          >
+            Today
+          </button>
+          <button
+            type="button"
+            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap ${activePreset === '7days' ? 'active' : ''}`}
+            onClick={() => applyPreset('7days')}
+          >
+            Last 7 Days
+          </button>
+          <button
+            type="button"
+            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap ${activePreset === 'thisMonth' ? 'active' : ''}`}
+            onClick={() => applyPreset('thisMonth')}
+          >
+            This Month
+          </button>
+          <button
+            type="button"
+            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap ${activePreset === 'highTicket' ? 'active' : ''}`}
+            onClick={() => applyPreset('highTicket')}
+          >
+            💎 High Ticket (≥₹500)
+          </button>
+
+          {(search || selectedCat !== 'all' || selectedPaymentMethod !== 'all' || selectedBank !== 'all' || startDate || endDate || minAmount > 0) && (
+            <button
+              type="button"
+              className="btn btn-sm btn-link text-dim text-hover-danger p-0 ms-auto fs-8 text-nowrap d-flex align-items-center gap-1"
+              onClick={resetFilters}
+            >
+              <RotateCcw size={12} /> Reset Filters
+            </button>
+          )}
+        </div>
+
+        {/* Detailed Filter Inputs */}
+        <div className="row g-2">
+          {/* Search Box */}
+          <div className="col-12 col-md-4">
+            <div className="position-relative">
+              <Search size={15} className="position-absolute text-dim" style={{ left: '12px', top: '11px' }} />
+              <input
+                type="text"
+                className="form-control form-control-sm form-control-custom ps-5"
+                placeholder="Search notes, category, bank..."
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+              />
+            </div>
+          </div>
+
+          {/* Category Dropdown */}
+          <div className="col-6 col-md-2">
+            <select
+              className="form-select form-select-sm form-control-custom"
+              value={selectedCat}
+              onChange={e => {
+                setSelectedCat(e.target.value);
+                setActivePreset('custom');
+              }}
+            >
+              <option value="all">All Categories</option>
+              {categories.map(c => (
+                <option key={c.id} value={c.id}>
+                  {c.icon} {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Payment Method Dropdown */}
+          <div className="col-6 col-md-2">
+            <select
+              className="form-select form-select-sm form-control-custom"
+              value={selectedPaymentMethod}
+              onChange={e => {
+                setSelectedPaymentMethod(e.target.value);
+                setActivePreset('custom');
+              }}
+            >
+              <option value="all">All Modes</option>
+              {paymentMethods.map(p => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Bank Account Filter */}
+          <div className="col-6 col-md-2">
+            <select
+              className="form-select form-select-sm form-control-custom"
+              value={selectedBank}
+              onChange={e => {
+                setSelectedBank(e.target.value);
+                setActivePreset('custom');
+              }}
+            >
+              <option value="all">All Accounts</option>
+              {bankAccounts.map(b => (
+                <option key={b.id} value={b.bankName}>
+                  {b.bankName}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Date Picker Start/End */}
+          <div className="col-6 col-md-2 d-flex align-items-center gap-1">
             <input
-              type="text"
-              className="form-control form-control-sm form-control-custom ps-5"
-              placeholder="Search description or category..."
-              value={search}
-              onChange={e => setSearch(e.target.value)}
+              type="date"
+              className="form-control form-control-sm form-control-custom mono-font"
+              style={{ colorScheme: 'dark' }}
+              value={startDate}
+              onChange={e => {
+                setStartDate(e.target.value);
+                setActivePreset('custom');
+              }}
+              title="From Date"
+            />
+            <input
+              type="date"
+              className="form-control form-control-sm form-control-custom mono-font"
+              style={{ colorScheme: 'dark' }}
+              value={endDate}
+              onChange={e => {
+                setEndDate(e.target.value);
+                setActivePreset('custom');
+              }}
+              title="To Date"
             />
           </div>
         </div>
-
-        {/* Category Filter */}
-        <div className="col-6 col-md-2">
-          <select
-            className="form-select form-select-sm form-control-custom"
-            value={selectedCat}
-            onChange={e => setSelectedCat(e.target.value)}
-          >
-            <option value="all">All Categories</option>
-            {categories.map(c => (
-              <option key={c.id} value={c.id}>
-                {c.icon} {c.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Payment Method Filter */}
-        <div className="col-6 col-md-2">
-          <select
-            className="form-select form-select-sm form-control-custom"
-            value={selectedPaymentMethod}
-            onChange={e => setSelectedPaymentMethod(e.target.value)}
-          >
-            <option value="all">All Payment Modes</option>
-            {paymentMethods.map(p => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        {/* Date Range Start */}
-        <div className="col-6 col-md-2">
-          <input
-            type="date"
-            className="form-control form-control-sm form-control-custom"
-            style={{ colorScheme: 'dark' }}
-            value={startDate}
-            onChange={e => setStartDate(e.target.value)}
-            placeholder="From Date"
-          />
-        </div>
-
-        {/* Date Range End */}
-        <div className="col-6 col-md-2">
-          <input
-            type="date"
-            className="form-control form-control-sm form-control-custom"
-            style={{ colorScheme: 'dark' }}
-            value={endDate}
-            onChange={e => setEndDate(e.target.value)}
-            placeholder="To Date"
-          />
-        </div>
       </div>
 
-      {/* Mobile Card View (d-md-none) */}
-      <div className="d-md-none d-flex flex-column gap-2 mb-3">
-        {filteredExpenses.length > 0 ? (
-          filteredExpenses.map(exp => (
+      {/* 4. VISUAL CHARTING SUITE (Rendered in Hybrid and Charts Focus modes) */}
+      {(viewMode === 'hybrid' || viewMode === 'charts') && (
+        <div className="row g-3">
+          {/* Chart 1: Daily Outflow Velocity & Trend */}
+          <div className={viewMode === 'charts' ? 'col-12 col-lg-7' : 'col-12 col-lg-7'}>
             <div
-              key={exp.id}
-              className="p-3 rounded-3"
+              className="glass-card p-3 p-md-4 rounded-4 h-100"
               style={{
-                background: 'rgba(255, 255, 255, 0.03)',
+                background: 'rgba(15, 23, 42, 0.75)',
                 border: '1px solid rgba(255, 255, 255, 0.08)'
               }}
             >
-              <div className="d-flex align-items-center justify-content-between mb-2">
+              <div className="d-flex align-items-center justify-content-between mb-3">
                 <div className="d-flex align-items-center gap-2">
-                  <span className="badge-soft badge-soft-info fs-8">
-                    {exp.categoryIcon || '📦'} {exp.categoryName || 'Other'}
-                  </span>
-                  <span className="badge-soft badge-soft-light text-dim fs-9">
-                    {exp.paymentMethodName || 'UPI'}
-                  </span>
+                  <div
+                    className="rounded-3 d-flex align-items-center justify-content-center"
+                    style={{ width: '32px', height: '32px', background: 'rgba(16, 185, 129, 0.15)', color: '#10b981' }}
+                  >
+                    <TrendingDown size={16} />
+                  </div>
+                  <div>
+                    <h6 className="text-white fw-bold mb-0">Daily Outflow Velocity</h6>
+                    <span className="text-dim fs-9">Chronological spending trend across ledger</span>
+                  </div>
                 </div>
-                <div className="mono-font fw-bold fs-7 text-white">
-                  {formatINR(exp.amount)}
-                </div>
+                <span className="badge-soft badge-soft-success fs-9 mono-font">
+                  {chronologicalDailyData.length} Active Days
+                </span>
               </div>
 
-              {exp.description && (
-                <div className="text-light fs-8 mb-2" style={{ wordBreak: 'break-word' }}>
-                  {exp.description}
+              {chronologicalDailyData.length > 0 ? (
+                <div style={{ height: '220px' }}>
+                  <Bar data={trendChartData as any} options={trendChartOptions as any} />
+                </div>
+              ) : (
+                <div className="d-flex flex-column align-items-center justify-content-center py-5 text-dim fs-8">
+                  <BarChart3 size={32} className="mb-2 opacity-50" />
+                  No outflow recorded in selected filter range.
                 </div>
               )}
+            </div>
+          </div>
 
-              <div className="d-flex align-items-center justify-content-between pt-2 border-top border-secondary border-opacity-10">
-                <span className="mono-font fs-9 text-dim">
-                  {formatDateIndian(exp.expenseDate)}
-                </span>
+          {/* Chart 2: Category Distribution Doughnut & Progress List */}
+          <div className={viewMode === 'charts' ? 'col-12 col-lg-5' : 'col-12 col-lg-5'}>
+            <div
+              className="glass-card p-3 p-md-4 rounded-4 h-100"
+              style={{
+                background: 'rgba(15, 23, 42, 0.75)',
+                border: '1px solid rgba(255, 255, 255, 0.08)'
+              }}
+            >
+              <div className="d-flex align-items-center justify-content-between mb-3">
                 <div className="d-flex align-items-center gap-2">
-                  {onEdit && (
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-link text-info p-1"
-                      onClick={() => onEdit(exp)}
-                      title="Edit expense"
-                    >
-                      <Pencil size={15} />
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-link text-dim text-hover-danger p-1"
-                    onClick={() => onDelete(exp.id)}
-                    title="Delete expense"
+                  <div
+                    className="rounded-3 d-flex align-items-center justify-content-center"
+                    style={{ width: '32px', height: '32px', background: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8' }}
                   >
-                    <Trash2 size={15} />
-                  </button>
+                    <PieChart size={16} />
+                  </div>
+                  <div>
+                    <h6 className="text-white fw-bold mb-0">Category Breakdown</h6>
+                    <span className="text-dim fs-9">Relative share of total outflow</span>
+                  </div>
+                </div>
+                <span className="badge-soft badge-soft-info fs-9">
+                  {categoryStats.length} Categories
+                </span>
+              </div>
+
+              {categoryStats.length > 0 ? (
+                <div className="row g-2 align-items-center">
+                  <div className="col-12 col-sm-5 d-flex justify-content-center">
+                    <div style={{ width: '150px', height: '150px', position: 'relative' }}>
+                      <Doughnut data={categoryChartData} options={categoryChartOptions as any} />
+                      <div
+                        className="position-absolute top-50 start-50 translate-middle text-center pointer-events-none"
+                        style={{ pointerEvents: 'none' }}
+                      >
+                        <div className="fs-9 text-dim">Total</div>
+                        <div className="mono-font fw-bold fs-8 text-white">
+                          {formatINR(totalFilteredAmount)}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Top Category Visual List */}
+                  <div className="col-12 col-sm-7">
+                    <div className="d-flex flex-column gap-2" style={{ maxHeight: '180px', overflowY: 'auto' }}>
+                      {categoryStats.slice(0, 5).map(cat => (
+                        <div key={cat.id} className="d-flex flex-column gap-1">
+                          <div className="d-flex align-items-center justify-content-between fs-8">
+                            <span className="text-light d-flex align-items-center gap-1.5 text-truncate" style={{ maxWidth: '130px' }}>
+                              <span>{cat.icon}</span>
+                              <span className="text-truncate">{cat.name}</span>
+                            </span>
+                            <span className="mono-font fw-semibold text-white">
+                              {formatINR(cat.amount)} <span className="text-dim fs-9">({cat.percentage}%)</span>
+                            </span>
+                          </div>
+                          <div className="progress" style={{ height: '4px', background: 'rgba(255,255,255,0.06)' }}>
+                            <div
+                              className="progress-bar rounded-pill"
+                              style={{ width: `${cat.percentage}%`, backgroundColor: cat.color }}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="d-flex flex-column align-items-center justify-content-center py-5 text-dim fs-8">
+                  <PieChart size={32} className="mb-2 opacity-50" />
+                  No category data for selected filters.
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Payment Method & Bank Distribution Strip */}
+          <div className="col-12">
+            <div
+              className="p-3 rounded-4"
+              style={{
+                background: 'rgba(15, 23, 42, 0.6)',
+                border: '1px solid rgba(255, 255, 255, 0.06)'
+              }}
+            >
+              <div className="row g-3 align-items-center">
+                {/* Payment Mode Split */}
+                <div className="col-12 col-md-6 border-end-md border-white border-opacity-10">
+                  <div className="d-flex align-items-center justify-content-between mb-2">
+                    <span className="text-dim fs-8 fw-semibold d-flex align-items-center gap-1">
+                      <CreditCard size={13} /> Payment Mode Split
+                    </span>
+                    <span className="text-light fs-9">{paymentMethodStats.length} Modes</span>
+                  </div>
+                  {/* Segmented bar */}
+                  <div className="progress mb-2 rounded-pill" style={{ height: '7px', background: 'rgba(255,255,255,0.06)' }}>
+                    {paymentMethodStats.map((pm, i) => (
+                      <div
+                        key={pm.id}
+                        className="progress-bar"
+                        style={{
+                          width: `${pm.percentage}%`,
+                          backgroundColor: CATEGORY_COLORS[i % CATEGORY_COLORS.length]
+                        }}
+                        title={`${pm.name}: ${formatINR(pm.amount)} (${pm.percentage}%)`}
+                      />
+                    ))}
+                  </div>
+                  <div className="d-flex flex-wrap gap-2">
+                    {paymentMethodStats.map((pm, i) => (
+                      <span key={pm.id} className="badge-soft badge-soft-light fs-9 d-flex align-items-center gap-1">
+                        <span
+                          className="rounded-circle"
+                          style={{
+                            width: '6px',
+                            height: '6px',
+                            backgroundColor: CATEGORY_COLORS[i % CATEGORY_COLORS.length]
+                          }}
+                        />
+                        <span>{pm.name}:</span>
+                        <span className="text-white fw-bold mono-font">{formatINR(pm.amount)}</span>
+                        <span className="text-dim">({pm.percentage}%)</span>
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Bank Account Split */}
+                <div className="col-12 col-md-6">
+                  <div className="d-flex align-items-center justify-content-between mb-2">
+                    <span className="text-dim fs-8 fw-semibold d-flex align-items-center gap-1">
+                      <Landmark size={13} /> Bank / Wallet Distribution
+                    </span>
+                    <span className="text-light fs-9">{bankStats.length} Accounts</span>
+                  </div>
+                  <div className="d-flex flex-wrap gap-2">
+                    {bankStats.map((bs, i) => (
+                      <div
+                        key={bs.name}
+                        className="p-2 rounded-3 flex-grow-1"
+                        style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}
+                      >
+                        <div className="d-flex align-items-center justify-content-between fs-9 text-dim">
+                          <span className="text-light fw-medium">{bs.name}</span>
+                          <span className="mono-font">{bs.count} txns</span>
+                        </div>
+                        <div className="mono-font fw-bold fs-7 text-white mt-1">
+                          {formatINR(bs.amount)}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
             </div>
-          ))
-        ) : (
-          <div className="text-center py-5 text-dim">
-            No expense records found matching filter criteria.
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
-      {/* Desktop Ledger Table (d-none d-md-block) */}
-      <div className="table-responsive d-none d-md-block">
-        <table className="table table-dark table-hover align-middle mb-0" style={{ background: 'transparent' }}>
-          <thead>
-            <tr className="text-dim fs-8 text-uppercase" style={{ borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
-              <th
-                style={{ cursor: 'pointer' }}
+      {/* 5. VISUAL TRANSACTION FEED & LEDGER TABLE (Rendered in Hybrid and Ledger modes) */}
+      {(viewMode === 'hybrid' || viewMode === 'ledger') && (
+        <div
+          className="glass-card p-3 p-md-4 rounded-4"
+          style={{
+            background: 'rgba(15, 23, 42, 0.85)',
+            border: '1px solid rgba(255, 255, 255, 0.08)'
+          }}
+        >
+          {/* Subheader with Sorting & View Controls */}
+          <div className="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 mb-3 pb-2 border-bottom border-white border-opacity-10">
+            <div className="d-flex align-items-center gap-2">
+              <h6 className="text-white fw-bold mb-0">Logged Transactions</h6>
+              <span className="badge-soft badge-soft-light fs-8">
+                {filteredExpenses.length} of {expenses.length} Records
+              </span>
+            </div>
+
+            <div className="d-flex align-items-center gap-2">
+              {/* Group By Date Toggle */}
+              <button
+                type="button"
+                className={`btn btn-sm px-2.5 py-1 rounded-3 fs-8 d-flex align-items-center gap-1 ${
+                  groupByDate
+                    ? 'btn-info text-white'
+                    : 'btn-outline-secondary text-dim border-secondary border-opacity-25'
+                }`}
+                onClick={() => setGroupByDate(!groupByDate)}
+                title="Group expenses by date"
+              >
+                <Calendar size={13} />
+                <span>{groupByDate ? 'Grouped by Day' : 'Group by Day'}</span>
+              </button>
+
+              {/* Sort Switcher */}
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-secondary text-dim border-secondary border-opacity-25 px-2.5 py-1 rounded-3 fs-8 d-flex align-items-center gap-1"
                 onClick={() => {
-                  if (sortBy === 'date') setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
-                  else setSortBy('date');
+                  if (sortBy === 'date') {
+                    setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+                  } else {
+                    setSortBy('date');
+                    setSortOrder('desc');
+                  }
                 }}
               >
-                <div className="d-flex align-items-center gap-1">
-                  Date <ArrowUpDown size={12} />
-                </div>
-              </th>
-              <th>Category</th>
-              <th>Payment Mode</th>
-              <th>Description</th>
-              <th
-                className="text-end"
-                style={{ cursor: 'pointer' }}
-                onClick={() => {
-                  if (sortBy === 'amount') setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
-                  else setSortBy('amount');
-                }}
-              >
-                <div className="d-flex align-items-center justify-content-end gap-1">
-                  Amount <ArrowUpDown size={12} />
-                </div>
-              </th>
-              <th className="text-center" style={{ width: '80px' }}>Action</th>
-            </tr>
-          </thead>
-          <tbody>
+                <ArrowUpDown size={13} />
+                <span>
+                  {sortBy === 'date' ? (sortOrder === 'desc' ? 'Newest First' : 'Oldest First') : 'Sort by Date'}
+                </span>
+              </button>
+            </div>
+          </div>
+
+          {/* MOBILE CARD VIEW (d-md-none) */}
+          <div className="d-md-none d-flex flex-column gap-2 mb-3">
             {filteredExpenses.length > 0 ? (
-              filteredExpenses.map(exp => (
-                <tr key={exp.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                  <td className="mono-font fs-8 text-light">{formatDateIndian(exp.expenseDate)}</td>
-                  <td>
-                    <span className="badge-soft badge-soft-info">
-                      {exp.categoryIcon || '📦'} {exp.categoryName || 'Other'}
-                    </span>
-                  </td>
-                  <td>
-                    <span className="badge-soft badge-soft-light text-dim fs-8">
-                      {exp.paymentMethodName || 'UPI'}
-                    </span>
-                  </td>
-                  <td className="text-light fs-8">{exp.description || '—'}</td>
-                  <td className="text-end mono-font fw-bold fs-7 text-white">
-                    {formatINR(exp.amount)}
-                  </td>
-                  <td className="text-center">
-                    <div className="d-flex align-items-center justify-content-center gap-1">
-                      {onEdit && (
+              groupByDate ? (
+                groupedExpenses.map(grp => (
+                  <div key={grp.date} className="d-flex flex-column gap-2 mb-2">
+                    <div className="d-flex align-items-center justify-content-between px-2 pt-2 text-dim fs-8 border-top border-white border-opacity-10">
+                      <span className="fw-semibold text-light d-flex align-items-center gap-1">
+                        <Calendar size={12} className="text-emerald" /> {formatDateIndian(grp.date)}
+                      </span>
+                      <span className="mono-font fw-bold text-emerald">
+                        {formatINR(grp.total)} ({grp.items.length} txns)
+                      </span>
+                    </div>
+
+                    {grp.items.map(exp => (
+                      <div
+                        key={exp.id}
+                        className="p-3 rounded-3 position-relative"
+                        style={{
+                          background: 'rgba(255, 255, 255, 0.03)',
+                          border: '1px solid rgba(255, 255, 255, 0.08)',
+                          borderLeft: '4px solid #10b981'
+                        }}
+                      >
+                        <div className="d-flex align-items-center justify-content-between mb-2">
+                          <div className="d-flex align-items-center gap-2">
+                            <span className="badge-soft badge-soft-info fs-8">
+                              {exp.categoryIcon || '📦'} {exp.categoryName || 'Other'}
+                            </span>
+                            <span className="badge-soft badge-soft-light text-dim fs-9">
+                              {exp.paymentMethodName || 'UPI'}
+                            </span>
+                            {exp.bankName && (
+                              <span className="badge-soft badge-soft-light text-info fs-9">
+                                {exp.bankName}
+                              </span>
+                            )}
+                          </div>
+                          <div className="mono-font fw-bold fs-7 text-white">
+                            {formatINR(exp.amount)}
+                          </div>
+                        </div>
+
+                        {exp.description && (
+                          <div className="text-light fs-8 mb-2" style={{ wordBreak: 'break-word' }}>
+                            {exp.description}
+                          </div>
+                        )}
+
+                        <div className="d-flex align-items-center justify-content-between pt-2 border-top border-secondary border-opacity-10">
+                          <span className="mono-font fs-9 text-dim">
+                            {formatDateIndian(exp.expenseDate)}
+                          </span>
+                          <div className="d-flex align-items-center gap-2">
+                            {onEdit && (
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-link text-info p-1"
+                                onClick={() => onEdit(exp)}
+                                title="Edit expense"
+                              >
+                                <Pencil size={15} />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-link text-dim text-hover-danger p-1"
+                              onClick={() => onDelete(exp.id)}
+                              title="Delete expense"
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ))
+              ) : (
+                filteredExpenses.map(exp => (
+                  <div
+                    key={exp.id}
+                    className="p-3 rounded-3 position-relative"
+                    style={{
+                      background: 'rgba(255, 255, 255, 0.03)',
+                      border: '1px solid rgba(255, 255, 255, 0.08)',
+                      borderLeft: '4px solid #10b981'
+                    }}
+                  >
+                    <div className="d-flex align-items-center justify-content-between mb-2">
+                      <div className="d-flex align-items-center gap-2">
+                        <span className="badge-soft badge-soft-info fs-8">
+                          {exp.categoryIcon || '📦'} {exp.categoryName || 'Other'}
+                        </span>
+                        <span className="badge-soft badge-soft-light text-dim fs-9">
+                          {exp.paymentMethodName || 'UPI'}
+                        </span>
+                        {exp.bankName && (
+                          <span className="badge-soft badge-soft-light text-info fs-9">
+                            {exp.bankName}
+                          </span>
+                        )}
+                      </div>
+                      <div className="mono-font fw-bold fs-7 text-white">
+                        {formatINR(exp.amount)}
+                      </div>
+                    </div>
+
+                    {exp.description && (
+                      <div className="text-light fs-8 mb-2" style={{ wordBreak: 'break-word' }}>
+                        {exp.description}
+                      </div>
+                    )}
+
+                    <div className="d-flex align-items-center justify-content-between pt-2 border-top border-secondary border-opacity-10">
+                      <span className="mono-font fs-9 text-dim">
+                        {formatDateIndian(exp.expenseDate)}
+                      </span>
+                      <div className="d-flex align-items-center gap-2">
+                        {onEdit && (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-link text-info p-1"
+                            onClick={() => onEdit(exp)}
+                            title="Edit expense"
+                          >
+                            <Pencil size={15} />
+                          </button>
+                        )}
                         <button
                           type="button"
-                          className="btn btn-sm btn-link text-dim text-hover-info p-1"
-                          onClick={() => onEdit(exp)}
-                          title="Edit expense"
+                          className="btn btn-sm btn-link text-dim text-hover-danger p-1"
+                          onClick={() => onDelete(exp.id)}
+                          title="Delete expense"
                         >
-                          <Pencil size={15} />
+                          <Trash2 size={15} />
                         </button>
-                      )}
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-link text-dim text-hover-danger p-1"
-                        onClick={() => onDelete(exp.id)}
-                        title="Delete expense"
-                      >
-                        <Trash2 size={15} />
-                      </button>
+                      </div>
                     </div>
-                  </td>
-                </tr>
-              ))
+                  </div>
+                ))
+              )
             ) : (
-              <tr>
-                <td colSpan={6} className="text-center py-5 text-dim">
-                  No expense records found matching filter criteria.
-                </td>
-              </tr>
+              <div className="text-center py-5 text-dim fs-8">
+                No expense records found matching active filters.
+              </div>
             )}
-          </tbody>
-        </table>
-      </div>
+          </div>
+
+          {/* DESKTOP LEDGER TABLE (d-none d-md-block) */}
+          <div className="table-responsive d-none d-md-block">
+            <table className="table table-dark table-hover align-middle mb-0" style={{ background: 'transparent' }}>
+              <thead>
+                <tr className="text-dim fs-8 text-uppercase" style={{ borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
+                  <th
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => {
+                      if (sortBy === 'date') setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+                      else {
+                        setSortBy('date');
+                        setSortOrder('desc');
+                      }
+                    }}
+                  >
+                    <div className="d-flex align-items-center gap-1">
+                      Date <ArrowUpDown size={12} />
+                    </div>
+                  </th>
+                  <th>Category</th>
+                  <th>Mode & Account</th>
+                  <th>Description / Notes</th>
+                  <th
+                    className="text-end"
+                    style={{ cursor: 'pointer' }}
+                    onClick={() => {
+                      if (sortBy === 'amount') setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+                      else {
+                        setSortBy('amount');
+                        setSortOrder('desc');
+                      }
+                    }}
+                  >
+                    <div className="d-flex align-items-center justify-content-end gap-1">
+                      Amount <ArrowUpDown size={12} />
+                    </div>
+                  </th>
+                  <th className="text-center" style={{ width: '80px' }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filteredExpenses.length > 0 ? (
+                  filteredExpenses.map(exp => (
+                    <tr key={exp.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                      <td className="mono-font fs-8 text-light">{formatDateIndian(exp.expenseDate)}</td>
+                      <td>
+                        <span className="badge-soft badge-soft-info">
+                          {exp.categoryIcon || '📦'} {exp.categoryName || 'Other'}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="d-flex align-items-center gap-1.5">
+                          <span className="badge-soft badge-soft-light text-dim fs-8">
+                            {exp.paymentMethodName || 'UPI'}
+                          </span>
+                          {exp.bankName && (
+                            <span className="badge-soft badge-soft-light text-info fs-8">
+                              {exp.bankName}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="text-light fs-8">{exp.description || '—'}</td>
+                      <td className="text-end mono-font fw-bold fs-7 text-white">
+                        {formatINR(exp.amount)}
+                      </td>
+                      <td className="text-center">
+                        <div className="d-flex align-items-center justify-content-center gap-1">
+                          {onEdit && (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-link text-dim text-hover-info p-1"
+                              onClick={() => onEdit(exp)}
+                              title="Edit expense"
+                            >
+                              <Pencil size={15} />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-link text-dim text-hover-danger p-1"
+                            onClick={() => onDelete(exp.id)}
+                            title="Delete expense"
+                          >
+                            <Trash2 size={15} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                ) : (
+                  <tr>
+                    <td colSpan={6} className="text-center py-5 text-dim">
+                      No expense records found matching filter criteria.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

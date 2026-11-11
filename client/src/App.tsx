@@ -546,6 +546,7 @@ export const App: React.FC = () => {
               expenses={data.recentExpenses || []}
               categories={data.categories || []}
               paymentMethods={data.paymentMethods || []}
+              bankAccounts={data.bankAccounts || []}
               onDelete={handleDeleteExpense}
               onEdit={(exp) => {
                 setEditingExpense(exp);
