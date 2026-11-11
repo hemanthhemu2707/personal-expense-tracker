@@ -90,6 +90,9 @@ export type RepaymentType = 'Monthly EMI' | 'Prepayment' | 'Lump Sum' | 'Interes
 export interface LoanRepayment {
   id: number;
   loanId: number;
+  loanName?: string;
+  loanType?: string;
+  direction?: 'BORROWED' | 'LENT';
   paymentDate: string;
   totalPaid: number;
   principalComponent: number;

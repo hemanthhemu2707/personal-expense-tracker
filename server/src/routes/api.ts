@@ -4,6 +4,7 @@ import { getExpenses, createExpense, updateExpense, deleteExpense, syncOfflineEx
 import {
   getLoans,
   getLoanById,
+  getAllLoanRepayments,
   logLoanRepayment,
   adjustLoanBalance,
   createLoan,
@@ -77,6 +78,7 @@ router.post('/expenses/sync-offline', authMiddleware, syncOfflineExpenses);
 
 // Loans, Debts & Lending Acknowledgements
 router.get('/loans', authMiddleware, getLoans);
+router.get('/loans/repayments', authMiddleware, getAllLoanRepayments);
 router.post('/loans', authMiddleware, createLoan);
 router.get('/loans/:id', authMiddleware, getLoanById);
 router.put('/loans/:id', authMiddleware, updateLoan);

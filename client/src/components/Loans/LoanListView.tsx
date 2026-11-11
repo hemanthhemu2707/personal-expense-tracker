@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Loan,
   formatINR,
@@ -32,7 +32,11 @@ import {
   History,
   ListOrdered,
   X,
-  Check
+  Check,
+  Search,
+  Filter,
+  ArrowUpRight,
+  ArrowDownLeft
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { EmiCommitmentsModal } from './EmiCommitmentsModal';
@@ -64,10 +68,52 @@ export const LoanListView: React.FC<Props> = ({
   onOpenCategoryManager,
   onRefresh
 }) => {
-  const [directionTab, setDirectionTab] = useState<'BORROWED' | 'LENT'>('BORROWED');
+  const [directionTab, setDirectionTab] = useState<'BORROWED' | 'LENT' | 'HISTORY'>('BORROWED');
   const [selectedLoan, setSelectedLoan] = useState<Loan | null>(null);
   const [activeModal, setActiveModal] = useState<'repay' | 'adjust' | 'schedule' | 'create' | 'edit-loan' | 'edit-repayment' | null>(null);
   const [scheduleTab, setScheduleTab] = useState<'history' | 'amortization'>('history');
+
+  // Global Repayments Ledger
+  const [allRepayments, setAllRepayments] = useState<LoanRepayment[]>([]);
+  const [loadingRepayments, setLoadingRepayments] = useState(false);
+  const [repaymentSearch, setRepaymentSearch] = useState('');
+  const [selectedLoanFilter, setSelectedLoanFilter] = useState<string>('ALL');
+  const [selectedTypeFilter, setSelectedTypeFilter] = useState<string>('ALL');
+
+  const fetchGlobalRepayments = async () => {
+    setLoadingRepayments(true);
+    try {
+      const data = await api.getAllLoanRepayments();
+      setAllRepayments(data || []);
+    } catch (err) {
+      console.error('Failed to fetch all repayments:', err);
+    } finally {
+      setLoadingRepayments(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchGlobalRepayments();
+  }, []);
+
+  const filteredRepayments = useMemo(() => {
+    return allRepayments.filter(r => {
+      const matchesSearch = !repaymentSearch ||
+        (r.loanName || '').toLowerCase().includes(repaymentSearch.toLowerCase()) ||
+        (r.repaymentType || '').toLowerCase().includes(repaymentSearch.toLowerCase()) ||
+        (r.notes || '').toLowerCase().includes(repaymentSearch.toLowerCase()) ||
+        (r.bankName || '').toLowerCase().includes(repaymentSearch.toLowerCase());
+
+      const matchesLoan = selectedLoanFilter === 'ALL' || String(r.loanId) === selectedLoanFilter;
+      const matchesType = selectedTypeFilter === 'ALL' || r.repaymentType === selectedTypeFilter;
+
+      return matchesSearch && matchesLoan && matchesType;
+    });
+  }, [allRepayments, repaymentSearch, selectedLoanFilter, selectedTypeFilter]);
+
+  const totalPaidAll = allRepayments.reduce((s, r) => s + (r.totalPaid || 0), 0);
+  const totalPrincipalAll = allRepayments.reduce((s, r) => s + (r.principalComponent || 0), 0);
+  const totalInterestAll = allRepayments.reduce((s, r) => s + (r.interestComponent || 0), 0);
 
   // Repayment to edit
   const [selectedRepayment, setSelectedRepayment] = useState<LoanRepayment | null>(null);
@@ -204,6 +250,7 @@ export const LoanListView: React.FC<Props> = ({
         borrowerName: editLoanBorrower.trim() || undefined
       });
       setActiveModal(null);
+      fetchGlobalRepayments();
       onRefresh();
     } catch (err: any) {
       alert(err.message || 'Failed to update loan');
@@ -214,6 +261,8 @@ export const LoanListView: React.FC<Props> = ({
 
   const openEditRepaymentModal = (rep: LoanRepayment) => {
     setSelectedRepayment(rep);
+    const associatedLoan = loans.find(l => l.id === rep.loanId) || selectedLoan;
+    if (associatedLoan) setSelectedLoan(associatedLoan);
     setEditRepayAmount(rep.totalPaid.toString());
     setEditRepayDate(rep.paymentDate);
     setEditRepayType(rep.repaymentType || 'Monthly EMI');
@@ -222,13 +271,12 @@ export const LoanListView: React.FC<Props> = ({
   };
 
   const handleDeleteRepayment = async (rep: LoanRepayment) => {
-    if (!selectedLoan) return;
-    const isBorrowed = selectedLoan.direction !== 'LENT';
+    const isBorrowed = rep.direction !== 'LENT';
     const amountDesc = formatINR(rep.totalPaid);
     const bankDesc = rep.bankName || 'bank/cash account';
     const confirmMsg = isBorrowed
-      ? `Delete repayment of ${amountDesc} made on ${formatDateIndian(rep.paymentDate)}?\n\nThis will restore your loan outstanding and refund ${amountDesc} back to your ${bankDesc}.`
-      : `Delete payment recovery of ${amountDesc} received on ${formatDateIndian(rep.paymentDate)}?\n\nThis will restore the lent outstanding and deduct ${amountDesc} back from your ${bankDesc}.`;
+      ? `Delete repayment of ${amountDesc} on ${rep.loanName || 'loan'} (${formatDateIndian(rep.paymentDate)})?\n\nThis will restore your loan outstanding and refund ${amountDesc} back to ${bankDesc}.`
+      : `Delete payment recovery of ${amountDesc} from ${rep.loanName || 'contact'} (${formatDateIndian(rep.paymentDate)})?\n\nThis will restore the lent outstanding and deduct ${amountDesc} back from ${bankDesc}.`;
 
     if (!window.confirm(confirmMsg)) return;
 
@@ -236,11 +284,15 @@ export const LoanListView: React.FC<Props> = ({
       setIsSubmitting(true);
       const res = await api.deleteRepayment(rep.id);
       alert(res.message || 'Payment deleted and balances restored.');
-      // Refresh current loan details in modal
-      const data = await api.getLoanById(selectedLoan.id);
-      setSelectedLoan(data.loan);
-      setAmortizationResult(data.amortization);
-      setRepaymentsHistory(data.repayments || []);
+      if (selectedLoan) {
+        try {
+          const data = await api.getLoanById(selectedLoan.id);
+          setSelectedLoan(data.loan);
+          setAmortizationResult(data.amortization);
+          setRepaymentsHistory(data.repayments || []);
+        } catch (e) {}
+      }
+      fetchGlobalRepayments();
       onRefresh();
     } catch (err: any) {
       alert(err.message || 'Failed to delete payment');
@@ -264,11 +316,16 @@ export const LoanListView: React.FC<Props> = ({
         bankAccountId: editRepayBankId
       });
       alert(res.message || 'Payment updated successfully.');
-      setActiveModal('schedule');
-      const data = await api.getLoanById(selectedLoan.id);
-      setSelectedLoan(data.loan);
-      setAmortizationResult(data.amortization);
-      setRepaymentsHistory(data.repayments || []);
+      setActiveModal(null);
+      if (selectedLoan) {
+        try {
+          const data = await api.getLoanById(selectedLoan.id);
+          setSelectedLoan(data.loan);
+          setAmortizationResult(data.amortization);
+          setRepaymentsHistory(data.repayments || []);
+        } catch (e) {}
+      }
+      fetchGlobalRepayments();
       onRefresh();
     } catch (err: any) {
       alert(err.message || 'Failed to update payment');
@@ -292,6 +349,7 @@ export const LoanListView: React.FC<Props> = ({
         bankAccountId: repayBankId
       });
       setActiveModal(null);
+      fetchGlobalRepayments();
       onRefresh();
     } catch (err: any) {
       alert(err.message || 'Error logging payment');
@@ -314,6 +372,7 @@ export const LoanListView: React.FC<Props> = ({
         interestRateAnnual: parseFloat(adjustRate) || 0
       });
       setActiveModal(null);
+      fetchGlobalRepayments();
       onRefresh();
     } catch (err: any) {
       alert(err.message || 'Error adjusting loan');
@@ -547,8 +606,8 @@ export const LoanListView: React.FC<Props> = ({
     <div>
       {/* Top Bar with Segmented Control & + Add Debt / Loan Button */}
       <div className="d-flex flex-column flex-sm-row justify-content-between align-items-stretch align-items-sm-center gap-2 mb-4">
-        {/* Segmented Switch for Debts I Owe vs Money Lent */}
-        <div className="ios-segmented-control" style={{ maxWidth: '440px' }}>
+        {/* Segmented Switch for Debts I Owe vs Money Lent vs Repayment Ledger */}
+        <div className="ios-segmented-control" style={{ maxWidth: '640px' }}>
           <button
             type="button"
             className={`ios-segment-btn ${directionTab === 'BORROWED' ? 'active' : ''}`}
@@ -565,6 +624,14 @@ export const LoanListView: React.FC<Props> = ({
             <HandCoins size={15} className="me-1" />
             Money Lent ({lentLoans.length})
           </button>
+          <button
+            type="button"
+            className={`ios-segment-btn ${directionTab === 'HISTORY' ? 'active' : ''}`}
+            onClick={() => setDirectionTab('HISTORY')}
+          >
+            <History size={15} className="me-1" />
+            Repayment Ledger ({allRepayments.length})
+          </button>
         </div>
 
         {/* Prominent Action Button: Add Debt / Record Loan */}
@@ -574,20 +641,268 @@ export const LoanListView: React.FC<Props> = ({
           style={{
             background: directionTab === 'BORROWED'
               ? 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)'
-              : 'linear-gradient(135deg, #30d158 0%, #249d42 100%)',
+              : directionTab === 'LENT'
+              ? 'linear-gradient(135deg, #30d158 0%, #249d42 100%)'
+              : 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
             border: 'none',
             boxShadow: directionTab === 'BORROWED'
               ? '0 4px 14px rgba(239, 68, 68, 0.4)'
-              : '0 4px 14px rgba(48, 209, 88, 0.4)'
+              : directionTab === 'LENT'
+              ? '0 4px 14px rgba(48, 209, 88, 0.4)'
+              : '0 4px 14px rgba(59, 130, 246, 0.4)'
           }}
-          onClick={() => setIsAddLoanOpen(true)}
+          onClick={() => {
+            if (directionTab === 'HISTORY') {
+              const hdfc = loans.find(l => l.id === 1) || loans[0];
+              if (hdfc) openRepayModal(hdfc, 'Prepayment');
+            } else {
+              setIsAddLoanOpen(true);
+            }
+          }}
         >
           <Plus size={16} />
-          <span>{directionTab === 'BORROWED' ? '+ Add New Debt' : '+ Record Money Lent'}</span>
+          <span>
+            {directionTab === 'BORROWED'
+              ? '+ Add New Debt'
+              : directionTab === 'LENT'
+              ? '+ Record Money Lent'
+              : '+ Log Repayment'}
+          </span>
         </button>
       </div>
 
-      {directionTab === 'BORROWED' ? (
+      {directionTab === 'HISTORY' ? (
+        /* ================================================================ */
+        /* COMPREHENSIVE REPAYMENTS & DEBTS SETTLEMENT HISTORY LEDGER      */
+        /* ================================================================ */
+        <div>
+          {/* Top Summary Banner */}
+          <div className="glass-card p-4 mb-4 border-info border-opacity-30">
+            <div className="row g-4 align-items-center">
+              <div className="col-12 col-md-4">
+                <span className="text-dim fs-7 text-uppercase fw-bold d-block mb-1">
+                  Total Repayments Logged
+                </span>
+                <div className="fs-1 fw-bold mono-font text-white">
+                  {formatINR(totalPaidAll)}
+                </div>
+                <span className="text-dim fs-8">{allRepayments.length} total payments recorded in database</span>
+              </div>
+
+              <div className="col-12 col-md-4 border-start-md border-white border-opacity-10">
+                <span className="text-dim fs-7 text-uppercase fw-bold d-block mb-1">
+                  Principal Debt Extinguished
+                </span>
+                <div className="fs-2 fw-bold mono-font text-success">
+                  {formatINR(totalPrincipalAll)}
+                </div>
+                <span className="text-dim fs-8">Direct cut to total liabilities</span>
+              </div>
+
+              <div className="col-12 col-md-4 border-start-md border-white border-opacity-10">
+                <span className="text-dim fs-7 text-uppercase fw-bold d-block mb-1">
+                  Interest Servicing Paid
+                </span>
+                <div className="fs-2 fw-bold mono-font text-warning">
+                  {formatINR(totalInterestAll)}
+                </div>
+                <span className="text-dim fs-8">Financing cost to banks / financiers</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Quick Action Banner for ₹10,000 Repayment */}
+          <div
+            className="p-3 rounded-4 mb-4 d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3"
+            style={{
+              background: 'linear-gradient(135deg, rgba(59, 130, 246, 0.12) 0%, rgba(16, 185, 129, 0.08) 100%)',
+              border: '1px solid rgba(59, 130, 246, 0.3)'
+            }}
+          >
+            <div className="d-flex align-items-center gap-2.5">
+              <div className="rounded-circle p-2 bg-primary bg-opacity-20 text-primary">
+                <Sparkles size={20} />
+              </div>
+              <div>
+                <div className="text-white fw-bold fs-7">
+                  Log your ₹10,000 Prepayment for HDFC Personal Loan?
+                </div>
+                <div className="text-dim fs-8">
+                  The previous ₹1,00,000 entry was entered with an extra zero and was reversed. You can log your intended ₹10,000 payment here.
+                </div>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm btn-success fw-bold px-3 py-2 text-nowrap"
+              onClick={() => {
+                const hdfcLoan = loans.find(l => l.id === 1) || loans[0];
+                if (hdfcLoan) {
+                  openRepayModal(hdfcLoan, 'Prepayment');
+                  setRepayAmount('10000');
+                }
+              }}
+            >
+              + Record ₹10,000 Prepayment
+            </button>
+          </div>
+
+          {/* Search & Filters */}
+          <div className="glass-card p-3 mb-3">
+            <div className="row g-2 align-items-center">
+              <div className="col-12 col-md-5">
+                <div className="position-relative">
+                  <Search size={15} className="position-absolute top-50 start-0 translate-middle-y ms-3 text-dim" />
+                  <input
+                    type="text"
+                    className="form-control form-control-custom ps-5 fs-8 text-white"
+                    placeholder="Search by loan, account, notes, receipt..."
+                    value={repaymentSearch}
+                    onChange={e => setRepaymentSearch(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="col-6 col-md-3">
+                <select
+                  className="form-select form-control-custom fs-8 text-white"
+                  value={selectedLoanFilter}
+                  onChange={e => setSelectedLoanFilter(e.target.value)}
+                >
+                  <option value="ALL">All Loans & Debts</option>
+                  {loans.map(l => (
+                    <option key={l.id} value={String(l.id)}>
+                      {l.loanName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="col-6 col-md-3">
+                <select
+                  className="form-select form-control-custom fs-8 text-white"
+                  value={selectedTypeFilter}
+                  onChange={e => setSelectedTypeFilter(e.target.value)}
+                >
+                  <option value="ALL">All Payment Types</option>
+                  <option value="Monthly EMI">Monthly EMI</option>
+                  <option value="Prepayment">Prepayment</option>
+                  <option value="Interest Only">Interest Only</option>
+                  <option value="Payment Received">Payment Received</option>
+                </select>
+              </div>
+
+              <div className="col-12 col-md-1 text-end">
+                <button
+                  className="btn btn-sm btn-outline-secondary w-100 fs-8 py-2"
+                  onClick={fetchGlobalRepayments}
+                  title="Refresh Repayments"
+                >
+                  Sync
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Full Table */}
+          {loadingRepayments ? (
+            <div className="glass-card p-5 text-center text-dim fs-8">
+              Loading repayments from database...
+            </div>
+          ) : filteredRepayments.length === 0 ? (
+            <div className="glass-card p-5 text-center text-dim">
+              <Receipt size={40} className="mb-2 text-dim opacity-50" />
+              <h6 className="fw-bold text-white mb-1">No Repayments Found</h6>
+              <p className="fs-8 max-w-sm mx-auto mb-3">
+                {repaymentSearch || selectedLoanFilter !== 'ALL'
+                  ? 'No payments match your search or filter criteria.'
+                  : 'No loan repayments or debt recoveries have been logged yet.'}
+              </p>
+            </div>
+          ) : (
+            <div className="glass-card p-3 p-xl-4">
+              <div className="d-flex justify-content-between align-items-center mb-3">
+                <div className="d-flex align-items-center gap-2">
+                  <Receipt size={17} className="text-info" />
+                  <h6 className="fw-bold text-white mb-0 fs-7">
+                    Repayment History Records ({filteredRepayments.length})
+                  </h6>
+                </div>
+                <span className="text-dim fs-9">Real-time MSSQL database records</span>
+              </div>
+
+              <div className="table-responsive">
+                <table className="table table-dark table-hover table-sm mono-font fs-8 align-middle mb-0">
+                  <thead>
+                    <tr className="text-dim">
+                      <th>#</th>
+                      <th>Payment Date</th>
+                      <th>Loan / Debt Facility</th>
+                      <th>Type</th>
+                      <th>Total Paid</th>
+                      <th>Principal</th>
+                      <th>Interest</th>
+                      <th>Bank / Cash Channel</th>
+                      <th>Notes / Receipt</th>
+                      <th className="text-end">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredRepayments.map((rep, idx) => (
+                      <tr key={rep.id}>
+                        <td className="text-dim fs-9">{idx + 1}</td>
+                        <td className="text-white fw-bold">{formatDateIndian(rep.paymentDate)}</td>
+                        <td>
+                          <span className="text-white fw-semibold">{rep.loanName || `Loan #${rep.loanId}`}</span>
+                          <span className="text-dim fs-9 d-block">{rep.loanType}</span>
+                        </td>
+                        <td>
+                          <span className={`badge-soft ${
+                            rep.repaymentType === 'Prepayment' ? 'badge-soft-success' :
+                            rep.repaymentType === 'Interest Only' ? 'badge-soft-warning' :
+                            rep.repaymentType === 'Payment Received' ? 'badge-soft-emerald' : 'badge-soft-info'
+                          }`}>
+                            {rep.repaymentType}
+                          </span>
+                        </td>
+                        <td className="text-white fw-bold fs-7">{formatINR(rep.totalPaid)}</td>
+                        <td className="text-success">{formatINR(rep.principalComponent || 0)}</td>
+                        <td className="text-warning">{formatINR(rep.interestComponent || 0)}</td>
+                        <td>
+                          <span className="text-light">{rep.bankName || 'Cash in Hand'}</span>
+                        </td>
+                        <td className="text-dim fs-9" style={{ maxWidth: '160px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {rep.notes || rep.receiptNumber || '—'}
+                        </td>
+                        <td className="text-end">
+                          <div className="d-inline-flex gap-1.5">
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-outline-primary py-1 px-2 rounded-2"
+                              title="Edit Repayment"
+                              onClick={() => openEditRepaymentModal(rep)}
+                            >
+                              <Edit2 size={12} />
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-outline-danger py-1 px-2 rounded-2"
+                              title="Delete Mistaken Repayment"
+                              onClick={() => handleDeleteRepayment(rep)}
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      ) : directionTab === 'BORROWED' ? (
         <>
           {/* Top Debt Summary Banner */}
           <div className="glass-card p-4 mb-4 border-danger border-opacity-25">
@@ -683,6 +998,91 @@ export const LoanListView: React.FC<Props> = ({
               <div className="row g-3">{informalLoans.map(renderLoanCard)}</div>
             </div>
           )}
+
+          {/* Repayments History Table on Debts Tab */}
+          <div className="glass-card p-4 mb-4 border-info border-opacity-20">
+            <div className="d-flex justify-content-between align-items-center mb-3">
+              <div className="d-flex align-items-center gap-2">
+                <History size={18} className="text-info" />
+                <h6 className="fw-bold text-white mb-0">Loan & Debt Repayments History</h6>
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm btn-link text-info p-0 text-decoration-none fs-8 fw-bold d-flex align-items-center gap-1"
+                onClick={() => setDirectionTab('HISTORY')}
+              >
+                View Full Repayment Ledger ({allRepayments.length}) →
+              </button>
+            </div>
+
+            {allRepayments.length === 0 ? (
+              <div className="text-center py-4 text-dim fs-8">
+                No repayments logged yet. Use "Pay EMI" or "Prepay" on any loan card above to log payments.
+              </div>
+            ) : (
+              <div className="table-responsive">
+                <table className="table table-dark table-hover table-sm mono-font fs-8 align-middle mb-0">
+                  <thead>
+                    <tr className="text-dim">
+                      <th>Date</th>
+                      <th>Facility</th>
+                      <th>Type</th>
+                      <th>Total Paid</th>
+                      <th>Principal</th>
+                      <th>Interest</th>
+                      <th>Channel</th>
+                      <th className="text-end">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {allRepayments.slice(0, 6).map(rep => (
+                      <tr key={rep.id}>
+                        <td className="text-white fw-bold">{formatDateIndian(rep.paymentDate)}</td>
+                        <td>
+                          <span className="text-white">{rep.loanName || `Loan #${rep.loanId}`}</span>
+                        </td>
+                        <td>
+                          <span className={`badge-soft ${
+                            rep.repaymentType === 'Prepayment' ? 'badge-soft-success' :
+                            rep.repaymentType === 'Interest Only' ? 'badge-soft-warning' :
+                            rep.repaymentType === 'Payment Received' ? 'badge-soft-emerald' : 'badge-soft-info'
+                          }`}>
+                            {rep.repaymentType}
+                          </span>
+                        </td>
+                        <td className="text-white fw-bold">{formatINR(rep.totalPaid)}</td>
+                        <td className="text-success">{formatINR(rep.principalComponent || 0)}</td>
+                        <td className="text-warning">{formatINR(rep.interestComponent || 0)}</td>
+                        <td>
+                          <span className="text-light">{rep.bankName || 'Cash in Hand'}</span>
+                        </td>
+                        <td className="text-end">
+                          <div className="d-inline-flex gap-1.5">
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-outline-primary py-1 px-2 rounded-2"
+                              title="Edit Repayment"
+                              onClick={() => openEditRepaymentModal(rep)}
+                            >
+                              <Edit2 size={12} />
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-outline-danger py-1 px-2 rounded-2"
+                              title="Delete Mistaken Repayment"
+                              onClick={() => handleDeleteRepayment(rep)}
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </>
       ) : (
         /* MONEY LENT / GIVEN VIEW */
@@ -1494,7 +1894,7 @@ export const LoanListView: React.FC<Props> = ({
         isOpen={isAddLoanOpen}
         onClose={() => setIsAddLoanOpen(false)}
         onRefresh={onRefresh}
-        initialDirection={directionTab}
+        initialDirection={directionTab === 'LENT' ? 'LENT' : 'BORROWED'}
         bankAccounts={bankAccounts}
         loanCategories={loanCategories}
         onOpenCategoryManager={onOpenCategoryManager}

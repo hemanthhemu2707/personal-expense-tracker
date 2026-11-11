@@ -202,6 +202,8 @@ export const api = {
   // Loans & Debts
   getLoans: () => request<Loan[]>('/loans'),
 
+  getAllLoanRepayments: () => request<LoanRepayment[]>('/loans/repayments'),
+
   getLoanById: (id: number) =>
     request<{
       loan: Loan;

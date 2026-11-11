@@ -90,6 +90,65 @@ export async function getLoans(req: AuthenticatedRequest, res: Response) {
   return res.json(loans);
 }
 
+export async function getAllLoanRepayments(req: AuthenticatedRequest, res: Response) {
+  const userId = req.user?.id || 1;
+
+  if (isDbActive()) {
+    try {
+      const pool = getPool();
+      if (pool) {
+        const result = await pool.request()
+          .input('UserId', sql.Int, userId)
+          .query(`
+            SELECT 
+              r.Id AS id,
+              r.LoanId AS loanId,
+              l.LoanName AS loanName,
+              l.LoanType AS loanType,
+              l.Direction AS direction,
+              CONVERT(VARCHAR(10), r.PaymentDate, 120) AS paymentDate,
+              CAST(r.TotalPaid AS FLOAT) AS totalPaid,
+              CAST(r.PrincipalComponent AS FLOAT) AS principalComponent,
+              CAST(r.InterestComponent AS FLOAT) AS interestComponent,
+              r.RepaymentType AS repaymentType,
+              r.DepositedBankAccountId AS depositedBankAccountId,
+              b.BankName AS bankName,
+              r.Notes AS notes,
+              r.ReceiptNumber AS receiptNumber,
+              r.IsAcknowledged AS isAcknowledged,
+              CONVERT(VARCHAR(19), r.AcknowledgedAt, 120) AS acknowledgedAt
+            FROM LoanRepayments r
+            JOIN Loans l ON r.LoanId = l.Id
+            LEFT JOIN BankAccounts b ON r.DepositedBankAccountId = b.Id
+            WHERE l.UserId = @UserId
+            ORDER BY r.PaymentDate DESC, r.Id DESC
+          `);
+        return res.json(result.recordset);
+      }
+    } catch (err: any) {
+      console.error('getAllLoanRepayments DB error:', err.message);
+    }
+  }
+
+  // Fallback store
+  const userLoans = fallbackStore.loans.filter(l => l.userId === userId);
+  const userLoanIds = new Set(userLoans.map(l => l.id));
+  const reps = fallbackStore.loanRepayments
+    .filter(r => userLoanIds.has(r.loanId))
+    .map(r => {
+      const loan = userLoans.find(l => l.id === r.loanId);
+      const b = fallbackStore.bankAccounts.find(acc => acc.id === (r as any).depositedBankAccountId);
+      return {
+        ...r,
+        loanName: loan?.loanName || 'Loan',
+        loanType: loan?.loanType || 'Bank Loan',
+        direction: loan?.direction || 'BORROWED',
+        bankName: b?.bankName
+      };
+    });
+  return res.json(reps);
+}
+
 export async function getLoanById(req: AuthenticatedRequest, res: Response) {
   const userId = req.user?.id || 1;
   const loanId = parseInt(req.params.id, 10);
@@ -231,6 +290,9 @@ export async function logLoanRepayment(req: AuthenticatedRequest, res: Response)
   if (repaymentType === 'Interest Only') {
     interestComponent = paidAmount;
     principalComponent = 0;
+  } else if (repaymentType === 'Prepayment' || repaymentType === 'Lump Sum') {
+    interestComponent = 0;
+    principalComponent = paidAmount;
   } else {
     interestComponent = Math.round(currentOutstanding * monthlyRate * 100) / 100;
     if (interestComponent > paidAmount) {
@@ -944,6 +1006,9 @@ export async function updateLoanRepayment(req: AuthenticatedRequest, res: Respon
             if (repType === 'Interest Only') {
               newInterest = newTotalPaid;
               newPrincipal = 0;
+            } else if (repType === 'Prepayment' || repType === 'Lump Sum') {
+              newInterest = 0;
+              newPrincipal = newTotalPaid;
             } else {
               newInterest = Math.round(baseOutstanding * monthlyRate * 100) / 100;
               if (newInterest > newTotalPaid) {
