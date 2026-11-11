@@ -6,6 +6,7 @@ import {
   LoanRepayment,
   AmortizationCalculationResult,
   LoanType,
+  LoanCategory,
   BankAccount
 } from '@expense-tracker/shared';
 import {
@@ -34,6 +35,8 @@ import { AddLoanModal } from './AddLoanModal';
 interface Props {
   loans: Loan[];
   bankAccounts?: BankAccount[];
+  loanCategories?: LoanCategory[];
+  onOpenCategoryManager?: () => void;
   onRefresh: () => void;
 }
 
@@ -47,7 +50,13 @@ const getOrdinalSuffix = (day: number) => {
   }
 };
 
-export const LoanListView: React.FC<Props> = ({ loans, bankAccounts, onRefresh }) => {
+export const LoanListView: React.FC<Props> = ({
+  loans,
+  bankAccounts,
+  loanCategories,
+  onOpenCategoryManager,
+  onRefresh
+}) => {
   const [directionTab, setDirectionTab] = useState<'BORROWED' | 'LENT'>('BORROWED');
   const [selectedLoan, setSelectedLoan] = useState<Loan | null>(null);
   const [activeModal, setActiveModal] = useState<'repay' | 'adjust' | 'schedule' | 'create' | null>(null);
@@ -968,6 +977,8 @@ export const LoanListView: React.FC<Props> = ({ loans, bankAccounts, onRefresh }
         onRefresh={onRefresh}
         initialDirection={directionTab}
         bankAccounts={bankAccounts}
+        loanCategories={loanCategories}
+        onOpenCategoryManager={onOpenCategoryManager}
       />
     </div>
   );

@@ -11,7 +11,17 @@ import {
   getBankTransactions
 } from '../controllers/bankAccountController';
 import { getDashboardData } from '../controllers/dashboardController';
-import { getCategories, getPaymentMethods, createCategory, updateCategory, deleteCategory } from '../controllers/categoryController';
+import {
+  getCategories,
+  getPaymentMethods,
+  createCategory,
+  updateCategory,
+  deleteCategory,
+  getLoanCategories,
+  createLoanCategory,
+  updateLoanCategory,
+  deleteLoanCategory
+} from '../controllers/categoryController';
 import { exportExpensesCSV } from '../controllers/exportController';
 import {
   getEmailConfig,
@@ -75,6 +85,12 @@ router.post('/categories', createCategory);
 router.put('/categories/:id', updateCategory);
 router.delete('/categories/:id', deleteCategory);
 router.get('/payment-methods', getPaymentMethods);
+
+// Loan Categories
+router.get('/loan-categories', getLoanCategories);
+router.post('/loan-categories', createLoanCategory);
+router.put('/loan-categories/:id', updateLoanCategory);
+router.delete('/loan-categories/:id', deleteLoanCategory);
 
 // Export
 router.get('/export/csv', authMiddleware, exportExpensesCSV);

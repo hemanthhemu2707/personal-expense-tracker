@@ -17,6 +17,7 @@ import { SpendingCharts } from './components/Dashboard/SpendingCharts';
 import { AnalyticsView } from './components/Analytics/AnalyticsView';
 import { QuickExpenseModal } from './components/Expenses/QuickExpenseModal';
 import { LoanListView } from './components/Loans/LoanListView';
+import { LoanRemindersCard } from './components/Dashboard/LoanRemindersCard';
 import { TransactionHistoryView } from './components/Expenses/TransactionHistoryView';
 import { AuthModal } from './components/Auth/AuthModal';
 import { ProfileModal } from './components/Profile/ProfileModal';
@@ -386,6 +387,17 @@ export const App: React.FC = () => {
               />
             </ErrorBoundary>
 
+            {/* Loan Due Dates & Deduction Reminders Banner */}
+            <ErrorBoundary fallbackTitle="Could not load loan reminders">
+              <LoanRemindersCard
+                loans={data.loans || []}
+                bankAccounts={data.bankAccounts}
+                onNavigateToDebts={() => setActiveTab('debts')}
+                onOpenRepay={() => setActiveTab('debts')}
+                onOpenAck={() => setActiveTab('debts')}
+              />
+            </ErrorBoundary>
+
             {/* Recent Expenses Fast Snapshot */}
             <div className="glass-card p-3 p-xl-4 mb-4">
               <div className="d-flex justify-content-between align-items-center mb-3">
@@ -563,6 +575,8 @@ export const App: React.FC = () => {
             <LoanListView
               loans={data.loans || []}
               bankAccounts={data.bankAccounts}
+              loanCategories={data.loanCategories}
+              onOpenCategoryManager={() => setIsCategoriesOpen(true)}
               onRefresh={() => loadData(false)}
             />
           </ErrorBoundary>
@@ -617,6 +631,7 @@ export const App: React.FC = () => {
         isOpen={isCategoriesOpen}
         onClose={() => setIsCategoriesOpen(false)}
         categories={data.categories || []}
+        loanCategories={data.loanCategories || []}
         onRefresh={() => loadData(false)}
       />
 

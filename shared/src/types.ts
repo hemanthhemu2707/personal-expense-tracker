@@ -47,8 +47,17 @@ export interface Expense {
   paymentMethodName?: string;
 }
 
-export type LoanType = 'Bank Loan' | 'Credit Card' | 'Gold Loan' | 'Informal Borrowing' | 'Personal Lending (Given)';
+export type LoanType = string;
 export type LoanDirection = 'BORROWED' | 'LENT';
+
+export interface LoanCategory {
+  id: number;
+  userId?: number;
+  name: string;
+  icon: string;
+  direction?: 'BORROWED' | 'LENT' | 'BOTH';
+  isActive?: boolean;
+}
 
 export interface Loan {
   id: number;
@@ -251,6 +260,7 @@ export interface DashboardPayload {
   categories: ExpenseCategory[];
   paymentMethods: PaymentMethod[];
   loans: Loan[];
+  loanCategories?: LoanCategory[];
   bankAccounts?: BankAccount[];
   bankTransactions?: BankTransaction[];
   dailySpendingHistory: DailySpendingPoint[];

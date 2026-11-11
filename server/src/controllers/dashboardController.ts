@@ -25,6 +25,7 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
   let expenses: Expense[] = [];
   let loans: Loan[] = [];
   let categories: ExpenseCategory[] = [];
+  let loanCategories: any[] = [];
   let paymentMethods: PaymentMethod[] = [];
   let dbBankAccounts: any[] = [];
 
@@ -65,6 +66,14 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
         // Categories
         const catRes = await pool.request().query('SELECT Id AS id, Name AS name, Icon AS icon, Type AS type, IsActive AS isActive FROM ExpenseCategories WHERE IsActive = 1');
         categories = catRes.recordset;
+
+        // Loan Categories
+        try {
+          const lcRes = await pool.request().query('SELECT Id AS id, Name AS name, Icon AS icon, Direction AS direction, IsActive AS isActive FROM LoanCategories WHERE IsActive = 1 ORDER BY Id ASC');
+          loanCategories = lcRes.recordset;
+        } catch (lcErr: any) {
+          console.warn('LoanCategories query warning:', lcErr.message);
+        }
 
         // Payment Methods
         const pmRes = await pool.request().query('SELECT Id AS id, Name AS name FROM PaymentMethods');
@@ -261,6 +270,17 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
     metrics,
     recentExpenses: expenses.slice(0, 15),
     categories,
+    loanCategories: loanCategories.length > 0 ? loanCategories : [
+      { id: 1, name: 'Bank Loan', icon: '🏦', direction: 'BORROWED', isActive: true },
+      { id: 2, name: 'Credit Card', icon: '💳', direction: 'BORROWED', isActive: true },
+      { id: 3, name: 'Gold Loan', icon: '💰', direction: 'BORROWED', isActive: true },
+      { id: 4, name: 'Friend/Family', icon: '🤝', direction: 'BOTH', isActive: true },
+      { id: 5, name: 'Personal Loan', icon: '💼', direction: 'BORROWED', isActive: true },
+      { id: 6, name: 'Vehicle Loan', icon: '🚗', direction: 'BORROWED', isActive: true },
+      { id: 7, name: 'Home Loan', icon: '🏠', direction: 'BORROWED', isActive: true },
+      { id: 8, name: 'Education Loan', icon: '🎓', direction: 'BORROWED', isActive: true },
+      { id: 9, name: 'Personal Lending (Given)', icon: '💸', direction: 'LENT', isActive: true }
+    ],
     paymentMethods,
     loans,
     bankAccounts,

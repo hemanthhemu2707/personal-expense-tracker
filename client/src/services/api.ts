@@ -11,6 +11,7 @@ import {
   AmortizationCalculationResult,
   LoanRepayment,
   ExpenseCategory,
+  LoanCategory,
   PaymentMethod,
   User,
   EmailNotificationConfig,
@@ -173,6 +174,26 @@ export const api = {
 
   deleteCategory: (id: number) =>
     request<{ success: boolean }>(`/categories/${id}`, {
+      method: 'DELETE'
+    }),
+
+  // Loan Categories
+  getLoanCategories: () => request<LoanCategory[]>('/loan-categories'),
+
+  createLoanCategory: (dto: { name: string; icon: string; direction?: string }) =>
+    request<LoanCategory>('/loan-categories', {
+      method: 'POST',
+      body: JSON.stringify(dto)
+    }),
+
+  updateLoanCategory: (id: number, dto: { name?: string; icon?: string; direction?: string }) =>
+    request<{ success: boolean; id: number }>(`/loan-categories/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(dto)
+    }),
+
+  deleteLoanCategory: (id: number) =>
+    request<{ success: boolean }>(`/loan-categories/${id}`, {
       method: 'DELETE'
     }),
 

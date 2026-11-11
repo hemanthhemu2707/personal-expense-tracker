@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Loan, LoanType, BankAccount, formatINR } from '@expense-tracker/shared';
+import { Loan, LoanType, LoanCategory, BankAccount, formatINR } from '@expense-tracker/shared';
 import { api } from '../../services/api';
 import {
   X,
@@ -11,7 +11,8 @@ import {
   Calendar,
   Check,
   AlertCircle,
-  HelpCircle
+  HelpCircle,
+  Settings2
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
@@ -21,6 +22,8 @@ interface Props {
   onRefresh: () => void;
   initialDirection?: 'BORROWED' | 'LENT';
   bankAccounts?: BankAccount[];
+  loanCategories?: LoanCategory[];
+  onOpenCategoryManager?: () => void;
 }
 
 export const AddLoanModal: React.FC<Props> = ({
@@ -28,7 +31,9 @@ export const AddLoanModal: React.FC<Props> = ({
   onClose,
   onRefresh,
   initialDirection = 'BORROWED',
-  bankAccounts = []
+  bankAccounts = [],
+  loanCategories = [],
+  onOpenCategoryManager
 }) => {
   const [direction, setDirection] = useState<'BORROWED' | 'LENT'>(initialDirection);
   const [loanName, setLoanName] = useState('');
@@ -223,30 +228,48 @@ export const AddLoanModal: React.FC<Props> = ({
           {/* Loan Category / Facility Type (only for Borrowed) */}
           {direction === 'BORROWED' && (
             <div className="glass-card p-3">
-              <label className="text-dim fs-8 fw-bold text-uppercase mb-2 d-block">
-                Loan Category
-              </label>
-              <div className="d-flex gap-2 flex-wrap">
-                {[
-                  { type: 'Bank Loan', icon: '🏛️', label: 'Bank Loan' },
-                  { type: 'Credit Card', icon: '💳', label: 'Credit Card' },
-                  { type: 'Gold Loan', icon: '💰', label: 'Gold Loan' },
-                  { type: 'Informal Borrowing', icon: '🤝', label: 'Friend/Family (0%)' }
-                ].map(item => (
+              <div className="d-flex align-items-center justify-content-between mb-2">
+                <label className="text-dim fs-8 fw-bold text-uppercase mb-0">Loan Category</label>
+                {onOpenCategoryManager && (
                   <button
-                    key={item.type}
+                    type="button"
+                    className="btn btn-sm btn-link text-info p-0 fs-9 d-flex align-items-center gap-1 text-decoration-none"
+                    onClick={onOpenCategoryManager}
+                  >
+                    <Settings2 size={12} /> Maintain Categories
+                  </button>
+                )}
+              </div>
+              <div className="d-flex gap-2 flex-wrap">
+                {(loanCategories && loanCategories.length > 0
+                  ? loanCategories.filter(lc => lc.direction !== 'LENT')
+                  : [
+                      { id: 1, name: 'Bank Loan', icon: '🏦' },
+                      { id: 2, name: 'Credit Card', icon: '💳' },
+                      { id: 3, name: 'Gold Loan', icon: '💰' },
+                      { id: 4, name: 'Friend/Family', icon: '🤝' },
+                      { id: 5, name: 'Personal Loan', icon: '💼' },
+                      { id: 6, name: 'Vehicle Loan', icon: '🚗' },
+                      { id: 7, name: 'Home Loan', icon: '🏠' },
+                      { id: 8, name: 'Education Loan', icon: '🎓' }
+                    ]
+                ).map(item => (
+                  <button
+                    key={item.id}
                     type="button"
                     className={`btn btn-sm rounded-4 px-3 py-2 fs-8 fw-semibold d-flex align-items-center gap-1 ${
-                      loanType === item.type
+                      loanType === item.name
                         ? 'btn-danger text-white'
-                        : 'btn-outline-secondary text-dim'
+                        : 'btn-outline-secondary text-dim text-hover-white'
                     }`}
                     onClick={() => {
-                      setLoanType(item.type as LoanType);
-                      if (item.type === 'Informal Borrowing') setInterestRateAnnual('0');
+                      setLoanType(item.name as LoanType);
+                      if (item.name.toLowerCase().includes('friend') || item.name.toLowerCase().includes('informal')) {
+                        setInterestRateAnnual('0');
+                      }
                     }}
                   >
-                    <span>{item.icon}</span> {item.label}
+                    <span>{item.icon}</span> <span>{item.name}</span>
                   </button>
                 ))}
               </div>
