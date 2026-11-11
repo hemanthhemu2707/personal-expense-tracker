@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Loan, LoanType } from '@expense-tracker/shared';
+import { Loan, LoanType, BankAccount, formatINR } from '@expense-tracker/shared';
 import { api } from '../../services/api';
 import {
   X,
@@ -20,13 +20,15 @@ interface Props {
   onClose: () => void;
   onRefresh: () => void;
   initialDirection?: 'BORROWED' | 'LENT';
+  bankAccounts?: BankAccount[];
 }
 
 export const AddLoanModal: React.FC<Props> = ({
   isOpen,
   onClose,
   onRefresh,
-  initialDirection = 'BORROWED'
+  initialDirection = 'BORROWED',
+  bankAccounts = []
 }) => {
   const [direction, setDirection] = useState<'BORROWED' | 'LENT'>(initialDirection);
   const [loanName, setLoanName] = useState('');
@@ -40,6 +42,10 @@ export const AddLoanModal: React.FC<Props> = ({
   const [emiDayOfMonth, setEmiDayOfMonth] = useState<number>(5);
   const [startDate, setStartDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [dueDate, setDueDate] = useState('');
+  const [selectedBankId, setSelectedBankId] = useState<number | undefined>(() => {
+    return bankAccounts.find(b => b.isPrimarySalary)?.id || bankAccounts[0]?.id;
+  });
+  const [deductFromAccount, setDeductFromAccount] = useState<boolean>(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -89,7 +95,9 @@ export const AddLoanModal: React.FC<Props> = ({
         startDate,
         dueDate: dueDate || undefined,
         emiDayOfMonth,
-        isEmiActive: emi > 0
+        isEmiActive: emi > 0,
+        bankAccountId: selectedBankId,
+        deductFromAccount: direction === 'LENT' ? deductFromAccount : false
       });
 
       try {
@@ -394,6 +402,103 @@ export const AddLoanModal: React.FC<Props> = ({
               </div>
             </div>
           </div>
+
+          {/* Account Selection for Money Lent (Paid Out Via) */}
+          {direction === 'LENT' && (
+            <div className="glass-card p-3">
+              <div className="d-flex align-items-center justify-content-between mb-2">
+                <label className="text-dim fs-8 fw-bold text-uppercase mb-0">
+                  Funded From Account (Paid Out Via)
+                </label>
+                <div className="form-check form-switch mb-0">
+                  <input
+                    className="form-check-input"
+                    type="checkbox"
+                    id="deductSwitch"
+                    checked={deductFromAccount}
+                    onChange={e => setDeductFromAccount(e.target.checked)}
+                  />
+                  <label className="form-check-label fs-9 text-dim" htmlFor="deductSwitch">
+                    Deduct Balance Now
+                  </label>
+                </div>
+              </div>
+
+              {deductFromAccount && (
+                <>
+                  <div className="d-flex flex-column gap-1.5 mb-2">
+                    {(bankAccounts && bankAccounts.length > 0
+                      ? bankAccounts
+                      : [
+                          { id: 2, bankName: 'HDFC Bank', currentBalance: 4841.58, accountType: 'Salary Account' },
+                          { id: 1, bankName: 'Canara Bank', currentBalance: 865.95, accountType: 'Savings Account' },
+                          { id: 3, bankName: 'Cash in Hand', currentBalance: 0, accountType: 'Cash Wallet' }
+                        ]
+                    ).map(acc => {
+                      const isSelected = selectedBankId === acc.id;
+                      const numP = parseFloat(originalPrincipal) || 0;
+                      const balAfter = Math.round((Number(acc.currentBalance) - numP) * 100) / 100;
+                      return (
+                        <div
+                          key={acc.id}
+                          className={`p-2.5 rounded-3 d-flex align-items-center justify-content-between cursor-pointer border ${
+                            isSelected
+                              ? 'border-emerald bg-emerald bg-opacity-10 text-white'
+                              : 'border-white border-opacity-10 text-dim text-hover-white'
+                          }`}
+                          style={{
+                            background: isSelected ? 'rgba(16, 185, 129, 0.12)' : 'rgba(255, 255, 255, 0.03)',
+                            cursor: 'pointer'
+                          }}
+                          onClick={() => setSelectedBankId(acc.id)}
+                        >
+                          <div className="d-flex align-items-center gap-2">
+                            <div
+                              className="rounded-circle d-flex align-items-center justify-content-center"
+                              style={{
+                                width: '18px',
+                                height: '18px',
+                                border: isSelected ? '5px solid #10b981' : '2px solid rgba(255,255,255,0.3)',
+                                background: isSelected ? '#fff' : 'transparent'
+                              }}
+                            />
+                            <div>
+                              <div className="fw-semibold fs-8 text-white">{acc.bankName}</div>
+                              <div className="fs-9 text-dim">{acc.accountType || 'Bank Account'}</div>
+                            </div>
+                          </div>
+                          <div className="text-end">
+                            <div className="mono-font fw-bold fs-8 text-white">
+                              {formatINR(acc.currentBalance)}
+                            </div>
+                            {isSelected && numP > 0 && (
+                              <div className={`fs-9 mono-font ${balAfter < 0 ? 'text-danger fw-bold' : 'text-emerald'}`}>
+                                Rem: {formatINR(balAfter)}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {parseFloat(originalPrincipal) > 0 && (
+                    <div
+                      className="p-2.5 rounded-3"
+                      style={{ background: 'rgba(16, 185, 129, 0.06)', border: '1px solid rgba(16, 185, 129, 0.15)' }}
+                    >
+                      <div className="d-flex align-items-center justify-content-between fs-8">
+                        <span className="text-dim">Recovery Balance Expected:</span>
+                        <span className="mono-font fw-bold text-white">
+                          {formatINR(parseFloat(currentOutstanding) || parseFloat(originalPrincipal) || 0)}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+          )}
 
           {/* Submit Buttons */}
           <div className="d-flex gap-2 mt-1">

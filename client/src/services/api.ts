@@ -188,7 +188,7 @@ export const api = {
       amortization: AmortizationCalculationResult;
     }>(`/loans/${id}`),
 
-  logRepayment: (id: number, dto: { paymentDate: string; totalPaid: number; repaymentType: string }) =>
+  logRepayment: (id: number, dto: { paymentDate: string; totalPaid: number; repaymentType: string; bankAccountId?: number }) =>
     request<any>(`/loans/${id}/repay`, {
       method: 'POST',
       body: JSON.stringify(dto)
@@ -200,7 +200,7 @@ export const api = {
       body: JSON.stringify(dto)
     }),
 
-  createLoan: (dto: Partial<Loan>) =>
+  createLoan: (dto: Partial<Loan> & { bankAccountId?: number; deductFromAccount?: boolean }) =>
     request<Loan>('/loans', {
       method: 'POST',
       body: JSON.stringify(dto)

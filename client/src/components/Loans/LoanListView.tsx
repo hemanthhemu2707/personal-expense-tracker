@@ -61,6 +61,7 @@ export const LoanListView: React.FC<Props> = ({ loans, bankAccounts, onRefresh }
   const [repayAmount, setRepayAmount] = useState('');
   const [repaymentType, setRepaymentType] = useState('Monthly EMI');
   const [repayDate, setRepayDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [repayBankId, setRepayBankId] = useState<number | undefined>(undefined);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Amortization modal state
@@ -99,6 +100,8 @@ export const LoanListView: React.FC<Props> = ({ loans, bankAccounts, onRefresh }
     setRepayAmount(type === 'Monthly EMI' ? loan.monthlyEMI.toString() : '');
     setRepaymentType(type);
     setRepayDate(new Date().toISOString().split('T')[0]);
+    const defBank = bankAccounts?.find(b => b.isPrimarySalary) || bankAccounts?.[0];
+    if (defBank) setRepayBankId(defBank.id);
     setActiveModal('repay');
   };
 
@@ -133,7 +136,8 @@ export const LoanListView: React.FC<Props> = ({ loans, bankAccounts, onRefresh }
       await api.logRepayment(selectedLoan.id, {
         totalPaid: amount,
         paymentDate: repayDate,
-        repaymentType
+        repaymentType,
+        bankAccountId: repayBankId
       });
       setActiveModal(null);
       onRefresh();
@@ -587,7 +591,7 @@ export const LoanListView: React.FC<Props> = ({ loans, bankAccounts, onRefresh }
                 Log Repayment: {selectedLoan.loanName}
               </h5>
               <p className="text-dim fs-8 mb-3">
-                Calculates Principal vs. Reducing-Balance Interest split automatically.
+                Calculates Principal vs. Reducing-Balance Interest split and deducts from your selected account.
               </p>
 
               <form onSubmit={handleRepaySubmit}>
@@ -619,6 +623,107 @@ export const LoanListView: React.FC<Props> = ({ loans, bankAccounts, onRefresh }
                     required
                   />
                 </div>
+
+                {/* Deduct From Account (Bank / Cash) Selector */}
+                <div className="mb-3">
+                  <div className="d-flex align-items-center justify-content-between mb-1">
+                    <label className="text-dim fs-8 fw-bold text-uppercase mb-0">
+                      Paid From Account (Deduct Balance)
+                    </label>
+                    <span className="text-info fs-9">Real-time DB deduction</span>
+                  </div>
+                  <div className="d-flex flex-column gap-1.5">
+                    {(bankAccounts && bankAccounts.length > 0
+                      ? bankAccounts
+                      : [
+                          { id: 2, bankName: 'HDFC Bank', currentBalance: 4841.58, accountType: 'Salary Account' },
+                          { id: 1, bankName: 'Canara Bank', currentBalance: 865.95, accountType: 'Savings Account' },
+                          { id: 3, bankName: 'Cash in Hand', currentBalance: 0, accountType: 'Cash Wallet' }
+                        ]
+                    ).map(acc => {
+                      const isSelected = repayBankId === acc.id;
+                      const numRepay = parseFloat(repayAmount) || 0;
+                      const balAfter = Math.round((Number(acc.currentBalance) - numRepay) * 100) / 100;
+                      return (
+                        <div
+                          key={acc.id}
+                          className={`p-2.5 rounded-3 d-flex align-items-center justify-content-between cursor-pointer border ${
+                            isSelected
+                              ? 'border-emerald bg-emerald bg-opacity-10 text-white'
+                              : 'border-white border-opacity-10 text-dim text-hover-white'
+                          }`}
+                          style={{
+                            background: isSelected ? 'rgba(16, 185, 129, 0.12)' : 'rgba(255, 255, 255, 0.03)',
+                            cursor: 'pointer'
+                          }}
+                          onClick={() => setRepayBankId(acc.id)}
+                        >
+                          <div className="d-flex align-items-center gap-2">
+                            <div
+                              className="rounded-circle d-flex align-items-center justify-content-center"
+                              style={{
+                                width: '18px',
+                                height: '18px',
+                                border: isSelected ? '5px solid #10b981' : '2px solid rgba(255,255,255,0.3)',
+                                background: isSelected ? '#fff' : 'transparent'
+                              }}
+                            />
+                            <div>
+                              <div className="fw-semibold fs-8 text-white">{acc.bankName}</div>
+                              <div className="fs-9 text-dim">{acc.accountType || 'Bank Account'}</div>
+                            </div>
+                          </div>
+                          <div className="text-end">
+                            <div className="mono-font fw-bold fs-8 text-white">
+                              {formatINR(acc.currentBalance)}
+                            </div>
+                            {isSelected && numRepay > 0 && (
+                              <div className={`fs-9 mono-font ${balAfter < 0 ? 'text-danger fw-bold' : 'text-emerald'}`}>
+                                Rem: {formatINR(balAfter)}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Live Real-Time Calculation & Outstanding Preview */}
+                {selectedLoan && (
+                  <div
+                    className="p-3 rounded-3 mb-3"
+                    style={{
+                      background: 'rgba(16, 185, 129, 0.06)',
+                      border: '1px solid rgba(16, 185, 129, 0.2)'
+                    }}
+                  >
+                    <div className="d-flex align-items-center justify-content-between mb-1.5 fs-8">
+                      <span className="text-dim">Current Loan Outstanding:</span>
+                      <span className="mono-font fw-semibold text-white">
+                        {formatINR(selectedLoan.currentOutstanding)}
+                      </span>
+                    </div>
+                    <div className="d-flex align-items-center justify-content-between mb-1.5 fs-8">
+                      <span className="text-dim">Repayment Outflow:</span>
+                      <span className="mono-font fw-bold text-emerald">
+                        - {formatINR(parseFloat(repayAmount) || 0)}
+                      </span>
+                    </div>
+                    <div className="d-flex align-items-center justify-content-between pt-1.5 border-top border-white border-opacity-10 fs-8">
+                      <span className="text-light fw-semibold">New Outstanding Balance:</span>
+                      <span className="mono-font fw-bold text-white fs-7">
+                        {formatINR(
+                          Math.max(
+                            0,
+                            selectedLoan.currentOutstanding -
+                              (repaymentType === 'Interest Only' ? 0 : (parseFloat(repayAmount) || 0))
+                          )
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                )}
 
                 <div className="mb-3">
                   <label className="text-dim fs-8 fw-bold text-uppercase mb-1">Payment Date</label>
@@ -862,6 +967,7 @@ export const LoanListView: React.FC<Props> = ({ loans, bankAccounts, onRefresh }
         onClose={() => setIsAddLoanOpen(false)}
         onRefresh={onRefresh}
         initialDirection={directionTab}
+        bankAccounts={bankAccounts}
       />
     </div>
   );

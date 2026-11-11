@@ -273,10 +273,30 @@ export interface LogLoanRepaymentDTO {
   principalComponent?: number;
   interestComponent?: number;
   repaymentType: RepaymentType;
+  bankAccountId?: number;
   isAcknowledged?: boolean;
   acknowledgedAt?: string;
   receiptNumber?: string;
   notes?: string;
+}
+
+export interface CreateLoanDTO {
+  loanName: string;
+  loanType?: LoanType;
+  direction?: 'BORROWED' | 'LENT';
+  originalPrincipal: number;
+  interestRateAnnual?: number;
+  tenureMonths?: number;
+  currentOutstanding?: number;
+  monthlyEMI?: number;
+  startDate?: string;
+  maturityDate?: string;
+  dueDate?: string;
+  emiDayOfMonth?: number;
+  isEmiActive?: boolean;
+  borrowerName?: string;
+  bankAccountId?: number;
+  deductFromAccount?: boolean;
 }
 
 export interface AdjustLoanBalanceDTO {
