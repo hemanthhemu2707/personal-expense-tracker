@@ -133,9 +133,9 @@ export const Navbar: React.FC<Props> = ({
             </span>
           </button>
 
-          {/* Prominent + Log Expense Button */}
+          {/* Prominent + Log Expense Button (Desktop) */}
           <button
-            className="btn btn-success fw-bold d-flex align-items-center gap-1 px-3 py-2 rounded-4"
+            className="btn btn-success fw-bold d-none d-sm-flex align-items-center gap-1 px-3 py-2 rounded-4"
             style={{
               background: 'linear-gradient(135deg, #30d158 0%, #249d42 100%)',
               border: 'none',
@@ -145,7 +145,7 @@ export const Navbar: React.FC<Props> = ({
             onClick={onOpenQuickAdd}
           >
             <Plus size={16} />
-            <span className="d-none d-sm-inline">Expense</span>
+            <span>Expense</span>
           </button>
         </div>
       </div>

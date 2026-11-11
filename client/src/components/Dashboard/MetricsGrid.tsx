@@ -120,110 +120,119 @@ export const MetricsGrid: React.FC<Props> = ({
             <div
               className="d-flex align-items-center justify-content-center text-white rounded-3 shadow-sm"
               style={{
-                width: '34px',
-                height: '34px',
+                width: '36px',
+                height: '36px',
                 background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)'
               }}
             >
               <Building2 size={18} />
             </div>
             <div>
-              <span className="text-white fw-bold fs-7 d-block">Liquid Bank Accounts</span>
-              <span className="text-dim fs-8">Available for daily spends & EMIs</span>
+              <span className="text-white fw-bold fs-7 d-block">Liquid Accounts</span>
+              <span className="text-dim fs-8">Bank & Cash reserves</span>
             </div>
           </div>
 
-          <div className="d-flex align-items-center gap-1.5 ms-auto flex-wrap justify-content-end">
-            {onOpenBankAction && (
-              <>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline-info rounded-4 px-2.5 py-1 fs-8 fw-semibold d-flex align-items-center gap-1"
-                  onClick={() => onOpenBankAction('transfer')}
-                  title="Transfer money between accounts"
-                >
-                  <ArrowLeftRight size={13} />
-                  <span>Transfer</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm fw-bold d-flex align-items-center gap-1 px-2.5 py-1 rounded-4 text-white"
-                  style={{
-                    background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)',
-                    border: 'none',
-                    boxShadow: '0 4px 12px rgba(14, 165, 233, 0.35)',
-                    fontSize: '11.5px'
-                  }}
-                  onClick={() => onOpenBankAction('credit')}
-                  title="Credit money / Inflow to account"
-                >
-                  <ArrowDownLeft size={13} />
-                  <span>+ Credit Inflow</span>
-                </button>
-                <button
-                  type="button"
-                  className="btn btn-sm btn-outline-warning rounded-4 px-2.5 py-1 fs-8 fw-semibold d-flex align-items-center gap-1"
-                  onClick={() => onOpenBankAction('reconcile')}
-                  title="Reconcile bank balance variation against actual bank statement"
-                >
-                  <Sliders size={13} />
-                  <span>Reconcile</span>
-                </button>
-              </>
-            )}
-            <div className="text-end ps-2 border-start border-white border-opacity-10">
-              <span className="text-dim fs-8 d-block">Total Liquid</span>
-              <span className="text-emerald fw-bold mono-font fs-6">{formatINR(totalLiquid)}</span>
-            </div>
+          <div className="text-end">
+            <span className="text-dim fs-8 d-block">Total Liquid</span>
+            <span className="text-emerald fw-bold mono-font fs-5">{formatINR(totalLiquid)}</span>
           </div>
         </div>
 
+        {/* Dedicated Quick Action Bar (Mobile-Optimized) */}
+        {onOpenBankAction && (
+          <div className="d-flex align-items-center gap-2 mb-3">
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-info rounded-4 py-1.5 px-2.5 fs-8 fw-semibold d-flex align-items-center justify-content-center gap-1.5 flex-fill"
+              onClick={() => onOpenBankAction('transfer')}
+              title="Transfer money between accounts"
+            >
+              <ArrowLeftRight size={13} />
+              <span>Transfer</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm fw-bold d-flex align-items-center justify-content-center gap-1.5 py-1.5 px-2.5 rounded-4 text-white flex-fill"
+              style={{
+                background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)',
+                border: 'none',
+                boxShadow: '0 4px 12px rgba(14, 165, 233, 0.35)',
+                fontSize: '12px'
+              }}
+              onClick={() => onOpenBankAction('credit')}
+              title="Credit money / Inflow to account"
+            >
+              <ArrowDownLeft size={13} />
+              <span>+ Inflow</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-warning rounded-4 py-1.5 px-2.5 fs-8 fw-semibold d-flex align-items-center justify-content-center gap-1.5 flex-fill"
+              onClick={() => onOpenBankAction('reconcile')}
+              title="Reconcile bank balance variation against actual bank statement"
+            >
+              <Sliders size={13} />
+              <span>Reconcile</span>
+            </button>
+          </div>
+        )}
+
         <div className="row g-2.5">
-          {accounts.map(acc => (
-            <div key={acc.id} className="col-12 col-md-6">
-              <div
-                className="p-3 rounded-4 position-relative overflow-hidden"
-                style={{
-                  background: acc.isPrimarySalary
-                    ? 'linear-gradient(135deg, rgba(2, 132, 199, 0.16) 0%, rgba(15, 23, 42, 0.8) 100%)'
-                    : 'linear-gradient(135deg, rgba(234, 179, 8, 0.14) 0%, rgba(15, 23, 42, 0.8) 100%)',
-                  border: acc.isPrimarySalary
-                    ? '1px solid rgba(14, 165, 233, 0.35)'
-                    : '1px solid rgba(234, 179, 8, 0.3)',
-                  backdropFilter: 'blur(16px)'
-                }}
-              >
-                {/* Card Top Row: Bank Icon, Name, Badge, Balance */}
-                <div className="d-flex align-items-start justify-content-between mb-2">
-                  <div className="d-flex align-items-center gap-2.5">
-                    <div
-                      className="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold shadow-sm"
-                      style={{
-                        width: '36px',
-                        height: '36px',
-                        background: acc.isPrimarySalary
-                          ? 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)'
-                          : 'linear-gradient(135deg, #eab308 0%, #ca8a04 100%)',
-                        fontSize: '12px'
-                      }}
-                    >
-                      {acc.bankName.slice(0, 2).toUpperCase()}
-                    </div>
-                    <div>
-                      <div className="d-flex align-items-center gap-1.5">
-                        <span className="text-white fw-bold fs-7">{acc.bankName}</span>
-                        {acc.isPrimarySalary && (
-                          <span
-                            className="badge-soft badge-soft-success py-0 px-1.5 fw-semibold"
-                            style={{ fontSize: '9.5px' }}
-                          >
-                            Salary A/c
-                          </span>
-                        )}
+          {accounts.map(acc => {
+            const isCash = acc.accountType?.toLowerCase().includes('cash') || acc.bankName.toLowerCase().includes('cash');
+
+            return (
+              <div key={acc.id} className="col-12 col-md-4">
+                <div
+                  className="p-3 rounded-4 position-relative overflow-hidden h-100"
+                  style={{
+                    background: acc.isPrimarySalary
+                      ? 'linear-gradient(135deg, rgba(2, 132, 199, 0.16) 0%, rgba(15, 23, 42, 0.8) 100%)'
+                      : isCash
+                      ? 'linear-gradient(135deg, rgba(48, 209, 88, 0.14) 0%, rgba(15, 23, 42, 0.8) 100%)'
+                      : 'linear-gradient(135deg, rgba(234, 179, 8, 0.14) 0%, rgba(15, 23, 42, 0.8) 100%)',
+                    border: acc.isPrimarySalary
+                      ? '1px solid rgba(14, 165, 233, 0.35)'
+                      : isCash
+                      ? '1px solid rgba(48, 209, 88, 0.3)'
+                      : '1px solid rgba(234, 179, 8, 0.3)',
+                    backdropFilter: 'blur(16px)'
+                  }}
+                >
+                  {/* Card Top Row: Bank Icon, Name, Badge, Balance */}
+                  <div className="d-flex align-items-start justify-content-between mb-2">
+                    <div className="d-flex align-items-center gap-2">
+                      <div
+                        className="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold shadow-sm"
+                        style={{
+                          width: '34px',
+                          height: '34px',
+                          background: acc.isPrimarySalary
+                            ? 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)'
+                            : isCash
+                            ? 'linear-gradient(135deg, #30d158 0%, #249d42 100%)'
+                            : 'linear-gradient(135deg, #eab308 0%, #ca8a04 100%)',
+                          fontSize: isCash ? '14px' : '11px'
+                        }}
+                      >
+                        {isCash ? '💵' : acc.bankName.slice(0, 2).toUpperCase()}
                       </div>
-                      <span className="text-dim fs-8">{acc.accountType}</span>
+                      <div>
+                        <div className="d-flex align-items-center gap-1">
+                          <span className="text-white fw-bold fs-7">{acc.bankName}</span>
+                          {acc.isPrimarySalary && (
+                            <span
+                              className="badge-soft badge-soft-success py-0 px-1.5 fw-semibold"
+                              style={{ fontSize: '9px' }}
+                            >
+                              Salary
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-dim fs-8">{acc.accountType}</span>
+                      </div>
                     </div>
-                  </div>
 
                   <div className="text-end">
                     <span className="text-emerald fw-bold mono-font fs-6 d-block">
@@ -289,7 +298,8 @@ export const MetricsGrid: React.FC<Props> = ({
                 </div>
               </div>
             </div>
-          ))}
+          );
+        })}
         </div>
       </div>
 

@@ -143,24 +143,34 @@ export const fallbackStore: FallbackStore = {
   ],
   bankAccounts: [
     {
-      id: 1,
-      userId: 1,
-      bankName: 'Canara Bank',
-      accountType: 'Savings Account',
-      currentBalance: 3884.50,
-      isPrimarySalary: false,
-      accountNumberMasked: '•••450',
-      lastUpdated: '2026-11-06'
-    },
-    {
       id: 2,
       userId: 1,
       bankName: 'HDFC Bank',
       accountType: 'Salary Account',
-      currentBalance: 26345.86,
+      currentBalance: 13173.86,
       isPrimarySalary: true,
       accountNumberMasked: '•••855',
-      lastUpdated: '2026-11-06'
+      lastUpdated: '2026-11-07'
+    },
+    {
+      id: 1,
+      userId: 1,
+      bankName: 'Canara Bank',
+      accountType: 'Savings Account',
+      currentBalance: 2783.95,
+      isPrimarySalary: false,
+      accountNumberMasked: '•••450',
+      lastUpdated: '2026-11-07'
+    },
+    {
+      id: 3,
+      userId: 1,
+      bankName: 'Cash in Hand',
+      accountType: 'Cash Wallet',
+      currentBalance: 1500.00,
+      isPrimarySalary: false,
+      accountNumberMasked: 'CASH-WALLET',
+      lastUpdated: '2026-11-11'
     }
   ],
   categories: [
@@ -410,11 +420,15 @@ async function runSchemaMigrations() {
           -- Bank Accounts
           IF NOT EXISTS (SELECT 1 FROM BankAccounts WHERE BankName = 'Canara Bank')
               INSERT INTO BankAccounts (UserId, BankName, AccountType, CurrentBalance, IsPrimarySalary, AccountNumberMasked, LastUpdated)
-              VALUES (1, 'Canara Bank', 'Savings Account', 3884.50, 0, '•••450', '2026-11-06');
+              VALUES (1, 'Canara Bank', 'Savings Account', 2783.95, 0, '•••450', '2026-11-07');
 
           IF NOT EXISTS (SELECT 1 FROM BankAccounts WHERE BankName = 'HDFC Bank')
               INSERT INTO BankAccounts (UserId, BankName, AccountType, CurrentBalance, IsPrimarySalary, AccountNumberMasked, LastUpdated)
-              VALUES (1, 'HDFC Bank', 'Salary Account', 26345.86, 1, '•••855', '2026-11-06');
+              VALUES (1, 'HDFC Bank', 'Salary Account', 13173.86, 1, '•••855', '2026-11-07');
+
+          IF NOT EXISTS (SELECT 1 FROM BankAccounts WHERE AccountType = 'Cash Wallet' OR BankName LIKE '%Cash%')
+              INSERT INTO BankAccounts (UserId, BankName, AccountType, CurrentBalance, IsPrimarySalary, AccountNumberMasked, LastUpdated)
+              VALUES (1, 'Cash in Hand', 'Cash Wallet', 1500.00, 0, 'CASH-WALLET', CAST(GETDATE() AS DATE));
 
           -- Active Loans
           IF NOT EXISTS (SELECT 1 FROM Loans WHERE LoanName = 'HDFC Personal Loan')

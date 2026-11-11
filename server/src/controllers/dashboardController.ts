@@ -32,28 +32,34 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
     try {
       const pool = getPool();
       if (pool) {
-        // User Info
-        const userRes = await pool.request()
-          .input('UserId', sql.Int, userId)
-          .query(`
-            SELECT TOP 1 
-              Id, Email, CAST(MonthlyIncome AS FLOAT) AS MonthlyIncome, CreatedAt,
-              ISNULL(SalaryDay, 1) AS SalaryDay,
-              ISNULL(DailyBudgetMode, 'dynamic') AS DailyBudgetMode,
-              CAST(ISNULL(CustomDailyTarget, 0) AS FLOAT) AS CustomDailyTarget,
-              CAST(ISNULL(TargetSavings, 0) AS FLOAT) AS TargetSavings
-            FROM Users 
-            WHERE Id = @UserId
-          `);
-        if (userRes.recordset.length > 0) {
-          const row = userRes.recordset[0];
-          monthlyIncome = row.MonthlyIncome;
-          salaryDay = Number(row.SalaryDay || 1);
-          dailyBudgetMode = row.DailyBudgetMode || 'dynamic';
-          customDailyTarget = Number(row.CustomDailyTarget || 0);
-          targetSavings = Number(row.TargetSavings || 0);
-          userEmail = row.Email;
-          userCreatedAt = row.CreatedAt;
+        // User Info from UserSettings
+        try {
+          const userRes = await pool.request()
+            .input('UserId', sql.Int, userId)
+            .query(`
+              SELECT TOP 1 
+                UserId AS id, Email, DisplayName,
+                CAST(MonthlyIncome AS FLOAT) AS MonthlyIncome,
+                UpdatedAt AS CreatedAt,
+                ISNULL(SalaryDay, 2) AS SalaryDay,
+                ISNULL(DailyBudgetMode, 'dynamic') AS DailyBudgetMode,
+                CAST(ISNULL(CustomDailyTarget, 700) AS FLOAT) AS CustomDailyTarget,
+                CAST(ISNULL(TargetSavings, 20000) AS FLOAT) AS TargetSavings
+              FROM UserSettings 
+              WHERE UserId = @UserId
+            `);
+          if (userRes.recordset.length > 0) {
+            const row = userRes.recordset[0];
+            monthlyIncome = row.MonthlyIncome;
+            salaryDay = Number(row.SalaryDay || 2);
+            dailyBudgetMode = row.DailyBudgetMode || 'dynamic';
+            customDailyTarget = Number(row.CustomDailyTarget || 700);
+            targetSavings = Number(row.TargetSavings || 20000);
+            userEmail = row.Email;
+            userCreatedAt = row.CreatedAt;
+          }
+        } catch (uErr: any) {
+          console.warn('UserSettings query warning:', uErr.message);
         }
 
         // Categories
@@ -74,16 +80,19 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
               CAST(e.Amount AS FLOAT) AS amount,
               e.CategoryId AS categoryId,
               e.PaymentMethodId AS paymentMethodId,
+              e.BankAccountId AS bankAccountId,
               CONVERT(VARCHAR(10), e.ExpenseDate, 120) AS expenseDate,
               e.Description AS description,
               e.CreatedAt AS createdAt,
               e.IsActive AS isActive,
               c.Name AS categoryName,
               c.Icon AS categoryIcon,
-              p.Name AS paymentMethodName
+              p.Name AS paymentMethodName,
+              b.BankName AS bankName
             FROM Expenses e
             JOIN ExpenseCategories c ON e.CategoryId = c.Id
             JOIN PaymentMethods p ON e.PaymentMethodId = p.Id
+            LEFT JOIN BankAccounts b ON e.BankAccountId = b.Id
             WHERE e.UserId = @UserId AND e.IsActive = 1
             ORDER BY e.ExpenseDate DESC, e.CreatedAt DESC
           `);
@@ -142,8 +151,12 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
                 CONVERT(VARCHAR(10), LastUpdated, 120) AS lastUpdated
               FROM BankAccounts
               WHERE UserId = @UserId
+              ORDER BY IsPrimarySalary DESC, Id ASC
             `);
           dbBankAccounts = bankRes.recordset;
+          if (dbBankAccounts && dbBankAccounts.length > 0) {
+            fallbackStore.bankAccounts = dbBankAccounts;
+          }
         } catch (e) {}
       }
     } catch (err: any) {

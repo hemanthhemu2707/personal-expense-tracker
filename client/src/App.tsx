@@ -385,13 +385,73 @@ export const App: React.FC = () => {
                 </button>
               </div>
 
-              <div className="table-responsive">
+              {/* Mobile-Friendly Expense List View */}
+              <div className="d-md-none">
+                {data.recentExpenses && data.recentExpenses.length > 0 ? (
+                  <div className="d-flex flex-column gap-2">
+                    {data.recentExpenses.map(exp => (
+                      <div
+                        key={exp.id}
+                        className="p-2.5 rounded-3 d-flex align-items-center justify-content-between border border-white border-opacity-10"
+                        style={{ background: 'rgba(255, 255, 255, 0.03)' }}
+                      >
+                        <div className="d-flex align-items-center gap-2.5">
+                          <div
+                            className="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
+                            style={{ width: '36px', height: '36px', background: 'rgba(255, 255, 255, 0.07)', fontSize: '16px' }}
+                          >
+                            {exp.categoryIcon || '📦'}
+                          </div>
+                          <div>
+                            <div className="fw-semibold text-white fs-7 text-truncate" style={{ maxWidth: '170px' }}>
+                              {exp.description || exp.categoryName || 'Expense'}
+                            </div>
+                            <div className="d-flex align-items-center gap-1 fs-8 text-dim">
+                              <span>{formatDateIndian(exp.expenseDate)}</span>
+                              <span>•</span>
+                              <span>{exp.paymentMethodName || 'UPI'}</span>
+                              {exp.bankName && (
+                                <>
+                                  <span>•</span>
+                                  <span className="text-info">{exp.bankName}</span>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="d-flex align-items-center gap-2">
+                          <span className="mono-font fw-bold fs-7 text-white">
+                            {formatINR(exp.amount)}
+                          </span>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-link text-dim text-hover-danger p-1"
+                            onClick={() => handleDeleteExpense(exp.id)}
+                            title="Delete"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-4 text-dim fs-8">
+                    No expenses logged yet. Tap '+' to record your first transaction!
+                  </div>
+                )}
+              </div>
+
+              {/* Desktop Table View */}
+              <div className="table-responsive d-none d-md-block">
                 <table className="table table-dark table-hover align-middle mb-0" style={{ background: 'transparent' }}>
                   <thead>
                     <tr className="text-dim fs-8 text-uppercase">
                       <th>Date</th>
                       <th>Category</th>
                       <th>Payment Mode</th>
+                      <th>Account</th>
                       <th>Description</th>
                       <th className="text-end">Amount</th>
                       <th className="text-center">Action</th>
@@ -408,6 +468,7 @@ export const App: React.FC = () => {
                             </span>
                           </td>
                           <td className="text-dim fs-8">{exp.paymentMethodName || 'UPI'}</td>
+                          <td className="text-dim fs-8">{exp.bankName || '—'}</td>
                           <td className="text-light fs-8">{exp.description || '—'}</td>
                           <td className="text-end mono-font fw-bold fs-7 text-white">
                             {formatINR(exp.amount)}
@@ -425,7 +486,7 @@ export const App: React.FC = () => {
                       ))
                     ) : (
                       <tr>
-                        <td colSpan={6} className="text-center py-4 text-dim">
+                        <td colSpan={7} className="text-center py-4 text-dim">
                           No expenses logged yet. Tap '+' to record your first transaction!
                         </td>
                       </tr>
@@ -475,21 +536,22 @@ export const App: React.FC = () => {
         )}
       </div>
 
-      {/* iOS Floating Action Button (+) */}
+      {/* Floating Action Button (+) - Desktop only; on mobile the bottom dock center hero button handles entry */}
       <button
-        className="ios-fab"
+        className="ios-fab d-none d-lg-flex"
         onClick={() => setIsQuickAddOpen(true)}
         title="Quick Add Expense (<5-10s)"
       >
         <Plus size={30} />
       </button>
 
-      {/* Ultra-Fast Quick Expense Modal with DATE PICKER & CATEGORY EDIT LINK */}
+      {/* Ultra-Fast Quick Expense Modal with Dynamic Bank Account Deduction */}
       <QuickExpenseModal
         isOpen={isQuickAddOpen}
         onClose={() => setIsQuickAddOpen(false)}
         categories={data.categories || []}
         paymentMethods={data.paymentMethods || []}
+        bankAccounts={data.bankAccounts || []}
         onSubmit={handleQuickAdd}
         dailyTarget={data.metrics.dailyTarget}
         spentToday={data.metrics.spentToday}

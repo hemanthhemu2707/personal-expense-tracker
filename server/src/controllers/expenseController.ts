@@ -120,7 +120,7 @@ export async function getExpenses(req: AuthenticatedRequest, res: Response) {
 
 export async function createExpense(req: AuthenticatedRequest, res: Response) {
   const userId = req.user?.id || 1;
-  const { amount, categoryId, paymentMethodId, expenseDate, description } = req.body;
+  const { amount, categoryId, paymentMethodId, bankAccountId, expenseDate, description } = req.body;
 
   const numAmount = parseFloat(amount);
   if (isNaN(numAmount) || numAmount <= 0) {
@@ -129,44 +129,118 @@ export async function createExpense(req: AuthenticatedRequest, res: Response) {
 
   const catId = parseInt(categoryId, 10);
   const pmId = parseInt(paymentMethodId, 10);
+  let targetBankId = bankAccountId ? parseInt(bankAccountId, 10) : undefined;
   const dateVal = expenseDate || new Date().toISOString().split('T')[0];
   const desc = (description || '').trim();
+
+  let newBalance: number | undefined = undefined;
+  let bankName: string | undefined = undefined;
+  let pmName = 'UPI';
+  let catName = 'Other';
+  let catIcon = '📦';
 
   if (isDbActive()) {
     try {
       const pool = getPool();
       if (pool) {
+        // Resolve payment method name
+        const pmRes = await pool.request().input('Id', sql.Int, pmId).query('SELECT Name FROM PaymentMethods WHERE Id = @Id');
+        if (pmRes.recordset.length > 0) {
+          pmName = pmRes.recordset[0].Name;
+        }
+
+        // Auto-resolve bank account if not specified
+        if (!targetBankId) {
+          if (pmName === 'Cash') {
+            const cashAcc = await pool.request()
+              .input('UserId', sql.Int, userId)
+              .query("SELECT TOP 1 Id FROM BankAccounts WHERE UserId = @UserId AND (AccountType = 'Cash Wallet' OR BankName LIKE '%Cash%')");
+            if (cashAcc.recordset.length > 0) {
+              targetBankId = cashAcc.recordset[0].Id;
+            }
+          } else if (pmName === 'UPI' || pmName === 'Debit Card' || pmName === 'Net Banking') {
+            const defaultAcc = await pool.request()
+              .input('UserId', sql.Int, userId)
+              .query("SELECT TOP 1 Id FROM BankAccounts WHERE UserId = @UserId ORDER BY IsPrimarySalary DESC, Id ASC");
+            if (defaultAcc.recordset.length > 0) {
+              targetBankId = defaultAcc.recordset[0].Id;
+            }
+          }
+        }
+
+        // Fetch category details
+        const catRes = await pool.request().input('Id', sql.Int, catId).query('SELECT Name, Icon FROM ExpenseCategories WHERE Id = @Id');
+        if (catRes.recordset.length > 0) {
+          catName = catRes.recordset[0].Name;
+          catIcon = catRes.recordset[0].Icon || '📦';
+        }
+
+        // Deduct from bank account balance and create BankTransactions audit log
+        if (targetBankId) {
+          const accRes = await pool.request()
+            .input('Id', sql.Int, targetBankId)
+            .input('UserId', sql.Int, userId)
+            .query('SELECT Id, BankName, CurrentBalance FROM BankAccounts WHERE Id = @Id AND UserId = @UserId');
+
+          if (accRes.recordset.length > 0) {
+            const acc = accRes.recordset[0];
+            bankName = acc.BankName;
+            newBalance = Math.round((Number(acc.CurrentBalance) - numAmount) * 100) / 100;
+
+            await pool.request()
+              .input('Id', sql.Int, targetBankId)
+              .input('NewBalance', sql.Decimal(18, 2), newBalance)
+              .input('LastUpdated', sql.Date, dateVal)
+              .query('UPDATE BankAccounts SET CurrentBalance = @NewBalance, LastUpdated = @LastUpdated WHERE Id = @Id');
+
+            await pool.request()
+              .input('UserId', sql.Int, userId)
+              .input('BankAccountId', sql.Int, targetBankId)
+              .input('Amount', sql.Decimal(18, 2), numAmount)
+              .input('Source', sql.NVarChar(150), desc || catName)
+              .input('Category', sql.NVarChar(50), catName)
+              .input('TxDate', sql.Date, dateVal)
+              .input('Notes', sql.NVarChar(255), `Expense payment: ${desc || catName} via ${pmName}`)
+              .input('BalanceAfter', sql.Decimal(18, 2), newBalance)
+              .query(`
+                INSERT INTO BankTransactions (UserId, BankAccountId, TransactionType, Amount, SourceOrRecipient, Category, TransactionDate, Notes, BalanceAfter)
+                VALUES (@UserId, @BankAccountId, 'DEBIT', @Amount, @Source, @Category, @TxDate, @Notes, @BalanceAfter)
+              `);
+          }
+        }
+
+        // Insert expense record
         const insertRes = await pool.request()
           .input('UserId', sql.Int, userId)
           .input('Amount', sql.Decimal(18, 2), numAmount)
           .input('CategoryId', sql.Int, catId)
           .input('PaymentMethodId', sql.Int, pmId)
+          .input('BankAccountId', sql.Int, targetBankId || null)
           .input('ExpenseDate', sql.Date, dateVal)
           .input('Description', sql.NVarChar(255), desc)
           .query(`
-            INSERT INTO Expenses (UserId, Amount, CategoryId, PaymentMethodId, ExpenseDate, Description)
+            INSERT INTO Expenses (UserId, Amount, CategoryId, PaymentMethodId, BankAccountId, ExpenseDate, Description)
             OUTPUT 
               INSERTED.Id AS id,
               INSERTED.UserId AS userId,
               CAST(INSERTED.Amount AS FLOAT) AS amount,
               INSERTED.CategoryId AS categoryId,
               INSERTED.PaymentMethodId AS paymentMethodId,
+              INSERTED.BankAccountId AS bankAccountId,
               CONVERT(VARCHAR(10), INSERTED.ExpenseDate, 120) AS expenseDate,
               INSERTED.Description AS description,
               INSERTED.CreatedAt AS createdAt,
               INSERTED.IsActive AS isActive
-            VALUES (@UserId, @Amount, @CategoryId, @PaymentMethodId, @ExpenseDate, @Description)
+            VALUES (@UserId, @Amount, @CategoryId, @PaymentMethodId, @BankAccountId, @ExpenseDate, @Description)
           `);
 
         if (insertRes.recordset.length > 0) {
           const item = insertRes.recordset[0];
-          // Attach category and payment method
-          const catRes = await pool.request().input('Id', sql.Int, catId).query('SELECT Name, Icon FROM ExpenseCategories WHERE Id = @Id');
-          const pmRes = await pool.request().input('Id', sql.Int, pmId).query('SELECT Name FROM PaymentMethods WHERE Id = @Id');
-
-          item.categoryName = catRes.recordset[0]?.Name || 'Other';
-          item.categoryIcon = catRes.recordset[0]?.Icon || '📦';
-          item.paymentMethodName = pmRes.recordset[0]?.Name || 'UPI';
+          item.categoryName = catName;
+          item.categoryIcon = catIcon;
+          item.paymentMethodName = pmName;
+          item.bankName = bankName;
+          item.balanceAfter = newBalance;
 
           return res.status(201).json(item);
         }
@@ -180,6 +254,15 @@ export async function createExpense(req: AuthenticatedRequest, res: Response) {
   const newId = Date.now();
   const cat = fallbackStore.categories.find(c => c.id === catId);
   const pm = fallbackStore.paymentMethods.find(p => p.id === pmId);
+  if (!targetBankId && fallbackStore.bankAccounts?.length) {
+    targetBankId = fallbackStore.bankAccounts[0].id;
+  }
+  const fbAcc = fallbackStore.bankAccounts?.find(b => b.id === targetBankId);
+  if (fbAcc) {
+    fbAcc.currentBalance = Math.round((Number(fbAcc.currentBalance) - numAmount) * 100) / 100;
+    bankName = fbAcc.bankName;
+    newBalance = fbAcc.currentBalance;
+  }
 
   const newExpense = {
     id: newId,
@@ -187,13 +270,16 @@ export async function createExpense(req: AuthenticatedRequest, res: Response) {
     amount: numAmount,
     categoryId: catId,
     paymentMethodId: pmId,
+    bankAccountId: targetBankId,
     expenseDate: dateVal,
     description: desc,
     createdAt: new Date().toISOString(),
     isActive: true,
     categoryName: cat?.name || 'Other',
     categoryIcon: cat?.icon || '📦',
-    paymentMethodName: pm?.name || 'UPI'
+    paymentMethodName: pm?.name || 'UPI',
+    bankName,
+    balanceAfter: newBalance
   };
 
   fallbackStore.expenses.unshift(newExpense);
@@ -259,20 +345,71 @@ export async function deleteExpense(req: AuthenticatedRequest, res: Response) {
     try {
       const pool = getPool();
       if (pool) {
-        await pool.request()
+        // Fetch expense first
+        const expRes = await pool.request()
           .input('Id', sql.Int, id)
           .input('UserId', sql.Int, userId)
-          .query('UPDATE Expenses SET IsActive = 0 WHERE Id = @Id AND UserId = @UserId');
+          .query('SELECT Amount, BankAccountId, Description FROM Expenses WHERE Id = @Id AND UserId = @UserId AND IsActive = 1');
+
+        if (expRes.recordset.length > 0) {
+          const exp = expRes.recordset[0];
+          const refundAmount = Number(exp.Amount);
+          const bankId = exp.BankAccountId;
+
+          if (bankId && refundAmount > 0) {
+            // Restore bank account balance
+            const accRes = await pool.request()
+              .input('Id', sql.Int, bankId)
+              .input('UserId', sql.Int, userId)
+              .query('SELECT BankName, CurrentBalance FROM BankAccounts WHERE Id = @Id AND UserId = @UserId');
+
+            if (accRes.recordset.length > 0) {
+              const acc = accRes.recordset[0];
+              const restoredBal = Math.round((Number(acc.CurrentBalance) + refundAmount) * 100) / 100;
+
+              await pool.request()
+                .input('Id', sql.Int, bankId)
+                .input('NewBal', sql.Decimal(18, 2), restoredBal)
+                .query('UPDATE BankAccounts SET CurrentBalance = @NewBal, LastUpdated = CAST(GETDATE() AS DATE) WHERE Id = @Id');
+
+              await pool.request()
+                .input('UserId', sql.Int, userId)
+                .input('BankAccountId', sql.Int, bankId)
+                .input('Amount', sql.Decimal(18, 2), refundAmount)
+                .input('Source', sql.NVarChar(150), `Deleted Expense Refund: ${exp.Description || 'Expense'}`)
+                .input('Category', sql.NVarChar(50), 'Refund / Reversal')
+                .input('BalanceAfter', sql.Decimal(18, 2), restoredBal)
+                .query(`
+                  INSERT INTO BankTransactions (UserId, BankAccountId, TransactionType, Amount, SourceOrRecipient, Category, TransactionDate, Notes, BalanceAfter)
+                  VALUES (@UserId, @BankAccountId, 'CREDIT', @Amount, @Source, @Category, CAST(GETDATE() AS DATE), 'Refund for deleted expense', @BalanceAfter)
+                `);
+            }
+          }
+
+          await pool.request()
+            .input('Id', sql.Int, id)
+            .input('UserId', sql.Int, userId)
+            .query('UPDATE Expenses SET IsActive = 0 WHERE Id = @Id AND UserId = @UserId');
+        }
       }
-    } catch (e) {}
+    } catch (e: any) {
+      console.error('deleteExpense error:', e.message);
+    }
   }
 
   const exp = fallbackStore.expenses.find(e => e.id === id && e.userId === userId);
   if (exp) {
     exp.isActive = false;
+    const expBankId = (exp as any).bankAccountId;
+    if (expBankId && exp.amount) {
+      const fbAcc = fallbackStore.bankAccounts?.find(b => b.id === expBankId);
+      if (fbAcc) {
+        fbAcc.currentBalance = Math.round((Number(fbAcc.currentBalance) + Number(exp.amount)) * 100) / 100;
+      }
+    }
   }
 
-  return res.json({ success: true, message: 'Expense deleted successfully' });
+  return res.json({ success: true, message: 'Expense deleted and account balance restored successfully' });
 }
 
 /**

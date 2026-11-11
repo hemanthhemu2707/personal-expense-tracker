@@ -280,9 +280,11 @@ export async function updateMonthlyIncome(req: AuthenticatedRequest, res: Respon
         await pool.request()
           .input('UserId', sql.Int, userId)
           .input('MonthlyIncome', sql.Decimal(18, 2), incomeVal)
-          .query('UPDATE Users SET MonthlyIncome = @MonthlyIncome WHERE Id = @UserId');
+          .query('UPDATE UserSettings SET MonthlyIncome = @MonthlyIncome, UpdatedAt = SYSUTCDATETIME() WHERE UserId = @UserId');
       }
-    } catch (e) {}
+    } catch (e: any) {
+      console.error('updateMonthlyIncome DB error:', e.message);
+    }
   }
 
   const user = fallbackStore.users.find(x => x.id === userId);
@@ -310,22 +312,25 @@ export async function updateBudgetConfig(req: AuthenticatedRequest, res: Respons
         await pool.request()
           .input('UserId', sql.Int, userId)
           .input('MonthlyIncome', sql.Decimal(18, 2), incomeVal ?? 98000)
-          .input('SalaryDay', sql.Int, dayVal ?? 1)
+          .input('SalaryDay', sql.Int, dayVal ?? 2)
           .input('DailyBudgetMode', sql.NVarChar(20), modeVal)
-          .input('CustomDailyTarget', sql.Decimal(18, 2), customTargetVal ?? 0)
-          .input('TargetSavings', sql.Decimal(18, 2), savingsVal ?? 0)
+          .input('CustomDailyTarget', sql.Decimal(18, 2), customTargetVal ?? 700)
+          .input('TargetSavings', sql.Decimal(18, 2), savingsVal ?? 20000)
           .query(`
-            UPDATE Users 
+            UPDATE UserSettings 
             SET 
               MonthlyIncome = CASE WHEN @MonthlyIncome >= 0 THEN @MonthlyIncome ELSE MonthlyIncome END,
               SalaryDay = CASE WHEN @SalaryDay > 0 THEN @SalaryDay ELSE SalaryDay END,
               DailyBudgetMode = @DailyBudgetMode,
               CustomDailyTarget = CASE WHEN @CustomDailyTarget >= 0 THEN @CustomDailyTarget ELSE CustomDailyTarget END,
-              TargetSavings = CASE WHEN @TargetSavings >= 0 THEN @TargetSavings ELSE TargetSavings END
-            WHERE Id = @UserId
+              TargetSavings = CASE WHEN @TargetSavings >= 0 THEN @TargetSavings ELSE TargetSavings END,
+              UpdatedAt = SYSUTCDATETIME()
+            WHERE UserId = @UserId
           `);
       }
-    } catch (e) {}
+    } catch (e: any) {
+      console.error('updateBudgetConfig DB error:', e.message);
+    }
   }
 
   const user = fallbackStore.users.find(x => x.id === userId);

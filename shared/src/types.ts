@@ -35,6 +35,9 @@ export interface Expense {
   amount: number;
   categoryId: number;
   paymentMethodId: number;
+  bankAccountId?: number;
+  bankName?: string;
+  balanceAfter?: number;
   expenseDate: string; // YYYY-MM-DD
   description?: string;
   createdAt: string;
@@ -258,6 +261,7 @@ export interface CreateExpenseDTO {
   amount: number;
   categoryId: number;
   paymentMethodId: number;
+  bankAccountId?: number;
   expenseDate: string;
   description?: string;
 }
