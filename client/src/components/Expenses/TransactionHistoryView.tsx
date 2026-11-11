@@ -10,7 +10,8 @@ import {
   Calendar,
   CreditCard,
   Tag,
-  ArrowUpDown
+  ArrowUpDown,
+  Pencil
 } from 'lucide-react';
 import { exportToCSV, exportToExcel, exportToPDF } from '../../services/exportService';
 
@@ -19,6 +20,7 @@ interface Props {
   categories: ExpenseCategory[];
   paymentMethods: PaymentMethod[];
   onDelete: (id: number) => Promise<void>;
+  onEdit?: (expense: Expense) => void;
   onRefresh: () => void;
 }
 
@@ -27,6 +29,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
   categories,
   paymentMethods,
   onDelete,
+  onEdit,
   onRefresh
 }) => {
   const [search, setSearch] = useState('');
@@ -179,8 +182,74 @@ export const TransactionHistoryView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* Ledger Table */}
-      <div className="table-responsive">
+      {/* Mobile Card View (d-md-none) */}
+      <div className="d-md-none d-flex flex-column gap-2 mb-3">
+        {filteredExpenses.length > 0 ? (
+          filteredExpenses.map(exp => (
+            <div
+              key={exp.id}
+              className="p-3 rounded-3"
+              style={{
+                background: 'rgba(255, 255, 255, 0.03)',
+                border: '1px solid rgba(255, 255, 255, 0.08)'
+              }}
+            >
+              <div className="d-flex align-items-center justify-content-between mb-2">
+                <div className="d-flex align-items-center gap-2">
+                  <span className="badge-soft badge-soft-info fs-8">
+                    {exp.categoryIcon || '📦'} {exp.categoryName || 'Other'}
+                  </span>
+                  <span className="badge-soft badge-soft-light text-dim fs-9">
+                    {exp.paymentMethodName || 'UPI'}
+                  </span>
+                </div>
+                <div className="mono-font fw-bold fs-7 text-white">
+                  {formatINR(exp.amount)}
+                </div>
+              </div>
+
+              {exp.description && (
+                <div className="text-light fs-8 mb-2" style={{ wordBreak: 'break-word' }}>
+                  {exp.description}
+                </div>
+              )}
+
+              <div className="d-flex align-items-center justify-content-between pt-2 border-top border-secondary border-opacity-10">
+                <span className="mono-font fs-9 text-dim">
+                  {formatDateIndian(exp.expenseDate)}
+                </span>
+                <div className="d-flex align-items-center gap-2">
+                  {onEdit && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-link text-info p-1"
+                      onClick={() => onEdit(exp)}
+                      title="Edit expense"
+                    >
+                      <Pencil size={15} />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-link text-dim text-hover-danger p-1"
+                    onClick={() => onDelete(exp.id)}
+                    title="Delete expense"
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              </div>
+            </div>
+          ))
+        ) : (
+          <div className="text-center py-5 text-dim">
+            No expense records found matching filter criteria.
+          </div>
+        )}
+      </div>
+
+      {/* Desktop Ledger Table (d-none d-md-block) */}
+      <div className="table-responsive d-none d-md-block">
         <table className="table table-dark table-hover align-middle mb-0" style={{ background: 'transparent' }}>
           <thead>
             <tr className="text-dim fs-8 text-uppercase" style={{ borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
@@ -210,7 +279,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
                   Amount <ArrowUpDown size={12} />
                 </div>
               </th>
-              <th className="text-center">Action</th>
+              <th className="text-center" style={{ width: '80px' }}>Action</th>
             </tr>
           </thead>
           <tbody>
@@ -233,13 +302,26 @@ export const TransactionHistoryView: React.FC<Props> = ({
                     {formatINR(exp.amount)}
                   </td>
                   <td className="text-center">
-                    <button
-                      className="btn btn-sm btn-link text-dim text-hover-danger p-0"
-                      onClick={() => onDelete(exp.id)}
-                      title="Delete expense"
-                    >
-                      <Trash2 size={15} />
-                    </button>
+                    <div className="d-flex align-items-center justify-content-center gap-1">
+                      {onEdit && (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-link text-dim text-hover-info p-1"
+                          onClick={() => onEdit(exp)}
+                          title="Edit expense"
+                        >
+                          <Pencil size={15} />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-link text-dim text-hover-danger p-1"
+                        onClick={() => onDelete(exp.id)}
+                        title="Delete expense"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))

@@ -295,34 +295,119 @@ export async function createExpense(req: AuthenticatedRequest, res: Response) {
 export async function updateExpense(req: AuthenticatedRequest, res: Response) {
   const userId = req.user?.id || 1;
   const id = parseInt(req.params.id, 10);
-  const { amount, categoryId, paymentMethodId, expenseDate, description } = req.body;
+  const { amount, categoryId, paymentMethodId, bankAccountId, expenseDate, description } = req.body;
 
   const numAmount = parseFloat(amount);
+  if (isNaN(numAmount) || numAmount <= 0) {
+    return res.status(400).json({ error: 'Valid expense amount greater than 0 is required' });
+  }
+
   const catId = parseInt(categoryId, 10);
   const pmId = parseInt(paymentMethodId, 10);
-  const dateVal = expenseDate;
+  let targetBankId = bankAccountId ? parseInt(bankAccountId, 10) : undefined;
+  const dateVal = expenseDate || new Date().toISOString().split('T')[0];
   const desc = (description || '').trim();
 
   if (isDbActive()) {
     try {
       const pool = getPool();
       if (pool) {
-        await pool.request()
+        // Fetch current expense record before update
+        const curExpRes = await pool.request()
           .input('Id', sql.Int, id)
           .input('UserId', sql.Int, userId)
-          .input('Amount', sql.Decimal(18, 2), numAmount)
-          .input('CategoryId', sql.Int, catId)
-          .input('PaymentMethodId', sql.Int, pmId)
-          .input('ExpenseDate', sql.Date, dateVal)
-          .input('Description', sql.NVarChar(255), desc)
-          .query(`
-            UPDATE Expenses 
-            SET Amount = @Amount, CategoryId = @CategoryId, PaymentMethodId = @PaymentMethodId, 
-                ExpenseDate = @ExpenseDate, Description = @Description
-            WHERE Id = @Id AND UserId = @UserId
-          `);
+          .query('SELECT Amount, BankAccountId, CategoryId, PaymentMethodId, Description FROM Expenses WHERE Id = @Id AND UserId = @UserId AND IsActive = 1');
+
+        if (curExpRes.recordset.length > 0) {
+          const oldExp = curExpRes.recordset[0];
+          const oldAmount = Number(oldExp.Amount);
+          const oldBankId = oldExp.BankAccountId;
+
+          // If no bankAccountId specified, auto-resolve by payment method
+          const pmRes = await pool.request().input('Id', sql.Int, pmId).query('SELECT Name FROM PaymentMethods WHERE Id = @Id');
+          const pmName = pmRes.recordset[0]?.Name || 'UPI';
+
+          if (!targetBankId) {
+            if (pmName === 'Cash') {
+              const cashAcc = await pool.request()
+                .input('UserId', sql.Int, userId)
+                .query("SELECT TOP 1 Id FROM BankAccounts WHERE UserId = @UserId AND (AccountType = 'Cash Wallet' OR BankName LIKE '%Cash%')");
+              if (cashAcc.recordset.length > 0) targetBankId = cashAcc.recordset[0].Id;
+            } else if (['UPI', 'Debit Card', 'Net Banking'].includes(pmName)) {
+              const defAcc = await pool.request()
+                .input('UserId', sql.Int, userId)
+                .query("SELECT TOP 1 Id FROM BankAccounts WHERE UserId = @UserId ORDER BY IsPrimarySalary DESC, Id ASC");
+              if (defAcc.recordset.length > 0) targetBankId = defAcc.recordset[0].Id;
+            }
+          }
+
+          // Balance adjustments:
+          if (oldBankId && targetBankId && oldBankId === targetBankId) {
+            // Same account: adjust difference
+            const diff = numAmount - oldAmount; // positive = more spent, negative = refund
+            if (Math.abs(diff) > 0.001) {
+              await pool.request()
+                .input('BankId', sql.Int, targetBankId)
+                .input('Diff', sql.Decimal(18, 2), diff)
+                .query('UPDATE BankAccounts SET CurrentBalance = CurrentBalance - @Diff, LastUpdated = CAST(GETDATE() AS DATE) WHERE Id = @BankId');
+
+              const newBalRes = await pool.request().input('BankId', sql.Int, targetBankId).query('SELECT CurrentBalance FROM BankAccounts WHERE Id = @BankId');
+              const newBal = newBalRes.recordset[0]?.CurrentBalance || 0;
+
+              await pool.request()
+                .input('UserId', sql.Int, userId)
+                .input('BankAccountId', sql.Int, targetBankId)
+                .input('Amount', sql.Decimal(18, 2), Math.abs(diff))
+                .input('Type', sql.NVarChar(20), diff > 0 ? 'DEBIT' : 'CREDIT')
+                .input('Source', sql.NVarChar(150), `Expense Edit: ${desc || 'Updated'}`)
+                .input('Category', sql.NVarChar(50), diff > 0 ? 'Expense Adjustment (Debit)' : 'Expense Adjustment (Refund)')
+                .input('TxDate', sql.Date, dateVal)
+                .input('Notes', sql.NVarChar(255), `Expense edited from ₹${oldAmount} to ₹${numAmount}`)
+                .input('BalanceAfter', sql.Decimal(18, 2), newBal)
+                .query(`
+                  INSERT INTO BankTransactions (UserId, BankAccountId, TransactionType, Amount, SourceOrRecipient, Category, TransactionDate, Notes, BalanceAfter)
+                  VALUES (@UserId, @BankAccountId, @Type, @Amount, @Source, @Category, @TxDate, @Notes, @BalanceAfter)
+                `);
+            }
+          } else {
+            // Different account or account changed
+            if (oldBankId) {
+              // Refund to old account
+              await pool.request()
+                .input('OldBankId', sql.Int, oldBankId)
+                .input('OldAmount', sql.Decimal(18, 2), oldAmount)
+                .query('UPDATE BankAccounts SET CurrentBalance = CurrentBalance + @OldAmount WHERE Id = @OldBankId');
+            }
+            if (targetBankId) {
+              // Deduct from new account
+              await pool.request()
+                .input('NewBankId', sql.Int, targetBankId)
+                .input('NewAmount', sql.Decimal(18, 2), numAmount)
+                .query('UPDATE BankAccounts SET CurrentBalance = CurrentBalance - @NewAmount WHERE Id = @NewBankId');
+            }
+          }
+
+          // Update Expenses table
+          await pool.request()
+            .input('Id', sql.Int, id)
+            .input('UserId', sql.Int, userId)
+            .input('Amount', sql.Decimal(18, 2), numAmount)
+            .input('CategoryId', sql.Int, catId)
+            .input('PaymentMethodId', sql.Int, pmId)
+            .input('BankAccountId', sql.Int, targetBankId || null)
+            .input('ExpenseDate', sql.Date, dateVal)
+            .input('Description', sql.NVarChar(255), desc)
+            .query(`
+              UPDATE Expenses 
+              SET Amount = @Amount, CategoryId = @CategoryId, PaymentMethodId = @PaymentMethodId, 
+                  BankAccountId = @BankAccountId, ExpenseDate = @ExpenseDate, Description = @Description
+              WHERE Id = @Id AND UserId = @UserId
+            `);
+        }
       }
-    } catch (e) {}
+    } catch (e: any) {
+      console.error('updateExpense DB error:', e.message);
+    }
   }
 
   const exp = fallbackStore.expenses.find(e => e.id === id && e.userId === userId);
@@ -330,11 +415,12 @@ export async function updateExpense(req: AuthenticatedRequest, res: Response) {
     exp.amount = numAmount;
     exp.categoryId = catId;
     exp.paymentMethodId = pmId;
+    (exp as any).bankAccountId = targetBankId;
     exp.expenseDate = dateVal;
     exp.description = desc;
   }
 
-  return res.json({ success: true, id });
+  return res.json({ success: true, id, message: 'Expense updated successfully' });
 }
 
 export async function deleteExpense(req: AuthenticatedRequest, res: Response) {

@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import {
   DashboardPayload,
   CreateExpenseDTO,
+  Expense,
   formatINR,
   formatDateIndian,
   User
@@ -32,6 +33,7 @@ import {
   Landmark,
   BarChart2,
   Trash2,
+  Pencil,
   ArrowRight,
   TrendingDown,
   AlertCircle,
@@ -50,6 +52,7 @@ export const App: React.FC = () => {
 
   // Modals
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
+  const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   const [isAuthOpen, setIsAuthOpen] = useState(!localStorage.getItem('token'));
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isCategoriesOpen, setIsCategoriesOpen] = useState(false);
@@ -144,6 +147,19 @@ export const App: React.FC = () => {
       return true;
     } catch (err: any) {
       alert(err.message || 'Failed to add expense');
+      return false;
+    }
+  };
+
+  // Handle Update Expense
+  const handleUpdateExpense = async (id: number, dto: CreateExpenseDTO): Promise<boolean> => {
+    try {
+      await api.updateExpense(id, dto);
+      await loadData(false);
+      setEditingExpense(null);
+      return true;
+    } catch (err: any) {
+      alert(err.message || 'Failed to update expense');
       return false;
     }
   };
@@ -420,10 +436,21 @@ export const App: React.FC = () => {
                           </div>
                         </div>
 
-                        <div className="d-flex align-items-center gap-2">
-                          <span className="mono-font fw-bold fs-7 text-white">
+                        <div className="d-flex align-items-center gap-1">
+                          <span className="mono-font fw-bold fs-7 text-white me-1">
                             {formatINR(exp.amount)}
                           </span>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-link text-dim text-hover-info p-1"
+                            onClick={() => {
+                              setEditingExpense(exp);
+                              setIsQuickAddOpen(true);
+                            }}
+                            title="Edit"
+                          >
+                            <Pencil size={14} />
+                          </button>
                           <button
                             type="button"
                             className="btn btn-sm btn-link text-dim text-hover-danger p-1"
@@ -474,13 +501,27 @@ export const App: React.FC = () => {
                             {formatINR(exp.amount)}
                           </td>
                           <td className="text-center">
-                            <button
-                              className="btn btn-sm btn-link text-dim text-hover-danger p-0"
-                              onClick={() => handleDeleteExpense(exp.id)}
-                              title="Delete"
-                            >
-                              <Trash2 size={15} />
-                            </button>
+                            <div className="d-flex align-items-center justify-content-center gap-1">
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-link text-dim text-hover-info p-0"
+                                onClick={() => {
+                                  setEditingExpense(exp);
+                                  setIsQuickAddOpen(true);
+                                }}
+                                title="Edit"
+                              >
+                                <Pencil size={15} />
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-link text-dim text-hover-danger p-0"
+                                onClick={() => handleDeleteExpense(exp.id)}
+                                title="Delete"
+                              >
+                                <Trash2 size={15} />
+                              </button>
+                            </div>
                           </td>
                         </tr>
                       ))
@@ -506,6 +547,10 @@ export const App: React.FC = () => {
               categories={data.categories || []}
               paymentMethods={data.paymentMethods || []}
               onDelete={handleDeleteExpense}
+              onEdit={(exp) => {
+                setEditingExpense(exp);
+                setIsQuickAddOpen(true);
+              }}
               onRefresh={() => loadData(false)}
             />
           </ErrorBoundary>
@@ -539,7 +584,10 @@ export const App: React.FC = () => {
       {/* Floating Action Button (+) - Desktop only; on mobile the bottom dock center hero button handles entry */}
       <button
         className="ios-fab d-none d-lg-flex"
-        onClick={() => setIsQuickAddOpen(true)}
+        onClick={() => {
+          setEditingExpense(null);
+          setIsQuickAddOpen(true);
+        }}
         title="Quick Add Expense (<5-10s)"
       >
         <Plus size={30} />
@@ -548,11 +596,16 @@ export const App: React.FC = () => {
       {/* Ultra-Fast Quick Expense Modal with Dynamic Bank Account Deduction */}
       <QuickExpenseModal
         isOpen={isQuickAddOpen}
-        onClose={() => setIsQuickAddOpen(false)}
+        onClose={() => {
+          setIsQuickAddOpen(false);
+          setEditingExpense(null);
+        }}
+        expenseToEdit={editingExpense}
         categories={data.categories || []}
         paymentMethods={data.paymentMethods || []}
         bankAccounts={data.bankAccounts || []}
         onSubmit={handleQuickAdd}
+        onUpdate={handleUpdateExpense}
         dailyTarget={data.metrics.dailyTarget}
         spentToday={data.metrics.spentToday}
         onOpenCategoryManager={() => setIsCategoriesOpen(true)}
@@ -626,7 +679,10 @@ export const App: React.FC = () => {
       <BottomNav
         currentTab={activeTab}
         onTabChange={tab => setActiveTab(tab as any)}
-        onOpenQuickAdd={() => setIsQuickAddOpen(true)}
+        onOpenQuickAdd={() => {
+          setEditingExpense(null);
+          setIsQuickAddOpen(true);
+        }}
         onOpenProfile={() => setIsProfileOpen(true)}
         onOpenCategories={() => setIsCategoriesOpen(true)}
       />
