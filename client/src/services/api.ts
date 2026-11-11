@@ -239,6 +239,28 @@ export const api = {
       body: JSON.stringify(dto)
     }),
 
+  updateLoan: (id: number, dto: Partial<Loan>) =>
+    request<{ success: boolean; message: string }>(`/loans/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(dto)
+    }),
+
+  deleteLoan: (id: number) =>
+    request<{ success: boolean; message: string }>(`/loans/${id}`, {
+      method: 'DELETE'
+    }),
+
+  deleteRepayment: (repaymentId: number) =>
+    request<{ success: boolean; message: string; loanId?: number; restoredOutstanding?: number; restoredBankBalance?: number }>(`/loans/repayments/${repaymentId}`, {
+      method: 'DELETE'
+    }),
+
+  updateRepayment: (repaymentId: number, dto: { totalPaid: number; paymentDate: string; repaymentType: string; bankAccountId?: number }) =>
+    request<{ success: boolean; message: string; newOutstanding?: number }>(`/loans/repayments/${repaymentId}`, {
+      method: 'PUT',
+      body: JSON.stringify(dto)
+    }),
+
   // Bank Accounts, Transfers, Credits & Reconciliation
   getBankAccounts: () => request<BankAccount[]>('/bank-accounts'),
 
@@ -267,6 +289,11 @@ export const api = {
     }),
 
   getBankTransactions: () => request<BankTransaction[]>('/bank-accounts/transactions'),
+
+  deleteBankTransaction: (id: number) =>
+    request<{ success: boolean; message: string; restoredBalance?: number }>(`/bank-accounts/transactions/${id}`, {
+      method: 'DELETE'
+    }),
 
   // Notifications & Email Automation
   getNotificationConfig: () => request<EmailNotificationConfig>('/notifications/config'),

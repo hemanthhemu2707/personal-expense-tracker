@@ -25,7 +25,14 @@ import {
   Plus,
   Sliders,
   AlertTriangle,
-  Receipt
+  Receipt,
+  Trash2,
+  Edit2,
+  Edit3,
+  History,
+  ListOrdered,
+  X,
+  Check
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { EmiCommitmentsModal } from './EmiCommitmentsModal';
@@ -59,7 +66,26 @@ export const LoanListView: React.FC<Props> = ({
 }) => {
   const [directionTab, setDirectionTab] = useState<'BORROWED' | 'LENT'>('BORROWED');
   const [selectedLoan, setSelectedLoan] = useState<Loan | null>(null);
-  const [activeModal, setActiveModal] = useState<'repay' | 'adjust' | 'schedule' | 'create' | null>(null);
+  const [activeModal, setActiveModal] = useState<'repay' | 'adjust' | 'schedule' | 'create' | 'edit-loan' | 'edit-repayment' | null>(null);
+  const [scheduleTab, setScheduleTab] = useState<'history' | 'amortization'>('history');
+
+  // Repayment to edit
+  const [selectedRepayment, setSelectedRepayment] = useState<LoanRepayment | null>(null);
+  const [editRepayAmount, setEditRepayAmount] = useState('');
+  const [editRepayDate, setEditRepayDate] = useState('');
+  const [editRepayType, setEditRepayType] = useState('Monthly EMI');
+  const [editRepayBankId, setEditRepayBankId] = useState<number | undefined>(undefined);
+
+  // Loan to edit
+  const [editLoanName, setEditLoanName] = useState('');
+  const [editLoanType, setEditLoanType] = useState('Bank Loan');
+  const [editLoanPrincipal, setEditLoanPrincipal] = useState('');
+  const [editLoanOutstanding, setEditLoanOutstanding] = useState('');
+  const [editLoanEmi, setEditLoanEmi] = useState('');
+  const [editLoanRate, setEditLoanRate] = useState('');
+  const [editLoanEmiDay, setEditLoanEmiDay] = useState('5');
+  const [editLoanDueDate, setEditLoanDueDate] = useState('');
+  const [editLoanBorrower, setEditLoanBorrower] = useState('');
 
   // New Modals
   const [isEmiConfigOpen, setIsEmiConfigOpen] = useState(false);
@@ -124,13 +150,130 @@ export const LoanListView: React.FC<Props> = ({
 
   const openScheduleModal = async (loan: Loan) => {
     setSelectedLoan(loan);
+    setScheduleTab('history');
     setActiveModal('schedule');
     try {
       const data = await api.getLoanById(loan.id);
       setAmortizationResult(data.amortization);
-      setRepaymentsHistory(data.repayments);
+      setRepaymentsHistory(data.repayments || []);
     } catch (err) {
       console.error(err);
+    }
+  };
+
+  const openEditLoanModal = (loan: Loan) => {
+    setSelectedLoan(loan);
+    setEditLoanName(loan.loanName);
+    setEditLoanType(loan.loanType);
+    setEditLoanPrincipal(loan.originalPrincipal.toString());
+    setEditLoanOutstanding(loan.currentOutstanding.toString());
+    setEditLoanEmi((loan.monthlyEMI || 0).toString());
+    setEditLoanRate((loan.interestRateAnnual || 0).toString());
+    setEditLoanEmiDay((loan.emiDayOfMonth || 5).toString());
+    setEditLoanDueDate(loan.dueDate || '');
+    setEditLoanBorrower(loan.borrowerName || '');
+    setActiveModal('edit-loan');
+  };
+
+  const handleDeleteLoan = async (loan: Loan) => {
+    if (!window.confirm(`Are you sure you want to delete "${loan.loanName}"?\n\nThis will remove it from your active debt records.`)) {
+      return;
+    }
+    try {
+      await api.deleteLoan(loan.id);
+      onRefresh();
+    } catch (err: any) {
+      alert(err.message || 'Failed to delete loan');
+    }
+  };
+
+  const handleEditLoanSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedLoan) return;
+    setIsSubmitting(true);
+    try {
+      await api.updateLoan(selectedLoan.id, {
+        loanName: editLoanName.trim(),
+        loanType: editLoanType as any,
+        originalPrincipal: parseFloat(editLoanPrincipal) || 0,
+        currentOutstanding: parseFloat(editLoanOutstanding) || 0,
+        monthlyEMI: parseFloat(editLoanEmi) || 0,
+        interestRateAnnual: parseFloat(editLoanRate) || 0,
+        emiDayOfMonth: parseInt(editLoanEmiDay, 10) || 5,
+        dueDate: editLoanDueDate || undefined,
+        borrowerName: editLoanBorrower.trim() || undefined
+      });
+      setActiveModal(null);
+      onRefresh();
+    } catch (err: any) {
+      alert(err.message || 'Failed to update loan');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const openEditRepaymentModal = (rep: LoanRepayment) => {
+    setSelectedRepayment(rep);
+    setEditRepayAmount(rep.totalPaid.toString());
+    setEditRepayDate(rep.paymentDate);
+    setEditRepayType(rep.repaymentType || 'Monthly EMI');
+    setEditRepayBankId(rep.depositedBankAccountId);
+    setActiveModal('edit-repayment');
+  };
+
+  const handleDeleteRepayment = async (rep: LoanRepayment) => {
+    if (!selectedLoan) return;
+    const isBorrowed = selectedLoan.direction !== 'LENT';
+    const amountDesc = formatINR(rep.totalPaid);
+    const bankDesc = rep.bankName || 'bank/cash account';
+    const confirmMsg = isBorrowed
+      ? `Delete repayment of ${amountDesc} made on ${formatDateIndian(rep.paymentDate)}?\n\nThis will restore your loan outstanding and refund ${amountDesc} back to your ${bankDesc}.`
+      : `Delete payment recovery of ${amountDesc} received on ${formatDateIndian(rep.paymentDate)}?\n\nThis will restore the lent outstanding and deduct ${amountDesc} back from your ${bankDesc}.`;
+
+    if (!window.confirm(confirmMsg)) return;
+
+    try {
+      setIsSubmitting(true);
+      const res = await api.deleteRepayment(rep.id);
+      alert(res.message || 'Payment deleted and balances restored.');
+      // Refresh current loan details in modal
+      const data = await api.getLoanById(selectedLoan.id);
+      setSelectedLoan(data.loan);
+      setAmortizationResult(data.amortization);
+      setRepaymentsHistory(data.repayments || []);
+      onRefresh();
+    } catch (err: any) {
+      alert(err.message || 'Failed to delete payment');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleEditRepaymentSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedRepayment || !selectedLoan) return;
+    const numAmount = parseFloat(editRepayAmount);
+    if (isNaN(numAmount) || numAmount <= 0) return;
+
+    setIsSubmitting(true);
+    try {
+      const res = await api.updateRepayment(selectedRepayment.id, {
+        totalPaid: numAmount,
+        paymentDate: editRepayDate,
+        repaymentType: editRepayType,
+        bankAccountId: editRepayBankId
+      });
+      alert(res.message || 'Payment updated successfully.');
+      setActiveModal('schedule');
+      const data = await api.getLoanById(selectedLoan.id);
+      setSelectedLoan(data.loan);
+      setAmortizationResult(data.amortization);
+      setRepaymentsHistory(data.repayments || []);
+      onRefresh();
+    } catch (err: any) {
+      alert(err.message || 'Failed to update payment');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -261,33 +404,41 @@ export const LoanListView: React.FC<Props> = ({
           </div>
 
           {/* Action Buttons */}
-          <div className="d-flex gap-2 pt-2 border-top border-white border-opacity-5">
+          <div className="d-flex flex-wrap gap-1.5 pt-2 border-top border-white border-opacity-5">
             <button
-              className="btn btn-sm btn-success flex-grow-1 fw-bold"
+              className="btn btn-sm btn-success flex-grow-1 fw-bold py-1.5"
               style={{ background: '#10b981', borderColor: '#10b981' }}
               onClick={() => openRepayModal(loan, 'Monthly EMI')}
             >
               Pay EMI
             </button>
             <button
-              className="btn btn-sm btn-outline-light flex-grow-1"
+              className="btn btn-sm btn-outline-light flex-grow-1 py-1.5"
               onClick={() => openRepayModal(loan, 'Prepayment')}
             >
               Prepay
             </button>
             <button
-              className="btn btn-sm btn-outline-secondary"
+              className="btn btn-sm btn-outline-info py-1.5 px-2.5 d-flex align-items-center gap-1"
               onClick={() => openScheduleModal(loan)}
-              title="Amortization Schedule"
+              title="Payments & Schedule History"
             >
-              <Clock size={16} />
+              <History size={14} />
+              <span className="fs-9 fw-semibold">History</span>
             </button>
             <button
-              className="btn btn-sm btn-outline-secondary"
-              onClick={() => openAdjustModal(loan)}
-              title="Adjust Balance"
+              className="btn btn-sm btn-outline-secondary py-1.5 px-2"
+              onClick={() => openEditLoanModal(loan)}
+              title="Edit Loan Details"
             >
-              Adjust
+              <Edit3 size={14} />
+            </button>
+            <button
+              className="btn btn-sm btn-outline-danger py-1.5 px-2"
+              onClick={() => handleDeleteLoan(loan)}
+              title="Delete Loan"
+            >
+              <Trash2 size={14} />
             </button>
           </div>
         </div>
@@ -356,27 +507,35 @@ export const LoanListView: React.FC<Props> = ({
           </div>
 
           {/* Action Buttons */}
-          <div className="d-flex gap-2 pt-2 border-top border-white border-opacity-10">
+          <div className="d-flex flex-wrap gap-1.5 pt-2 border-top border-white border-opacity-10">
             <button
-              className="btn btn-sm btn-success flex-grow-1 fw-bold d-flex align-items-center justify-content-center gap-1 py-2"
+              className="btn btn-sm btn-success flex-grow-1 fw-bold d-flex align-items-center justify-content-center gap-1 py-1.5"
               style={{ background: 'linear-gradient(135deg, #30d158 0%, #249d42 100%)', border: 'none' }}
               onClick={() => setAcknowledgingLoan(loan)}
             >
-              <CheckCircle2 size={16} /> Acknowledge Payment
+              <CheckCircle2 size={15} /> Acknowledge Payment
             </button>
             <button
-              className="btn btn-sm btn-outline-secondary"
+              className="btn btn-sm btn-outline-info py-1.5 px-2.5 d-flex align-items-center gap-1"
               onClick={() => openScheduleModal(loan)}
-              title="Receipt History"
+              title="Receipts & Repayment History"
             >
-              <Receipt size={16} />
+              <History size={14} />
+              <span className="fs-9 fw-semibold">History</span>
             </button>
             <button
-              className="btn btn-sm btn-outline-secondary"
-              onClick={() => openAdjustModal(loan)}
-              title="Adjust Balance"
+              className="btn btn-sm btn-outline-secondary py-1.5 px-2"
+              onClick={() => openEditLoanModal(loan)}
+              title="Edit Lent Details"
             >
-              Adjust
+              <Edit3 size={14} />
+            </button>
+            <button
+              className="btn btn-sm btn-outline-danger py-1.5 px-2"
+              onClick={() => handleDeleteLoan(loan)}
+              title="Delete Record"
+            >
+              <Trash2 size={14} />
             </button>
           </div>
         </div>
@@ -853,7 +1012,7 @@ export const LoanListView: React.FC<Props> = ({
         </div>
       )}
 
-      {/* MODAL: Amortization Schedule */}
+      {/* MODAL: History, Repayments & Amortization Schedule */}
       {activeModal === 'schedule' && selectedLoan && (
         <div
           className="modal show d-block"
@@ -865,87 +1024,447 @@ export const LoanListView: React.FC<Props> = ({
             onClick={e => e.stopPropagation()}
           >
             <div className="modal-content glass-card p-4">
-              <div className="d-flex justify-content-between align-items-center mb-3">
+              <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2 mb-3">
                 <div>
+                  <div className="d-flex align-items-center gap-2 mb-1">
+                    <span className="badge-soft badge-soft-info">{selectedLoan.loanType}</span>
+                    <span className="text-dim fs-8">Facility #{selectedLoan.id}</span>
+                  </div>
                   <h5 className="modal-title fw-bold text-white mb-0">
-                    {selectedLoan.loanName} — Reducing Balance Schedule
+                    {selectedLoan.loanName}
                   </h5>
                   <span className="text-dim fs-8">
-                    Principal: {formatINR(selectedLoan.currentOutstanding)} | Rate:{' '}
-                    {selectedLoan.interestRateAnnual}% APR | EMI: {formatINR(selectedLoan.monthlyEMI)}
+                    Outstanding: <strong className="text-warning mono-font">{formatINR(selectedLoan.currentOutstanding)}</strong> | Original: {formatINR(selectedLoan.originalPrincipal)} {selectedLoan.interestRateAnnual > 0 ? `| ${selectedLoan.interestRateAnnual}% APR` : ''}
                   </span>
                 </div>
+                <div className="d-flex align-items-center gap-2">
+                  {selectedLoan.direction === 'LENT' ? (
+                    <button
+                      className="btn btn-sm btn-success fw-bold d-flex align-items-center gap-1"
+                      onClick={() => {
+                        setActiveModal(null);
+                        setAcknowledgingLoan(selectedLoan);
+                      }}
+                    >
+                      <CheckCircle2 size={15} /> Acknowledge Payment
+                    </button>
+                  ) : (
+                    <button
+                      className="btn btn-sm btn-success fw-bold d-flex align-items-center gap-1"
+                      onClick={() => {
+                        openRepayModal(selectedLoan, 'Monthly EMI');
+                      }}
+                    >
+                      <Plus size={15} /> Log Repayment
+                    </button>
+                  )}
+                  <button
+                    className="btn btn-sm btn-outline-secondary"
+                    onClick={() => setActiveModal(null)}
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+
+              {/* Segmented Switch: Payment History vs Amortization */}
+              <div className="ios-segmented-control mb-3" style={{ maxWidth: '440px' }}>
+                <button
+                  type="button"
+                  className={`ios-segment-btn ${scheduleTab === 'history' ? 'active' : ''}`}
+                  onClick={() => setScheduleTab('history')}
+                >
+                  <History size={14} className="me-1" />
+                  Repayments History ({repaymentsHistory.length})
+                </button>
+                <button
+                  type="button"
+                  className={`ios-segment-btn ${scheduleTab === 'amortization' ? 'active' : ''}`}
+                  onClick={() => setScheduleTab('amortization')}
+                >
+                  <ListOrdered size={14} className="me-1" />
+                  Amortization Schedule
+                </button>
+              </div>
+
+              {scheduleTab === 'history' ? (
+                <div>
+                  {repaymentsHistory.length === 0 ? (
+                    <div className="p-5 text-center text-dim glass-card my-2">
+                      <Receipt size={36} className="mb-2 text-dim opacity-50" />
+                      <h6 className="fw-bold text-white mb-1">No Payments Logged Yet</h6>
+                      <p className="fs-8 max-w-sm mx-auto mb-3">
+                        When you log EMIs, prepayments or debt recoveries, each transaction will appear here with complete principal & interest breakdown and bank balance link.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="table-responsive" style={{ maxHeight: '420px' }}>
+                      <table className="table table-dark table-hover table-sm mono-font fs-8 align-middle mb-0">
+                        <thead>
+                          <tr className="text-dim">
+                            <th>Date</th>
+                            <th>Type</th>
+                            <th>Total Paid</th>
+                            <th>Principal Component</th>
+                            <th>Interest Component</th>
+                            <th>Account / Channel</th>
+                            <th>Notes</th>
+                            <th className="text-end">Actions</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {repaymentsHistory.map(rep => (
+                            <tr key={rep.id}>
+                              <td className="text-white fw-bold">{formatDateIndian(rep.paymentDate)}</td>
+                              <td>
+                                <span className={`badge-soft ${
+                                  rep.repaymentType === 'Prepayment' ? 'badge-soft-success' :
+                                  rep.repaymentType === 'Interest Only' ? 'badge-soft-warning' :
+                                  rep.repaymentType === 'Payment Received' ? 'badge-soft-emerald' : 'badge-soft-info'
+                                }`}>
+                                  {rep.repaymentType}
+                                </span>
+                              </td>
+                              <td className="text-white fw-bold fs-7">{formatINR(rep.totalPaid)}</td>
+                              <td className="text-success">{formatINR(rep.principalComponent || 0)}</td>
+                              <td className="text-warning">{formatINR(rep.interestComponent || 0)}</td>
+                              <td>
+                                <span className="text-light">{rep.bankName || 'Cash in Hand'}</span>
+                              </td>
+                              <td className="text-dim fs-9" style={{ maxWidth: '180px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                {rep.notes || rep.receiptNumber || '—'}
+                              </td>
+                              <td className="text-end">
+                                <div className="d-inline-flex gap-1.5">
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm btn-outline-primary py-1 px-2 rounded-2"
+                                    title="Edit Repayment"
+                                    onClick={() => openEditRepaymentModal(rep)}
+                                  >
+                                    <Edit2 size={12} />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm btn-outline-danger py-1 px-2 rounded-2"
+                                    title="Delete Mistaken Repayment"
+                                    onClick={() => handleDeleteRepayment(rep)}
+                                  >
+                                    <Trash2 size={12} />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                amortizationResult ? (
+                  <div>
+                    <div className="row g-2 mb-3">
+                      <div className="col-4">
+                        <div className="p-2 rounded bg-dark border border-white border-opacity-10 text-center">
+                          <span className="text-dim fs-8 d-block">Total Interest Payable</span>
+                          <span className="mono-font fw-bold text-warning">
+                            {formatINR(amortizationResult.totalInterest)}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="col-4">
+                        <div className="p-2 rounded bg-dark border border-white border-opacity-10 text-center">
+                          <span className="text-dim fs-8 d-block">Total Repayment</span>
+                          <span className="mono-font fw-bold text-white">
+                            {formatINR(amortizationResult.totalPayment)}
+                          </span>
+                        </div>
+                      </div>
+                      <div className="col-4">
+                        <div className="p-2 rounded bg-dark border border-white border-opacity-10 text-center">
+                          <span className="text-dim fs-8 d-block">Estimated Debt Free Date</span>
+                          <span className="mono-font fw-bold text-success">
+                            {amortizationResult.estimatedMaturityDate || 'N/A'}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="table-responsive" style={{ maxHeight: '380px' }}>
+                      <table className="table table-dark table-hover table-sm mono-font fs-8 align-middle mb-0">
+                        <thead>
+                          <tr className="text-dim">
+                            <th>#</th>
+                            <th>Payment Date</th>
+                            <th>Beginning Balance</th>
+                            <th>EMI Amount</th>
+                            <th>Principal Component</th>
+                            <th>Interest Component</th>
+                            <th>Ending Balance</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {amortizationResult.schedule.map(row => (
+                            <tr key={row.installmentNumber}>
+                              <td>{row.installmentNumber}</td>
+                              <td>{row.paymentDate}</td>
+                              <td>{formatINR(row.beginningBalance)}</td>
+                              <td className="text-white fw-bold">{formatINR(row.emi)}</td>
+                              <td className="text-success">{formatINR(row.principalComponent)}</td>
+                              <td className="text-warning">{formatINR(row.interestComponent)}</td>
+                              <td>{formatINR(row.endingBalance)}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="text-center py-5 text-dim">
+                    Calculating reducing-balance amortization schedule...
+                  </div>
+                )
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Edit Repayment */}
+      {activeModal === 'edit-repayment' && selectedRepayment && selectedLoan && (
+        <div
+          className="modal show d-block"
+          style={{ backgroundColor: 'rgba(0,0,0,0.8)', zIndex: 1070 }}
+          onClick={() => setActiveModal('schedule')}
+        >
+          <div className="modal-dialog modal-dialog-centered" onClick={e => e.stopPropagation()}>
+            <div className="modal-content glass-card p-4">
+              <div className="d-flex justify-content-between align-items-center mb-2">
+                <h5 className="modal-title fw-bold text-white mb-0">
+                  Edit Payment: {selectedLoan.loanName}
+                </h5>
+                <button
+                  className="btn btn-sm btn-outline-secondary"
+                  onClick={() => setActiveModal('schedule')}
+                >
+                  <X size={15} />
+                </button>
+              </div>
+              <p className="text-dim fs-8 mb-3">
+                Update mistaken payment amount, date, or bank channel. The loan outstanding and bank balance will be automatically recalculated.
+              </p>
+
+              <form onSubmit={handleEditRepaymentSubmit}>
+                <div className="mb-3">
+                  <label className="text-dim fs-8 fw-bold text-uppercase mb-1">Repayment Type</label>
+                  <select
+                    className="form-select form-control-custom"
+                    value={editRepayType}
+                    onChange={e => setEditRepayType(e.target.value)}
+                  >
+                    <option value="Monthly EMI">Monthly EMI (Regular)</option>
+                    <option value="Prepayment">Prepayment / Lump Sum</option>
+                    <option value="Interest Only">Interest Only</option>
+                    <option value="Payment Received">Payment Received</option>
+                  </select>
+                </div>
+
+                <div className="mb-3">
+                  <label className="text-dim fs-8 fw-bold text-uppercase mb-1">Payment Amount (₹)</label>
+                  <input
+                    type="text"
+                    inputMode="decimal"
+                    pattern="[0-9]*\.?[0-9]*"
+                    className="form-control form-control-custom mono-font fs-4 text-white"
+                    value={editRepayAmount}
+                    onChange={e => {
+                      const val = e.target.value;
+                      if (val === '' || /^\d*\.?\d*$/.test(val)) setEditRepayAmount(val);
+                    }}
+                    required
+                  />
+                </div>
+
+                <div className="mb-3">
+                  <label className="text-dim fs-8 fw-bold text-uppercase mb-1">Payment Date</label>
+                  <input
+                    type="date"
+                    className="ios-date-picker"
+                    value={editRepayDate}
+                    onChange={e => setEditRepayDate(e.target.value)}
+                    required
+                  />
+                </div>
+
+                {/* Account selector */}
+                <div className="mb-3">
+                  <label className="text-dim fs-8 fw-bold text-uppercase mb-1">Account Used</label>
+                  <select
+                    className="form-select form-control-custom"
+                    value={editRepayBankId || ''}
+                    onChange={e => setEditRepayBankId(e.target.value ? parseInt(e.target.value, 10) : undefined)}
+                  >
+                    <option value="">None / Cash in Hand</option>
+                    {(bankAccounts || []).map(b => (
+                      <option key={b.id} value={b.id}>
+                        {b.bankName} (Bal: {formatINR(b.currentBalance)})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="d-flex gap-2">
+                  <button
+                    type="submit"
+                    className="btn btn-primary flex-grow-1 fw-bold py-2"
+                    disabled={isSubmitting}
+                  >
+                    Save Changes & Reconcile
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary"
+                    onClick={() => setActiveModal('schedule')}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL: Edit Loan Details */}
+      {activeModal === 'edit-loan' && selectedLoan && (
+        <div
+          className="modal show d-block"
+          style={{ backgroundColor: 'rgba(0,0,0,0.8)', zIndex: 1060 }}
+          onClick={() => setActiveModal(null)}
+        >
+          <div className="modal-dialog modal-dialog-centered" onClick={e => e.stopPropagation()}>
+            <div className="modal-content glass-card p-4">
+              <div className="d-flex justify-content-between align-items-center mb-2">
+                <h5 className="modal-title fw-bold text-white mb-0">
+                  Edit Loan: {selectedLoan.loanName}
+                </h5>
                 <button
                   className="btn btn-sm btn-outline-secondary"
                   onClick={() => setActiveModal(null)}
                 >
-                  Close
+                  <X size={15} />
                 </button>
               </div>
 
-              {amortizationResult ? (
-                <div>
-                  <div className="row g-2 mb-3">
-                    <div className="col-4">
-                      <div className="p-2 rounded bg-dark border border-white border-opacity-10 text-center">
-                        <span className="text-dim fs-8 d-block">Total Interest Payable</span>
-                        <span className="mono-font fw-bold text-warning">
-                          {formatINR(amortizationResult.totalInterest)}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="col-4">
-                      <div className="p-2 rounded bg-dark border border-white border-opacity-10 text-center">
-                        <span className="text-dim fs-8 d-block">Total Repayment</span>
-                        <span className="mono-font fw-bold text-white">
-                          {formatINR(amortizationResult.totalPayment)}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="col-4">
-                      <div className="p-2 rounded bg-dark border border-white border-opacity-10 text-center">
-                        <span className="text-dim fs-8 d-block">Estimated Debt Free Date</span>
-                        <span className="mono-font fw-bold text-success">
-                          {amortizationResult.estimatedMaturityDate || 'N/A'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
+              <form onSubmit={handleEditLoanSubmit}>
+                <div className="mb-3">
+                  <label className="text-dim fs-8 fw-bold text-uppercase mb-1">Loan / Facility Name</label>
+                  <input
+                    type="text"
+                    className="form-control form-control-custom text-white"
+                    value={editLoanName}
+                    onChange={e => setEditLoanName(e.target.value)}
+                    required
+                  />
+                </div>
 
-                  <div className="table-responsive" style={{ maxHeight: '380px' }}>
-                    <table className="table table-dark table-hover table-sm mono-font fs-8 align-middle mb-0">
-                      <thead>
-                        <tr className="text-dim">
-                          <th>#</th>
-                          <th>Payment Date</th>
-                          <th>Beginning Balance</th>
-                          <th>EMI Amount</th>
-                          <th>Principal Component</th>
-                          <th>Interest Component</th>
-                          <th>Ending Balance</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {amortizationResult.schedule.map(row => (
-                          <tr key={row.installmentNumber}>
-                            <td>{row.installmentNumber}</td>
-                            <td>{row.paymentDate}</td>
-                            <td>{formatINR(row.beginningBalance)}</td>
-                            <td className="text-white fw-bold">{formatINR(row.emi)}</td>
-                            <td className="text-success">{formatINR(row.principalComponent)}</td>
-                            <td className="text-warning">{formatINR(row.interestComponent)}</td>
-                            <td>{formatINR(row.endingBalance)}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                <div className="row g-2 mb-3">
+                  <div className="col-6">
+                    <label className="text-dim fs-8 fw-bold text-uppercase mb-1">Original Principal (₹)</label>
+                    <input
+                      type="text"
+                      className="form-control form-control-custom mono-font text-white"
+                      value={editLoanPrincipal}
+                      onChange={e => setEditLoanPrincipal(e.target.value)}
+                      required
+                    />
+                  </div>
+                  <div className="col-6">
+                    <label className="text-dim fs-8 fw-bold text-uppercase mb-1">Current Outstanding (₹)</label>
+                    <input
+                      type="text"
+                      className="form-control form-control-custom mono-font text-white"
+                      value={editLoanOutstanding}
+                      onChange={e => setEditLoanOutstanding(e.target.value)}
+                      required
+                    />
                   </div>
                 </div>
-              ) : (
-                <div className="text-center py-5 text-dim">
-                  Calculating reducing-balance amortization schedule...
+
+                <div className="row g-2 mb-3">
+                  <div className="col-6">
+                    <label className="text-dim fs-8 fw-bold text-uppercase mb-1">Monthly EMI (₹)</label>
+                    <input
+                      type="text"
+                      className="form-control form-control-custom mono-font text-white"
+                      value={editLoanEmi}
+                      onChange={e => setEditLoanEmi(e.target.value)}
+                    />
+                  </div>
+                  <div className="col-6">
+                    <label className="text-dim fs-8 fw-bold text-uppercase mb-1">Interest Rate (% P.A.)</label>
+                    <input
+                      type="text"
+                      className="form-control form-control-custom mono-font text-white"
+                      value={editLoanRate}
+                      onChange={e => setEditLoanRate(e.target.value)}
+                    />
+                  </div>
                 </div>
-              )}
+
+                <div className="row g-2 mb-3">
+                  <div className="col-6">
+                    <label className="text-dim fs-8 fw-bold text-uppercase mb-1">Auto-Debit Day of Month</label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="31"
+                      className="form-control form-control-custom mono-font text-white"
+                      value={editLoanEmiDay}
+                      onChange={e => setEditLoanEmiDay(e.target.value)}
+                    />
+                  </div>
+                  <div className="col-6">
+                    <label className="text-dim fs-8 fw-bold text-uppercase mb-1">Due Date (Optional)</label>
+                    <input
+                      type="date"
+                      className="ios-date-picker"
+                      value={editLoanDueDate}
+                      onChange={e => setEditLoanDueDate(e.target.value)}
+                    />
+                  </div>
+                </div>
+
+                {selectedLoan.direction === 'LENT' && (
+                  <div className="mb-3">
+                    <label className="text-dim fs-8 fw-bold text-uppercase mb-1">Borrower Contact / Name</label>
+                    <input
+                      type="text"
+                      className="form-control form-control-custom text-white"
+                      value={editLoanBorrower}
+                      onChange={e => setEditLoanBorrower(e.target.value)}
+                    />
+                  </div>
+                )}
+
+                <div className="d-flex gap-2">
+                  <button
+                    type="submit"
+                    className="btn btn-primary flex-grow-1 fw-bold py-2"
+                    disabled={isSubmitting}
+                  >
+                    Save Changes
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary"
+                    onClick={() => setActiveModal(null)}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         </div>

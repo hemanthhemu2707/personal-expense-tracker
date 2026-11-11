@@ -99,6 +99,8 @@ export interface LoanRepayment {
   acknowledgedAt?: string;
   receiptNumber?: string;
   notes?: string;
+  depositedBankAccountId?: number;
+  bankName?: string;
 }
 
 export interface MonthlyBudget {

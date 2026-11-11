@@ -1,14 +1,27 @@
 import { Router } from 'express';
 import { login, register, getProfile, updateMonthlyIncome, updateBudgetConfig } from '../controllers/authController';
 import { getExpenses, createExpense, updateExpense, deleteExpense, syncOfflineExpenses } from '../controllers/expenseController';
-import { getLoans, getLoanById, logLoanRepayment, adjustLoanBalance, createLoan, updateEmiCommitment, acknowledgeReceivedPayment } from '../controllers/loanController';
+import {
+  getLoans,
+  getLoanById,
+  logLoanRepayment,
+  adjustLoanBalance,
+  createLoan,
+  updateLoan,
+  deleteLoan,
+  updateEmiCommitment,
+  acknowledgeReceivedPayment,
+  deleteLoanRepayment,
+  updateLoanRepayment
+} from '../controllers/loanController';
 import {
   getBankAccounts,
   creditBankAccount,
   transferBetweenAccounts,
   reconcileAccountBalance,
   adjustBankAccountBalance,
-  getBankTransactions
+  getBankTransactions,
+  deleteBankTransaction
 } from '../controllers/bankAccountController';
 import { getDashboardData } from '../controllers/dashboardController';
 import {
@@ -66,10 +79,14 @@ router.post('/expenses/sync-offline', authMiddleware, syncOfflineExpenses);
 router.get('/loans', authMiddleware, getLoans);
 router.post('/loans', authMiddleware, createLoan);
 router.get('/loans/:id', authMiddleware, getLoanById);
+router.put('/loans/:id', authMiddleware, updateLoan);
+router.delete('/loans/:id', authMiddleware, deleteLoan);
 router.post('/loans/:id/repay', authMiddleware, logLoanRepayment);
 router.put('/loans/:id/adjust', authMiddleware, adjustLoanBalance);
 router.put('/loans/:id/emi-commitment', authMiddleware, updateEmiCommitment);
 router.post('/loans/:id/acknowledge-payment', authMiddleware, acknowledgeReceivedPayment);
+router.delete('/loans/repayments/:repaymentId', authMiddleware, deleteLoanRepayment);
+router.put('/loans/repayments/:repaymentId', authMiddleware, updateLoanRepayment);
 
 // Bank Accounts, Transfers, Credits & Balance Reconciliation
 router.get('/bank-accounts', authMiddleware, getBankAccounts);
@@ -78,6 +95,7 @@ router.post('/bank-accounts/transfer', authMiddleware, transferBetweenAccounts);
 router.post('/bank-accounts/:id/reconcile', authMiddleware, reconcileAccountBalance);
 router.put('/bank-accounts/:id', authMiddleware, adjustBankAccountBalance);
 router.get('/bank-accounts/transactions', authMiddleware, getBankTransactions);
+router.delete('/bank-accounts/transactions/:id', authMiddleware, deleteBankTransaction);
 
 // Categories & Payment Methods
 router.get('/categories', getCategories);

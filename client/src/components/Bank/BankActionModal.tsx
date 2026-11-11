@@ -14,7 +14,8 @@ import {
   Tag,
   AlertCircle,
   Clock,
-  History
+  History,
+  Trash2
 } from 'lucide-react';
 import { api } from '../../services/api';
 import confetti from 'canvas-confetti';
@@ -114,6 +115,22 @@ export const BankActionModal: React.FC<Props> = ({
       setHistoryList(res);
     } catch (e) {}
     setLoadingHistory(false);
+  };
+
+  const handleDeleteTx = async (tx: BankTransaction) => {
+    const isCredit = tx.transactionType === 'CREDIT';
+    const actionDesc = isCredit ? `deduct ₹${tx.amount} back from` : `refund ₹${tx.amount} back to`;
+    if (!window.confirm(`Delete transaction "${tx.sourceOrRecipient}" (₹${tx.amount})?\n\nThis will ${actionDesc} your bank account balance.`)) {
+      return;
+    }
+
+    try {
+      await api.deleteBankTransaction(tx.id);
+      fetchHistory();
+      onSuccess();
+    } catch (err: any) {
+      alert(err.message || 'Failed to delete transaction');
+    }
   };
 
   if (!isOpen) return null;
@@ -745,17 +762,28 @@ export const BankActionModal: React.FC<Props> = ({
                         </div>
                       </div>
 
-                      <div className="text-end">
-                        <span
-                          className={`mono-font fw-bold fs-6 d-block ${
-                            isCredit ? 'text-success' : 'text-danger'
-                          }`}
+                      <div className="d-flex align-items-center gap-3">
+                        <div className="text-end">
+                          <span
+                            className={`mono-font fw-bold fs-6 d-block ${
+                              isCredit ? 'text-success' : 'text-danger'
+                            }`}
+                          >
+                            {isCredit ? '+' : '-'}{formatINR(tx.amount)}
+                          </span>
+                          {tx.balanceAfter !== undefined && (
+                            <span className="mono-font text-dim fs-8">Bal: {formatINR(tx.balanceAfter)}</span>
+                          )}
+                        </div>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-danger p-1 rounded-3"
+                          style={{ border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.08)' }}
+                          title="Delete / Reverse transaction"
+                          onClick={() => handleDeleteTx(tx)}
                         >
-                          {isCredit ? '+' : '-'}{formatINR(tx.amount)}
-                        </span>
-                        {tx.balanceAfter !== undefined && (
-                          <span className="mono-font text-dim fs-8">Bal: {formatINR(tx.balanceAfter)}</span>
-                        )}
+                          <Trash2 size={13} />
+                        </button>
                       </div>
                     </div>
                   );

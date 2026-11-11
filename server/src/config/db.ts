@@ -100,6 +100,7 @@ export interface FallbackStore {
     acknowledgedAt?: string;
     receiptNumber?: string;
     notes?: string;
+    depositedBankAccountId?: number;
   }>;
   savingsAccounts: Array<{
     id: number;

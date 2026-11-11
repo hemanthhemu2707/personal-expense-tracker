@@ -128,16 +128,23 @@ export async function getLoanById(req: AuthenticatedRequest, res: Response) {
             .input('LoanId', sql.Int, loanId)
             .query(`
               SELECT 
-                Id AS id,
-                LoanId AS loanId,
-                CONVERT(VARCHAR(10), PaymentDate, 120) AS paymentDate,
-                CAST(TotalPaid AS FLOAT) AS totalPaid,
-                CAST(PrincipalComponent AS FLOAT) AS principalComponent,
-                CAST(InterestComponent AS FLOAT) AS interestComponent,
-                RepaymentType AS repaymentType
-              FROM LoanRepayments
-              WHERE LoanId = @LoanId
-              ORDER BY PaymentDate DESC
+                r.Id AS id,
+                r.LoanId AS loanId,
+                CONVERT(VARCHAR(10), r.PaymentDate, 120) AS paymentDate,
+                CAST(r.TotalPaid AS FLOAT) AS totalPaid,
+                CAST(r.PrincipalComponent AS FLOAT) AS principalComponent,
+                CAST(r.InterestComponent AS FLOAT) AS interestComponent,
+                r.RepaymentType AS repaymentType,
+                r.DepositedBankAccountId AS depositedBankAccountId,
+                b.BankName AS bankName,
+                r.Notes AS notes,
+                r.ReceiptNumber AS receiptNumber,
+                r.IsAcknowledged AS isAcknowledged,
+                r.AcknowledgedAt AS acknowledgedAt
+              FROM LoanRepayments r
+              LEFT JOIN BankAccounts b ON r.DepositedBankAccountId = b.Id
+              WHERE r.LoanId = @LoanId
+              ORDER BY r.PaymentDate DESC, r.Id DESC
             `);
           repayments = repRes.recordset;
         }
@@ -147,7 +154,15 @@ export async function getLoanById(req: AuthenticatedRequest, res: Response) {
 
   if (!loanData) {
     loanData = fallbackStore.loans.find(l => l.id === loanId && l.userId === userId);
-    repayments = fallbackStore.loanRepayments.filter(r => r.loanId === loanId);
+    repayments = fallbackStore.loanRepayments
+      .filter(r => r.loanId === loanId)
+      .map(r => {
+        const b = fallbackStore.bankAccounts.find(acc => acc.id === (r as any).depositedBankAccountId);
+        return {
+          ...r,
+          bankName: b?.bankName
+        };
+      });
   }
 
   if (!loanData) {
@@ -672,4 +687,464 @@ export async function createLoan(req: AuthenticatedRequest, res: Response) {
   fallbackStore.loans.push(newLoan);
 
   return res.status(201).json(newLoan);
+}
+
+export async function deleteLoanRepayment(req: AuthenticatedRequest, res: Response) {
+  const userId = req.user?.id || 1;
+  const repaymentId = parseInt(req.params.repaymentId, 10);
+
+  if (isNaN(repaymentId)) {
+    return res.status(400).json({ error: 'Valid repayment ID is required' });
+  }
+
+  let repayment: any = null;
+
+  if (isDbActive()) {
+    try {
+      const pool = getPool();
+      if (pool) {
+        // Fetch repayment and associated loan
+        const repRes = await pool.request()
+          .input('Id', sql.Int, repaymentId)
+          .query(`
+            SELECT 
+              r.Id AS id,
+              r.LoanId AS loanId,
+              CONVERT(VARCHAR(10), r.PaymentDate, 120) AS paymentDate,
+              CAST(r.TotalPaid AS FLOAT) AS totalPaid,
+              CAST(r.PrincipalComponent AS FLOAT) AS principalComponent,
+              CAST(r.InterestComponent AS FLOAT) AS interestComponent,
+              r.RepaymentType AS repaymentType,
+              r.DepositedBankAccountId AS depositedBankAccountId,
+              l.UserId AS loanUserId,
+              l.LoanName AS loanName,
+              l.Direction AS direction,
+              CAST(l.CurrentOutstanding AS FLOAT) AS currentOutstanding
+            FROM LoanRepayments r
+            JOIN Loans l ON r.LoanId = l.Id
+            WHERE r.Id = @Id
+          `);
+
+        if (repRes.recordset.length > 0) {
+          repayment = repRes.recordset[0];
+          if (repayment.loanUserId !== userId) {
+            return res.status(403).json({ error: 'Unauthorized to delete this repayment' });
+          }
+
+          const isBorrowed = (repayment.direction || 'BORROWED') === 'BORROWED';
+          const totalPaid = Number(repayment.totalPaid);
+          const principal = Number(repayment.principalComponent || 0);
+          const loanId = repayment.loanId;
+          const currentOutstanding = Number(repayment.currentOutstanding);
+          const bankAccountId = repayment.depositedBankAccountId;
+
+          // 1. Calculate restored loan outstanding
+          const amountToRestoreLoan = isBorrowed
+            ? (repayment.repaymentType === 'Interest Only' ? 0 : principal > 0 ? principal : totalPaid)
+            : totalPaid;
+          const restoredOutstanding = Math.round((currentOutstanding + amountToRestoreLoan) * 100) / 100;
+
+          // Update Loan in DB
+          await pool.request()
+            .input('LoanId', sql.Int, loanId)
+            .input('NewOutstanding', sql.Decimal(18, 2), restoredOutstanding)
+            .query('UPDATE Loans SET CurrentOutstanding = @NewOutstanding WHERE Id = @LoanId');
+
+          // 2. Reconcile Bank Account if bank account was associated
+          let restoredBankBalance: number | undefined = undefined;
+          let debitedCreditedBankName = '';
+
+          if (bankAccountId && bankAccountId > 0) {
+            const bRes = await pool.request()
+              .input('BankId', sql.Int, bankAccountId)
+              .input('UserId', sql.Int, userId)
+              .query('SELECT Id, BankName, CurrentBalance FROM BankAccounts WHERE Id = @BankId AND UserId = @UserId');
+
+            if (bRes.recordset.length > 0) {
+              const bankAcc = bRes.recordset[0];
+              debitedCreditedBankName = bankAcc.BankName;
+              const curBankBal = Number(bankAcc.CurrentBalance);
+
+              if (isBorrowed) {
+                // Was DEBITED originally, so we REFUND (CREDIT) it back
+                restoredBankBalance = Math.round((curBankBal + totalPaid) * 100) / 100;
+                await pool.request()
+                  .input('BankId', sql.Int, bankAccountId)
+                  .input('NewBalance', sql.Decimal(18, 2), restoredBankBalance)
+                  .query('UPDATE BankAccounts SET CurrentBalance = @NewBalance, LastUpdated = CAST(GETDATE() AS DATE) WHERE Id = @BankId');
+
+                await pool.request()
+                  .input('UserId', sql.Int, userId)
+                  .input('BankAccountId', sql.Int, bankAccountId)
+                  .input('Amount', sql.Decimal(18, 2), totalPaid)
+                  .input('Source', sql.NVarChar(150), `Reversal: Mistaken Repayment (${repayment.loanName})`)
+                  .input('Category', sql.NVarChar(50), 'Debt/EMI Reversal')
+                  .input('TxDate', sql.Date, new Date())
+                  .input('Notes', sql.NVarChar(255), `Deleted mistakenly logged ₹${totalPaid} repayment. Balance restored to ₹${restoredBankBalance}`)
+                  .input('BalanceAfter', sql.Decimal(18, 2), restoredBankBalance)
+                  .query(`
+                    INSERT INTO BankTransactions (UserId, BankAccountId, TransactionType, Amount, SourceOrRecipient, Category, TransactionDate, Notes, BalanceAfter)
+                    VALUES (@UserId, @BankAccountId, 'CREDIT', @Amount, @Source, @Category, @TxDate, @Notes, @BalanceAfter)
+                  `);
+              } else {
+                // Was CREDITED originally, so we DEDUCT (DEBIT) it back
+                restoredBankBalance = Math.round((curBankBal - totalPaid) * 100) / 100;
+                await pool.request()
+                  .input('BankId', sql.Int, bankAccountId)
+                  .input('NewBalance', sql.Decimal(18, 2), restoredBankBalance)
+                  .query('UPDATE BankAccounts SET CurrentBalance = @NewBalance, LastUpdated = CAST(GETDATE() AS DATE) WHERE Id = @BankId');
+
+                await pool.request()
+                  .input('UserId', sql.Int, userId)
+                  .input('BankAccountId', sql.Int, bankAccountId)
+                  .input('Amount', sql.Decimal(18, 2), totalPaid)
+                  .input('Source', sql.NVarChar(150), `Reversal: Mistaken Recovery (${repayment.loanName})`)
+                  .input('Category', sql.NVarChar(50), 'Loan Recovery Reversal')
+                  .input('TxDate', sql.Date, new Date())
+                  .input('Notes', sql.NVarChar(255), `Deleted mistakenly logged ₹${totalPaid} recovery. Balance deducted back to ₹${restoredBankBalance}`)
+                  .input('BalanceAfter', sql.Decimal(18, 2), restoredBankBalance)
+                  .query(`
+                    INSERT INTO BankTransactions (UserId, BankAccountId, TransactionType, Amount, SourceOrRecipient, Category, TransactionDate, Notes, BalanceAfter)
+                    VALUES (@UserId, @BankAccountId, 'DEBIT', @Amount, @Source, @Category, @TxDate, @Notes, @BalanceAfter)
+                  `);
+              }
+            }
+          }
+
+          // 3. Delete from LoanRepayments
+          await pool.request()
+            .input('Id', sql.Int, repaymentId)
+            .query('DELETE FROM LoanRepayments WHERE Id = @Id');
+
+          // Sync fallback store
+          const fbLoan = fallbackStore.loans.find(l => l.id === loanId);
+          if (fbLoan) fbLoan.currentOutstanding = restoredOutstanding;
+          if (bankAccountId) {
+            const fbBank = fallbackStore.bankAccounts.find(b => b.id === bankAccountId);
+            if (fbBank && restoredBankBalance !== undefined) fbBank.currentBalance = restoredBankBalance;
+          }
+          fallbackStore.loanRepayments = fallbackStore.loanRepayments.filter(r => r.id !== repaymentId);
+
+          return res.json({
+            success: true,
+            message: `Mistaken repayment of ₹${totalPaid} deleted successfully. Restored loan outstanding to ₹${restoredOutstanding}` +
+              (restoredBankBalance !== undefined ? ` and reconciled ${debitedCreditedBankName} (New balance: ₹${restoredBankBalance}).` : '.'),
+            loanId,
+            restoredOutstanding,
+            restoredBankBalance
+          });
+        }
+      }
+    } catch (err: any) {
+      console.error('deleteLoanRepayment DB error:', err.message);
+      return res.status(500).json({ error: 'Failed to delete loan repayment: ' + err.message });
+    }
+  }
+
+  // Fallback store deletion
+  const repIndex = fallbackStore.loanRepayments.findIndex(r => r.id === repaymentId);
+  if (repIndex === -1) {
+    return res.status(404).json({ error: 'Repayment record not found' });
+  }
+
+  const fbRep = fallbackStore.loanRepayments[repIndex];
+  const fbLoan = fallbackStore.loans.find(l => l.id === fbRep.loanId && l.userId === userId);
+  if (!fbLoan) {
+    return res.status(404).json({ error: 'Associated loan not found' });
+  }
+
+  const isBorrowed = fbLoan.direction !== 'LENT';
+  const amountToRestore = isBorrowed ? (fbRep.principalComponent || fbRep.totalPaid) : fbRep.totalPaid;
+  fbLoan.currentOutstanding = Math.round((fbLoan.currentOutstanding + amountToRestore) * 100) / 100;
+
+  if (fbRep.depositedBankAccountId) {
+    const fbBank = fallbackStore.bankAccounts.find(b => b.id === fbRep.depositedBankAccountId && b.userId === userId);
+    if (fbBank) {
+      if (isBorrowed) {
+        fbBank.currentBalance = Math.round((fbBank.currentBalance + fbRep.totalPaid) * 100) / 100;
+      } else {
+        fbBank.currentBalance = Math.round((fbBank.currentBalance - fbRep.totalPaid) * 100) / 100;
+      }
+    }
+  }
+
+  fallbackStore.loanRepayments.splice(repIndex, 1);
+
+  return res.json({
+    success: true,
+    message: 'Mistaken repayment deleted successfully from local store.',
+    restoredOutstanding: fbLoan.currentOutstanding
+  });
+}
+
+export async function updateLoanRepayment(req: AuthenticatedRequest, res: Response) {
+  const userId = req.user?.id || 1;
+  const repaymentId = parseInt(req.params.repaymentId, 10);
+  const { totalPaid, paymentDate, repaymentType, bankAccountId } = req.body;
+
+  const newTotalPaid = parseFloat(totalPaid);
+  if (isNaN(newTotalPaid) || newTotalPaid <= 0) {
+    return res.status(400).json({ error: 'Valid payment amount greater than 0 is required' });
+  }
+
+  if (isDbActive()) {
+    try {
+      const pool = getPool();
+      if (pool) {
+        // Fetch old repayment and loan
+        const repRes = await pool.request()
+          .input('Id', sql.Int, repaymentId)
+          .query(`
+            SELECT 
+              r.Id AS id,
+              r.LoanId AS loanId,
+              CONVERT(VARCHAR(10), r.PaymentDate, 120) AS paymentDate,
+              CAST(r.TotalPaid AS FLOAT) AS totalPaid,
+              CAST(r.PrincipalComponent AS FLOAT) AS principalComponent,
+              CAST(r.InterestComponent AS FLOAT) AS interestComponent,
+              r.RepaymentType AS repaymentType,
+              r.DepositedBankAccountId AS depositedBankAccountId,
+              l.UserId AS loanUserId,
+              l.LoanName AS loanName,
+              l.Direction AS direction,
+              CAST(l.CurrentOutstanding AS FLOAT) AS currentOutstanding,
+              CAST(l.InterestRateAnnual AS FLOAT) AS interestRateAnnual
+            FROM LoanRepayments r
+            JOIN Loans l ON r.LoanId = l.Id
+            WHERE r.Id = @Id
+          `);
+
+        if (repRes.recordset.length > 0) {
+          const oldRep = repRes.recordset[0];
+          if (oldRep.loanUserId !== userId) {
+            return res.status(403).json({ error: 'Unauthorized to edit this repayment' });
+          }
+
+          const isBorrowed = (oldRep.direction || 'BORROWED') === 'BORROWED';
+          const oldTotal = Number(oldRep.totalPaid);
+          const oldPrincipal = Number(oldRep.principalComponent || 0);
+          const oldBankId = oldRep.depositedBankAccountId;
+          const targetBankId = bankAccountId ? parseInt(bankAccountId, 10) : oldBankId;
+          const dateVal = paymentDate || oldRep.paymentDate;
+          const repType = repaymentType || oldRep.repaymentType;
+          const loanId = oldRep.loanId;
+          const currentOutstanding = Number(oldRep.currentOutstanding);
+          const annualRate = Number(oldRep.interestRateAnnual || 0);
+
+          // 1. Calculate new principal & interest
+          let newInterest = 0;
+          let newPrincipal = 0;
+          let newOutstanding = currentOutstanding;
+
+          if (isBorrowed) {
+            // Restore old principal first to find base outstanding
+            const baseOutstanding = Math.round((currentOutstanding + oldPrincipal) * 100) / 100;
+            const monthlyRate = annualRate > 0 ? annualRate / (12 * 100) : 0;
+
+            if (repType === 'Interest Only') {
+              newInterest = newTotalPaid;
+              newPrincipal = 0;
+            } else {
+              newInterest = Math.round(baseOutstanding * monthlyRate * 100) / 100;
+              if (newInterest > newTotalPaid) {
+                newInterest = newTotalPaid;
+                newPrincipal = 0;
+              } else {
+                newPrincipal = Math.round((newTotalPaid - newInterest) * 100) / 100;
+              }
+            }
+            if (newPrincipal > baseOutstanding) newPrincipal = baseOutstanding;
+            newOutstanding = Math.max(0, Math.round((baseOutstanding - newPrincipal) * 100) / 100);
+          } else {
+            const baseOutstanding = Math.round((currentOutstanding + oldTotal) * 100) / 100;
+            newPrincipal = newTotalPaid;
+            newInterest = 0;
+            newOutstanding = Math.max(0, Math.round((baseOutstanding - newTotalPaid) * 100) / 100);
+          }
+
+          // 2. Adjust Bank Accounts
+          if (oldBankId && targetBankId && oldBankId === targetBankId) {
+            const diff = newTotalPaid - oldTotal; // positive = paid more
+            if (Math.abs(diff) > 0.001) {
+              const bRes = await pool.request()
+                .input('BankId', sql.Int, targetBankId)
+                .query('SELECT CurrentBalance FROM BankAccounts WHERE Id = @BankId');
+              if (bRes.recordset.length > 0) {
+                const curBal = Number(bRes.recordset[0].CurrentBalance);
+                const newBal = isBorrowed
+                  ? Math.round((curBal - diff) * 100) / 100
+                  : Math.round((curBal + diff) * 100) / 100;
+
+                await pool.request()
+                  .input('BankId', sql.Int, targetBankId)
+                  .input('NewBal', sql.Decimal(18, 2), newBal)
+                  .query('UPDATE BankAccounts SET CurrentBalance = @NewBal, LastUpdated = CAST(GETDATE() AS DATE) WHERE Id = @BankId');
+
+                await pool.request()
+                  .input('UserId', sql.Int, userId)
+                  .input('BankAccountId', sql.Int, targetBankId)
+                  .input('Amount', sql.Decimal(18, 2), Math.abs(diff))
+                  .input('Type', sql.NVarChar(20), (isBorrowed ? diff > 0 : diff < 0) ? 'DEBIT' : 'CREDIT')
+                  .input('Source', sql.NVarChar(150), `Repayment Edit: ${oldRep.loanName}`)
+                  .input('Category', sql.NVarChar(50), 'Repayment Adjustment')
+                  .input('TxDate', sql.Date, dateVal)
+                  .input('Notes', sql.NVarChar(255), `Payment edited from ₹${oldTotal} to ₹${newTotalPaid}`)
+                  .input('BalanceAfter', sql.Decimal(18, 2), newBal)
+                  .query(`
+                    INSERT INTO BankTransactions (UserId, BankAccountId, TransactionType, Amount, SourceOrRecipient, Category, TransactionDate, Notes, BalanceAfter)
+                    VALUES (@UserId, @BankAccountId, @Type, @Amount, @Source, @Category, @TxDate, @Notes, @BalanceAfter)
+                  `);
+              }
+            }
+          } else {
+            // Bank account changed: refund old account, debit/credit new account
+            if (oldBankId) {
+              const refundBal = isBorrowed ? oldTotal : -oldTotal;
+              await pool.request()
+                .input('OldBankId', sql.Int, oldBankId)
+                .input('Diff', sql.Decimal(18, 2), refundBal)
+                .query('UPDATE BankAccounts SET CurrentBalance = CurrentBalance + @Diff WHERE Id = @OldBankId');
+            }
+            if (targetBankId) {
+              const applyBal = isBorrowed ? -newTotalPaid : newTotalPaid;
+              await pool.request()
+                .input('NewBankId', sql.Int, targetBankId)
+                .input('Diff', sql.Decimal(18, 2), applyBal)
+                .query('UPDATE BankAccounts SET CurrentBalance = CurrentBalance + @Diff WHERE Id = @NewBankId');
+            }
+          }
+
+          // 3. Update Loans & LoanRepayments
+          await pool.request()
+            .input('LoanId', sql.Int, loanId)
+            .input('NewOutstanding', sql.Decimal(18, 2), newOutstanding)
+            .query('UPDATE Loans SET CurrentOutstanding = @NewOutstanding WHERE Id = @LoanId');
+
+          await pool.request()
+            .input('Id', sql.Int, repaymentId)
+            .input('PaymentDate', sql.Date, dateVal)
+            .input('TotalPaid', sql.Decimal(18, 2), newTotalPaid)
+            .input('PrincipalComponent', sql.Decimal(18, 2), newPrincipal)
+            .input('InterestComponent', sql.Decimal(18, 2), newInterest)
+            .input('RepaymentType', sql.NVarChar(30), repType)
+            .input('DepositedBankAccountId', sql.Int, targetBankId || null)
+            .query(`
+              UPDATE LoanRepayments 
+              SET PaymentDate = @PaymentDate, TotalPaid = @TotalPaid, 
+                  PrincipalComponent = @PrincipalComponent, InterestComponent = @InterestComponent,
+                  RepaymentType = @RepaymentType, DepositedBankAccountId = @DepositedBankAccountId
+              WHERE Id = @Id
+            `);
+
+          return res.json({
+            success: true,
+            message: 'Repayment updated and balances reconciled successfully.',
+            repaymentId,
+            loanId,
+            newOutstanding,
+            newTotalPaid,
+            newPrincipal,
+            newInterest
+          });
+        }
+      }
+    } catch (err: any) {
+      console.error('updateLoanRepayment DB error:', err.message);
+      return res.status(500).json({ error: 'Failed to update loan repayment: ' + err.message });
+    }
+  }
+
+  return res.status(500).json({ error: 'Database inactive' });
+}
+
+export async function deleteLoan(req: AuthenticatedRequest, res: Response) {
+  const userId = req.user?.id || 1;
+  const loanId = parseInt(req.params.id, 10);
+
+  if (isDbActive()) {
+    try {
+      const pool = getPool();
+      if (pool) {
+        await pool.request()
+          .input('Id', sql.Int, loanId)
+          .input('UserId', sql.Int, userId)
+          .query('UPDATE Loans SET IsActive = 0 WHERE Id = @Id AND UserId = @UserId');
+
+        return res.json({ success: true, message: 'Loan deleted successfully' });
+      }
+    } catch (e: any) {
+      return res.status(500).json({ error: e.message });
+    }
+  }
+
+  const loan = fallbackStore.loans.find(l => l.id === loanId && l.userId === userId);
+  if (loan) loan.isActive = false;
+  return res.json({ success: true, message: 'Loan deleted successfully' });
+}
+
+export async function updateLoan(req: AuthenticatedRequest, res: Response) {
+  const userId = req.user?.id || 1;
+  const loanId = parseInt(req.params.id, 10);
+  const {
+    loanName,
+    loanType,
+    originalPrincipal,
+    currentOutstanding,
+    interestRateAnnual,
+    monthlyEMI,
+    emiDayOfMonth,
+    dueDate,
+    borrowerName
+  } = req.body;
+
+  if (isDbActive()) {
+    try {
+      const pool = getPool();
+      if (pool) {
+        await pool.request()
+          .input('Id', sql.Int, loanId)
+          .input('UserId', sql.Int, userId)
+          .input('LoanName', sql.NVarChar(100), loanName)
+          .input('LoanType', sql.NVarChar(50), loanType)
+          .input('OriginalPrincipal', sql.Decimal(18, 2), parseFloat(originalPrincipal))
+          .input('CurrentOutstanding', sql.Decimal(18, 2), parseFloat(currentOutstanding))
+          .input('InterestRateAnnual', sql.Decimal(5, 2), parseFloat(interestRateAnnual) || 0)
+          .input('MonthlyEMI', sql.Decimal(18, 2), parseFloat(monthlyEMI) || 0)
+          .input('EmiDayOfMonth', sql.Int, parseInt(emiDayOfMonth, 10) || 5)
+          .input('DueDate', sql.Date, dueDate || null)
+          .input('BorrowerName', sql.NVarChar(100), borrowerName || null)
+          .query(`
+            UPDATE Loans
+            SET LoanName = @LoanName,
+                LoanType = @LoanType,
+                OriginalPrincipal = @OriginalPrincipal,
+                CurrentOutstanding = @CurrentOutstanding,
+                InterestRateAnnual = @InterestRateAnnual,
+                MonthlyEMI = @MonthlyEMI,
+                EmiDayOfMonth = @EmiDayOfMonth,
+                DueDate = @DueDate,
+                BorrowerName = @BorrowerName
+            WHERE Id = @Id AND UserId = @UserId
+          `);
+
+        return res.json({ success: true, message: 'Loan updated successfully' });
+      }
+    } catch (e: any) {
+      return res.status(500).json({ error: e.message });
+    }
+  }
+
+  const fbLoan = fallbackStore.loans.find(l => l.id === loanId && l.userId === userId);
+  if (fbLoan) {
+    if (loanName) fbLoan.loanName = loanName;
+    if (loanType) fbLoan.loanType = loanType;
+    if (originalPrincipal) fbLoan.originalPrincipal = parseFloat(originalPrincipal);
+    if (currentOutstanding) fbLoan.currentOutstanding = parseFloat(currentOutstanding);
+    if (interestRateAnnual !== undefined) fbLoan.interestRateAnnual = parseFloat(interestRateAnnual);
+    if (monthlyEMI !== undefined) fbLoan.monthlyEMI = parseFloat(monthlyEMI);
+    if (emiDayOfMonth !== undefined) fbLoan.emiDayOfMonth = parseInt(emiDayOfMonth, 10);
+    if (dueDate !== undefined) fbLoan.dueDate = dueDate;
+    if (borrowerName !== undefined) fbLoan.borrowerName = borrowerName;
+  }
+  return res.json({ success: true, message: 'Loan updated successfully' });
 }

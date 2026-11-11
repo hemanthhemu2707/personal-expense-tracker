@@ -399,3 +399,70 @@ export async function getBankTransactions(req: AuthenticatedRequest, res: Respon
 
   return res.json(fallbackStore.bankTransactions || []);
 }
+
+// Delete / Reverse Bank Transaction
+export async function deleteBankTransaction(req: AuthenticatedRequest, res: Response) {
+  const userId = req.user?.id || 1;
+  const txId = parseInt(req.params.id, 10);
+
+  if (isNaN(txId)) {
+    return res.status(400).json({ error: 'Valid transaction ID is required' });
+  }
+
+  const pool = getPool();
+  if (pool) {
+    try {
+      const txRes = await pool.request()
+        .input('Id', sql.Int, txId)
+        .input('UserId', sql.Int, userId)
+        .query('SELECT * FROM BankTransactions WHERE Id = @Id AND UserId = @UserId');
+
+      if (txRes.recordset.length === 0) {
+        return res.status(404).json({ error: 'Transaction not found' });
+      }
+
+      const tx = txRes.recordset[0];
+      const bankId = tx.BankAccountId;
+      const amount = Number(tx.Amount);
+      const isCredit = tx.TransactionType === 'CREDIT';
+
+      let restoredBalance = 0;
+
+      if (bankId && amount > 0) {
+        // CREDIT means money entered: deleting it means we DEDUCT (balance - amount)
+        // DEBIT means money left: deleting it means we REFUND (balance + amount)
+        const accRes = await pool.request()
+          .input('Id', sql.Int, bankId)
+          .input('UserId', sql.Int, userId)
+          .query('SELECT CurrentBalance FROM BankAccounts WHERE Id = @Id AND UserId = @UserId');
+
+        if (accRes.recordset.length > 0) {
+          const curBal = Number(accRes.recordset[0].CurrentBalance);
+          restoredBalance = isCredit
+            ? Math.round((curBal - amount) * 100) / 100
+            : Math.round((curBal + amount) * 100) / 100;
+
+          await pool.request()
+            .input('Id', sql.Int, bankId)
+            .input('NewBal', sql.Decimal(18, 2), restoredBalance)
+            .query('UPDATE BankAccounts SET CurrentBalance = @NewBal, LastUpdated = CAST(GETDATE() AS DATE) WHERE Id = @Id');
+        }
+      }
+
+      await pool.request()
+        .input('Id', sql.Int, txId)
+        .query('DELETE FROM BankTransactions WHERE Id = @Id');
+
+      return res.json({
+        success: true,
+        message: 'Transaction deleted and account balance restored successfully',
+        restoredBalance
+      });
+    } catch (err: any) {
+      console.error('deleteBankTransaction DB error:', err.message);
+      return res.status(500).json({ error: err.message });
+    }
+  }
+
+  return res.status(500).json({ error: 'Database connection inactive' });
+}
