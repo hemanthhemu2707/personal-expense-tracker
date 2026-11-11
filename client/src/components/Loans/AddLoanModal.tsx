@@ -174,19 +174,21 @@ export const AddLoanModal: React.FC<Props> = ({
         <div className="ios-segmented-control mb-2.5 flex-shrink-0">
           <button
             type="button"
-            className={`ios-segment-btn ${direction === 'BORROWED' ? 'active' : ''}`}
+            className={`ios-segment-btn text-nowrap ${direction === 'BORROWED' ? 'active' : ''}`}
             onClick={() => setDirection('BORROWED')}
           >
-            <CreditCard size={14} className="me-1.5" />
-            Debt I Owe (Borrowing)
+            <CreditCard size={14} className="flex-shrink-0 me-1" />
+            <span>Debt I Owe</span>
+            <span className="d-none d-sm-inline ms-1 opacity-75">(Borrowing)</span>
           </button>
           <button
             type="button"
-            className={`ios-segment-btn ${direction === 'LENT' ? 'active' : ''}`}
+            className={`ios-segment-btn text-nowrap ${direction === 'LENT' ? 'active' : ''}`}
             onClick={() => setDirection('LENT')}
           >
-            <HandCoins size={14} className="me-1.5" />
-            Money Lent to Others
+            <HandCoins size={14} className="flex-shrink-0 me-1" />
+            <span>Money Lent</span>
+            <span className="d-none d-sm-inline ms-1 opacity-75">(Given)</span>
           </button>
         </div>
 
@@ -279,7 +281,7 @@ export const AddLoanModal: React.FC<Props> = ({
                     <button
                       key={item.id}
                       type="button"
-                      className={`btn btn-sm rounded-3 px-2.5 py-1 fs-8 fw-semibold d-flex align-items-center gap-1 ${
+                      className={`btn btn-sm rounded-3 px-2.5 py-1 fs-8 fw-semibold d-flex align-items-center gap-1 text-nowrap flex-shrink-0 ${
                         loanType === item.name
                           ? 'btn-danger text-white'
                           : 'btn-outline-secondary text-dim text-hover-white border-opacity-25'
@@ -545,14 +547,14 @@ export const AddLoanModal: React.FC<Props> = ({
             <div className="d-flex gap-2">
               <button
                 type="button"
-                className="btn btn-outline-secondary flex-1 py-2.5 rounded-4 fs-7"
+                className="btn btn-outline-secondary flex-1 py-2.5 rounded-4 fs-7 text-nowrap"
                 onClick={onClose}
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="btn btn-success flex-2 py-2.5 rounded-4 fw-bold fs-7 d-flex align-items-center justify-content-center gap-2"
+                className="btn btn-success flex-2 py-2.5 rounded-4 fw-bold fs-7 d-flex align-items-center justify-content-center gap-2 text-nowrap"
                 style={{
                   background: direction === 'BORROWED'
                     ? 'linear-gradient(135deg, #ef4444 0%, #b91c1c 100%)'
@@ -564,8 +566,8 @@ export const AddLoanModal: React.FC<Props> = ({
                 }}
                 disabled={isSubmitting}
               >
-                <Check size={17} />
-                <span>
+                <Check size={17} className="flex-shrink-0" />
+                <span className="text-nowrap">
                   {isSubmitting
                     ? 'Saving...'
                     : direction === 'BORROWED'

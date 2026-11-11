@@ -463,41 +463,41 @@ export const LoanListView: React.FC<Props> = ({
           </div>
 
           {/* Action Buttons */}
-          <div className="d-flex flex-wrap gap-1.5 pt-2 border-top border-white border-opacity-5">
+          <div className="d-flex align-items-center gap-1.5 pt-2 border-top border-white border-opacity-5 flex-nowrap">
             <button
-              className="btn btn-sm btn-success flex-grow-1 fw-bold py-1.5"
+              className="btn btn-sm btn-success flex-grow-1 fw-bold py-1.5 text-nowrap"
               style={{ background: '#10b981', borderColor: '#10b981' }}
               onClick={() => openRepayModal(loan, 'Monthly EMI')}
             >
               Pay EMI
             </button>
             <button
-              className="btn btn-sm btn-outline-light flex-grow-1 py-1.5"
+              className="btn btn-sm btn-outline-light flex-grow-1 py-1.5 text-nowrap"
               onClick={() => openRepayModal(loan, 'Prepayment')}
             >
               Prepay
             </button>
             <button
-              className="btn btn-sm btn-outline-info py-1.5 px-2.5 d-flex align-items-center gap-1"
+              className="btn btn-sm btn-outline-info py-1.5 px-2 d-flex align-items-center gap-1 text-nowrap flex-shrink-0"
               onClick={() => openScheduleModal(loan)}
               title="Payments & Schedule History"
             >
-              <History size={14} />
+              <History size={13} className="flex-shrink-0" />
               <span className="fs-9 fw-semibold">History</span>
             </button>
             <button
-              className="btn btn-sm btn-outline-secondary py-1.5 px-2"
+              className="btn btn-sm btn-outline-secondary py-1.5 px-2 flex-shrink-0"
               onClick={() => openEditLoanModal(loan)}
               title="Edit Loan Details"
             >
-              <Edit3 size={14} />
+              <Edit3 size={13} />
             </button>
             <button
-              className="btn btn-sm btn-outline-danger py-1.5 px-2"
+              className="btn btn-sm btn-outline-danger py-1.5 px-2 flex-shrink-0"
               onClick={() => handleDeleteLoan(loan)}
               title="Delete Loan"
             >
-              <Trash2 size={14} />
+              <Trash2 size={13} />
             </button>
           </div>
         </div>
@@ -566,35 +566,36 @@ export const LoanListView: React.FC<Props> = ({
           </div>
 
           {/* Action Buttons */}
-          <div className="d-flex flex-wrap gap-1.5 pt-2 border-top border-white border-opacity-10">
+          <div className="d-flex align-items-center gap-1.5 pt-2 border-top border-white border-opacity-10 flex-nowrap">
             <button
-              className="btn btn-sm btn-success flex-grow-1 fw-bold d-flex align-items-center justify-content-center gap-1 py-1.5"
+              className="btn btn-sm btn-success flex-grow-1 fw-bold d-flex align-items-center justify-content-center gap-1 py-1.5 text-nowrap"
               style={{ background: 'linear-gradient(135deg, #30d158 0%, #249d42 100%)', border: 'none' }}
               onClick={() => setAcknowledgingLoan(loan)}
             >
-              <CheckCircle2 size={15} /> Acknowledge Payment
+              <CheckCircle2 size={14} className="flex-shrink-0" />
+              <span>Acknowledge</span>
             </button>
             <button
-              className="btn btn-sm btn-outline-info py-1.5 px-2.5 d-flex align-items-center gap-1"
+              className="btn btn-sm btn-outline-info py-1.5 px-2 d-flex align-items-center gap-1 text-nowrap flex-shrink-0"
               onClick={() => openScheduleModal(loan)}
               title="Receipts & Repayment History"
             >
-              <History size={14} />
+              <History size={13} className="flex-shrink-0" />
               <span className="fs-9 fw-semibold">History</span>
             </button>
             <button
-              className="btn btn-sm btn-outline-secondary py-1.5 px-2"
+              className="btn btn-sm btn-outline-secondary py-1.5 px-2 flex-shrink-0"
               onClick={() => openEditLoanModal(loan)}
               title="Edit Lent Details"
             >
-              <Edit3 size={14} />
+              <Edit3 size={13} />
             </button>
             <button
-              className="btn btn-sm btn-outline-danger py-1.5 px-2"
+              className="btn btn-sm btn-outline-danger py-1.5 px-2 flex-shrink-0"
               onClick={() => handleDeleteLoan(loan)}
               title="Delete Record"
             >
-              <Trash2 size={14} />
+              <Trash2 size={13} />
             </button>
           </div>
         </div>
@@ -610,34 +611,40 @@ export const LoanListView: React.FC<Props> = ({
         <div className="ios-segmented-control" style={{ maxWidth: '640px' }}>
           <button
             type="button"
-            className={`ios-segment-btn ${directionTab === 'BORROWED' ? 'active' : ''}`}
+            className={`ios-segment-btn text-nowrap ${directionTab === 'BORROWED' ? 'active' : ''}`}
             onClick={() => setDirectionTab('BORROWED')}
           >
-            <CreditCard size={15} className="me-1" />
-            Debts I Owe ({borrowedLoans.length})
+            <CreditCard size={14} className="flex-shrink-0 me-1" />
+            <span>Debts</span>
+            <span className="d-none d-sm-inline ms-1">I Owe</span>
+            <span className="mono-font opacity-75 ms-1">({borrowedLoans.length})</span>
           </button>
           <button
             type="button"
-            className={`ios-segment-btn ${directionTab === 'LENT' ? 'active' : ''}`}
+            className={`ios-segment-btn text-nowrap ${directionTab === 'LENT' ? 'active' : ''}`}
             onClick={() => setDirectionTab('LENT')}
           >
-            <HandCoins size={15} className="me-1" />
-            Money Lent ({lentLoans.length})
+            <HandCoins size={14} className="flex-shrink-0 me-1" />
+            <span>Lent</span>
+            <span className="d-none d-sm-inline ms-1">Out</span>
+            <span className="mono-font opacity-75 ms-1">({lentLoans.length})</span>
           </button>
           <button
             type="button"
-            className={`ios-segment-btn ${directionTab === 'HISTORY' ? 'active' : ''}`}
+            className={`ios-segment-btn text-nowrap ${directionTab === 'HISTORY' ? 'active' : ''}`}
             onClick={() => setDirectionTab('HISTORY')}
           >
-            <History size={15} className="me-1" />
-            Repayment Ledger ({allRepayments.length})
+            <History size={14} className="flex-shrink-0 me-1" />
+            <span>Ledger</span>
+            <span className="d-none d-sm-inline ms-1">History</span>
+            <span className="mono-font opacity-75 ms-1">({allRepayments.length})</span>
           </button>
         </div>
 
         {/* Prominent Action Button: Add Debt / Record Loan */}
         <button
           type="button"
-          className="btn btn-sm fw-bold d-flex align-items-center justify-content-center gap-2 px-3 py-2 rounded-4 text-white"
+          className="btn btn-sm fw-bold d-flex align-items-center justify-content-center gap-1.5 px-3 py-2 rounded-4 text-white text-nowrap flex-shrink-0"
           style={{
             background: directionTab === 'BORROWED'
               ? 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)'
@@ -660,13 +667,13 @@ export const LoanListView: React.FC<Props> = ({
             }
           }}
         >
-          <Plus size={16} />
-          <span>
+          <Plus size={16} className="flex-shrink-0" />
+          <span className="text-nowrap">
             {directionTab === 'BORROWED'
-              ? '+ Add New Debt'
+              ? '+ Add Debt'
               : directionTab === 'LENT'
-              ? '+ Record Money Lent'
-              : '+ Log Repayment'}
+              ? '+ Record Lent'
+              : '+ Log Repay'}
           </span>
         </button>
       </div>
@@ -1648,19 +1655,21 @@ export const LoanListView: React.FC<Props> = ({
             <div className="ios-segmented-control mb-3 flex-shrink-0" style={{ maxWidth: '440px' }}>
               <button
                 type="button"
-                className={`ios-segment-btn ${scheduleTab === 'history' ? 'active' : ''}`}
+                className={`ios-segment-btn text-nowrap ${scheduleTab === 'history' ? 'active' : ''}`}
                 onClick={() => setScheduleTab('history')}
               >
-                <History size={14} className="me-1" />
-                Repayments History ({repaymentsHistory.length})
+                <History size={14} className="flex-shrink-0 me-1" />
+                <span>History</span>
+                <span className="mono-font opacity-75 ms-1">({repaymentsHistory.length})</span>
               </button>
               <button
                 type="button"
-                className={`ios-segment-btn ${scheduleTab === 'amortization' ? 'active' : ''}`}
+                className={`ios-segment-btn text-nowrap ${scheduleTab === 'amortization' ? 'active' : ''}`}
                 onClick={() => setScheduleTab('amortization')}
               >
-                <ListOrdered size={14} className="me-1" />
-                Amortization Schedule
+                <ListOrdered size={14} className="flex-shrink-0 me-1" />
+                <span>Amortization</span>
+                <span className="d-none d-sm-inline ms-1">Schedule</span>
               </button>
             </div>
 

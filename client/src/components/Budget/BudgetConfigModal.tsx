@@ -172,14 +172,14 @@ export const BudgetConfigModal: React.FC<Props> = ({
             <div className="ios-segmented-control mb-3">
               <button
                 type="button"
-                className={`ios-segment-btn ${dailyBudgetMode === 'dynamic' ? 'active' : ''}`}
+                className={`ios-segment-btn text-nowrap ${dailyBudgetMode === 'dynamic' ? 'active' : ''}`}
                 onClick={() => setDailyBudgetMode('dynamic')}
               >
                 ⚡ Auto Dynamic
               </button>
               <button
                 type="button"
-                className={`ios-segment-btn ${dailyBudgetMode === 'custom' ? 'active' : ''}`}
+                className={`ios-segment-btn text-nowrap ${dailyBudgetMode === 'custom' ? 'active' : ''}`}
                 onClick={() => setDailyBudgetMode('custom')}
               >
                 🎯 Fixed Daily Cap

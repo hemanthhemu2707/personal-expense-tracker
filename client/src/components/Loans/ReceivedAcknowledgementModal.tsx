@@ -383,10 +383,10 @@ export const ReceivedAcknowledgementModal: React.FC<Props> = ({
                 }}
                 disabled={isSubmitting || !parseFloat(amount)}
               >
-                <CheckCircle2 size={18} />
-                <span>
+                <CheckCircle2 size={18} className="flex-shrink-0" />
+                <span className="text-nowrap">
                   {isSubmitting
-                    ? 'Recording Acknowledgement...'
+                    ? 'Recording...'
                     : `Confirm & Credit ${parseFloat(amount) > 0 ? formatINR(parseFloat(amount)) : ''}`}
                 </span>
               </button>

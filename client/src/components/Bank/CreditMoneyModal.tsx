@@ -453,11 +453,11 @@ export const CreditMoneyModal: React.FC<Props> = ({
                 }}
                 disabled={isSubmitting || numAmount <= 0}
               >
-                <Check size={18} />
-                <span>
+                <Check size={18} className="flex-shrink-0" />
+                <span className="text-nowrap">
                   {isSubmitting
                     ? 'Crediting Account...'
-                    : `Credit ${numAmount > 0 ? formatINR(numAmount) : ''} to ${selectedAccount?.bankName || 'Account'}`}
+                    : `Credit Inflow ${numAmount > 0 ? `(${formatINR(numAmount)})` : ''} → ${selectedAccount?.bankName || 'Account'}`}
                 </span>
               </button>
             </div>

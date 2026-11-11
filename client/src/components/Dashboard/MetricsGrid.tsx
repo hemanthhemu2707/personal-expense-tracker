@@ -103,11 +103,12 @@ export const MetricsGrid: React.FC<Props> = ({
           {onOpenBudgetConfig && (
             <button
               type="button"
-              className="btn btn-sm btn-outline-light rounded-4 px-3 py-1 fs-8 d-flex align-items-center gap-1"
+              className="btn btn-sm btn-outline-light rounded-4 px-2.5 py-1 fs-8 d-flex align-items-center gap-1 text-nowrap flex-shrink-0"
               onClick={onOpenBudgetConfig}
             >
-              <Sliders size={13} />
-              <span>Config Budget & Salary</span>
+              <Sliders size={13} className="flex-shrink-0" />
+              <span>Config</span>
+              <span className="d-none d-sm-inline ms-1">Budget</span>
             </button>
           )}
         </div>
@@ -141,19 +142,19 @@ export const MetricsGrid: React.FC<Props> = ({
 
         {/* Dedicated Quick Action Bar (Mobile-Optimized) */}
         {onOpenBankAction && (
-          <div className="d-flex align-items-center gap-2 mb-3">
+          <div className="d-flex align-items-center gap-2 mb-3 flex-nowrap">
             <button
               type="button"
-              className="btn btn-sm btn-outline-info rounded-4 py-1.5 px-2.5 fs-8 fw-semibold d-flex align-items-center justify-content-center gap-1.5 flex-fill"
+              className="btn btn-sm btn-outline-info rounded-4 py-1.5 px-2.5 fs-8 fw-semibold d-flex align-items-center justify-content-center gap-1.5 flex-fill text-nowrap"
               onClick={() => onOpenBankAction('transfer')}
               title="Transfer money between accounts"
             >
-              <ArrowLeftRight size={13} />
+              <ArrowLeftRight size={13} className="flex-shrink-0" />
               <span>Transfer</span>
             </button>
             <button
               type="button"
-              className="btn btn-sm fw-bold d-flex align-items-center justify-content-center gap-1.5 py-1.5 px-2.5 rounded-4 text-white flex-fill"
+              className="btn btn-sm fw-bold d-flex align-items-center justify-content-center gap-1.5 py-1.5 px-2.5 rounded-4 text-white flex-fill text-nowrap"
               style={{
                 background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)',
                 border: 'none',
@@ -163,16 +164,16 @@ export const MetricsGrid: React.FC<Props> = ({
               onClick={() => onOpenBankAction('credit')}
               title="Credit money / Inflow to account"
             >
-              <ArrowDownLeft size={13} />
+              <ArrowDownLeft size={13} className="flex-shrink-0" />
               <span>+ Inflow</span>
             </button>
             <button
               type="button"
-              className="btn btn-sm btn-outline-warning rounded-4 py-1.5 px-2.5 fs-8 fw-semibold d-flex align-items-center justify-content-center gap-1.5 flex-fill"
+              className="btn btn-sm btn-outline-warning rounded-4 py-1.5 px-2.5 fs-8 fw-semibold d-flex align-items-center justify-content-center gap-1.5 flex-fill text-nowrap"
               onClick={() => onOpenBankAction('reconcile')}
               title="Reconcile bank balance variation against actual bank statement"
             >
-              <Sliders size={13} />
+              <Sliders size={13} className="flex-shrink-0" />
               <span>Reconcile</span>
             </button>
           </div>
@@ -238,12 +239,12 @@ export const MetricsGrid: React.FC<Props> = ({
                     <span className="text-emerald fw-bold mono-font fs-6 d-block">
                       {formatINR(acc.currentBalance)}
                     </span>
-                    <div className="d-flex align-items-center justify-content-end gap-1.5 mt-0.5">
+                    <div className="d-flex align-items-center justify-content-end gap-1.5 mt-0.5 text-nowrap flex-nowrap">
                       {onOpenBankAction ? (
                         <>
                           <button
                             type="button"
-                            className="btn btn-sm btn-link text-info p-0 text-decoration-none fs-8"
+                            className="btn btn-sm btn-link text-info p-0 text-decoration-none fs-8 text-nowrap"
                             onClick={() => onOpenBankAction('transfer', acc.id)}
                             title="Transfer from this account"
                           >
@@ -252,7 +253,7 @@ export const MetricsGrid: React.FC<Props> = ({
                           <span className="text-dim fs-8">•</span>
                           <button
                             type="button"
-                            className="btn btn-sm btn-link text-emerald p-0 text-decoration-none fs-8"
+                            className="btn btn-sm btn-link text-emerald p-0 text-decoration-none fs-8 text-nowrap"
                             onClick={() => onOpenBankAction('credit', acc.id)}
                             title="Credit inflow to this account"
                           >
@@ -261,7 +262,7 @@ export const MetricsGrid: React.FC<Props> = ({
                           <span className="text-dim fs-8">•</span>
                           <button
                             type="button"
-                            className="btn btn-sm btn-link text-warning p-0 text-decoration-none fs-8"
+                            className="btn btn-sm btn-link text-warning p-0 text-decoration-none fs-8 text-nowrap"
                             onClick={() => onOpenBankAction('reconcile', acc.id)}
                             title="Reconcile balance against passbook/SMS"
                           >
@@ -271,7 +272,7 @@ export const MetricsGrid: React.FC<Props> = ({
                       ) : onOpenCreditMoney ? (
                         <button
                           type="button"
-                          className="btn btn-sm btn-link text-dim p-0 text-decoration-none fs-8"
+                          className="btn btn-sm btn-link text-dim p-0 text-decoration-none fs-8 text-nowrap"
                           onClick={() => onOpenCreditMoney(acc.id)}
                         >
                           + Credit

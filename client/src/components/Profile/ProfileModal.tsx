@@ -174,7 +174,7 @@ export const ProfileModal: React.FC<Props> = ({
                   <span className="text-dim fs-8">Salary Day: {getOrdinalSuffix(user.salaryDay || 2)} of month</span>
                 </div>
               </div>
-              <span className="text-dim fs-8">Configure ➔</span>
+              <span className="text-dim fs-8 text-nowrap flex-shrink-0 ms-2">Configure ➔</span>
             </button>
           )}
 
@@ -191,7 +191,7 @@ export const ProfileModal: React.FC<Props> = ({
               <Tag size={18} className="text-emerald" />
               <span className="fw-semibold">Customize & Edit Categories</span>
             </div>
-            <span className="text-dim fs-8">Configure ➔</span>
+            <span className="text-dim fs-8 text-nowrap flex-shrink-0 ms-2">Configure ➔</span>
           </button>
 
           {/* Email Notifications Button */}
@@ -211,7 +211,7 @@ export const ProfileModal: React.FC<Props> = ({
                   <span className="text-dim fs-8">Daily digests, breach warnings & SMTP</span>
                 </div>
               </div>
-              <span className="text-dim fs-8">Configure ➔</span>
+              <span className="text-dim fs-8 text-nowrap flex-shrink-0 ms-2">Configure ➔</span>
             </button>
           )}
 

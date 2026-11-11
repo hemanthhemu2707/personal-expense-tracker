@@ -457,58 +457,58 @@ export const TransactionHistoryView: React.FC<Props> = ({
             >
               <button
                 type="button"
-                className={`btn btn-sm px-2.5 py-1 rounded-2 fs-8 fw-semibold d-flex align-items-center gap-1 ${
+                className={`btn btn-sm px-2.5 py-1 rounded-2 fs-8 fw-semibold d-flex align-items-center gap-1 text-nowrap flex-shrink-0 ${
                   viewMode === 'hybrid' ? 'btn-success text-white shadow-sm' : 'text-dim text-hover-white'
                 }`}
                 onClick={() => setViewMode('hybrid')}
               >
-                <Layers size={13} />
+                <Layers size={13} className="flex-shrink-0" />
                 <span>Analytical</span>
               </button>
               <button
                 type="button"
-                className={`btn btn-sm px-2.5 py-1 rounded-2 fs-8 fw-semibold d-flex align-items-center gap-1 ${
+                className={`btn btn-sm px-2.5 py-1 rounded-2 fs-8 fw-semibold d-flex align-items-center gap-1 text-nowrap flex-shrink-0 ${
                   viewMode === 'charts' ? 'btn-success text-white shadow-sm' : 'text-dim text-hover-white'
                 }`}
                 onClick={() => setViewMode('charts')}
               >
-                <PieChart size={13} />
-                <span>Charts Focus</span>
+                <PieChart size={13} className="flex-shrink-0" />
+                <span>Charts</span>
               </button>
               <button
                 type="button"
-                className={`btn btn-sm px-2.5 py-1 rounded-2 fs-8 fw-semibold d-flex align-items-center gap-1 ${
+                className={`btn btn-sm px-2.5 py-1 rounded-2 fs-8 fw-semibold d-flex align-items-center gap-1 text-nowrap flex-shrink-0 ${
                   viewMode === 'ledger' ? 'btn-success text-white shadow-sm' : 'text-dim text-hover-white'
                 }`}
                 onClick={() => setViewMode('ledger')}
               >
-                <ListFilter size={13} />
-                <span>Ledger Only</span>
+                <ListFilter size={13} className="flex-shrink-0" />
+                <span>Ledger</span>
               </button>
             </div>
 
             {/* Export Suite */}
-            <div className="d-flex align-items-center gap-1">
+            <div className="d-flex align-items-center gap-1 flex-nowrap">
               <button
-                className="btn btn-sm btn-outline-light d-flex align-items-center gap-1 px-2.5 py-1 fs-8"
+                className="btn btn-sm btn-outline-light d-flex align-items-center gap-1 px-2 py-1 fs-8 text-nowrap"
                 onClick={() => exportToCSV(filteredExpenses)}
                 title="Download CSV"
               >
-                <Download size={13} /> CSV
+                <Download size={13} className="flex-shrink-0" /> CSV
               </button>
               <button
-                className="btn btn-sm btn-outline-success d-flex align-items-center gap-1 px-2.5 py-1 fs-8"
+                className="btn btn-sm btn-outline-success d-flex align-items-center gap-1 px-2 py-1 fs-8 text-nowrap"
                 onClick={() => exportToExcel(filteredExpenses)}
                 title="Download Excel"
               >
-                <FileSpreadsheet size={13} /> Excel
+                <FileSpreadsheet size={13} className="flex-shrink-0" /> Excel
               </button>
               <button
-                className="btn btn-sm btn-outline-danger d-flex align-items-center gap-1 px-2.5 py-1 fs-8"
+                className="btn btn-sm btn-outline-danger d-flex align-items-center gap-1 px-2 py-1 fs-8 text-nowrap"
                 onClick={() => exportToPDF(filteredExpenses)}
                 title="Download PDF"
               >
-                <FileText size={13} /> PDF
+                <FileText size={13} className="flex-shrink-0" /> PDF
               </button>
             </div>
           </div>
