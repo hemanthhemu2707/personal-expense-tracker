@@ -238,11 +238,15 @@ export const BankActionModal: React.FC<Props> = ({
 
   return (
     <div className="ios-modal-backdrop" onClick={onClose}>
-      <div className="ios-modal-sheet" onClick={e => e.stopPropagation()}>
-        <div className="ios-grab-handle" />
+      <div
+        className="ios-modal-sheet d-flex flex-column"
+        onClick={e => e.stopPropagation()}
+        style={{ maxWidth: '560px', maxHeight: '92vh', display: 'flex', flexDirection: 'column' }}
+      >
+        <div className="ios-grab-handle flex-shrink-0" />
 
         {/* Header */}
-        <div className="d-flex justify-content-between align-items-center mb-3">
+        <div className="d-flex justify-content-between align-items-center mb-2 flex-shrink-0">
           <div className="d-flex align-items-center gap-2">
             <div
               className="d-flex align-items-center justify-content-center text-white fw-bold rounded-4 shadow-sm"
@@ -255,25 +259,25 @@ export const BankActionModal: React.FC<Props> = ({
               <Building2 size={20} />
             </div>
             <div>
-              <h5 className="text-white fw-bold mb-0">Bank Account Management</h5>
+              <h6 className="text-white fw-bold mb-0">Bank Account Management</h6>
               <span className="text-dim fs-8">Transfers, Inflow Credits & Statement Reconciliation</span>
             </div>
           </div>
-          <button className="btn btn-sm btn-link text-dim p-0" onClick={onClose}>
-            <X size={22} />
+          <button className="btn btn-sm btn-link text-dim p-1" onClick={onClose}>
+            <X size={20} />
           </button>
         </div>
 
         {/* Success Alert Banner */}
         {resultMessage && (
-          <div className="p-3 mb-3 rounded-4 bg-success bg-opacity-20 border border-success border-opacity-30 d-flex align-items-center gap-2 text-success">
-            <Check size={18} />
-            <span className="fw-bold fs-7">{resultMessage}</span>
+          <div className="p-2.5 mb-2 rounded-3 bg-success bg-opacity-20 border border-success border-opacity-30 d-flex align-items-center gap-2 text-success fs-8 flex-shrink-0">
+            <Check size={16} />
+            <span className="fw-bold">{resultMessage}</span>
           </div>
         )}
 
         {/* 4 Navigation Tabs */}
-        <div className="ios-segmented-control mb-3">
+        <div className="ios-segmented-control mb-2.5 flex-shrink-0">
           <button
             type="button"
             className={`ios-segment-btn ${activeTab === 'transfer' ? 'active' : ''}`}
@@ -286,7 +290,7 @@ export const BankActionModal: React.FC<Props> = ({
             className={`ios-segment-btn ${activeTab === 'credit' ? 'active' : ''}`}
             onClick={() => setActiveTab('credit')}
           >
-            <ArrowDownLeft size={13} className="me-1" /> Credit / Inflow
+            <ArrowDownLeft size={13} className="me-1" /> Credit
           </button>
           <button
             type="button"
@@ -303,6 +307,9 @@ export const BankActionModal: React.FC<Props> = ({
             <History size={13} className="me-1" /> History
           </button>
         </div>
+
+        {/* Scrollable Tab Body */}
+        <div className="overflow-y-auto pe-1 flex-grow-1" style={{ paddingBottom: '12px' }}>
 
         {/* ============================================================== */}
         {/* TAB 1: TRANSFER BETWEEN ACCOUNTS                               */}
@@ -792,6 +799,7 @@ export const BankActionModal: React.FC<Props> = ({
             )}
           </div>
         )}
+        </div>
       </div>
     </div>
   );

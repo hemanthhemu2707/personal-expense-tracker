@@ -110,11 +110,20 @@ export const CreditMoneyModal: React.FC<Props> = ({
 
   return (
     <div className="ios-modal-backdrop" onClick={onClose}>
-      <div className="ios-modal-sheet" onClick={e => e.stopPropagation()}>
-        <div className="ios-grab-handle" />
+      <div
+        className="ios-modal-sheet d-flex flex-column"
+        onClick={e => e.stopPropagation()}
+        style={{
+          maxWidth: '520px',
+          maxHeight: '92vh',
+          display: 'flex',
+          flexDirection: 'column'
+        }}
+      >
+        <div className="ios-grab-handle flex-shrink-0" />
 
         {/* Header */}
-        <div className="d-flex justify-content-between align-items-center mb-3">
+        <div className="d-flex justify-content-between align-items-center mb-2 flex-shrink-0">
           <div className="d-flex align-items-center gap-2">
             <div
               className="d-flex align-items-center justify-content-center text-white fw-bold rounded-4 shadow-sm"
@@ -127,12 +136,12 @@ export const CreditMoneyModal: React.FC<Props> = ({
               <ArrowDownLeft size={20} />
             </div>
             <div>
-              <h5 className="text-white fw-bold mb-0">Credit Money / Inflow</h5>
+              <h6 className="text-white fw-bold mb-0">Credit Money / Inflow</h6>
               <span className="text-dim fs-8">Deposit money from friends, splits, refunds & sources</span>
             </div>
           </div>
-          <button className="btn btn-sm btn-link text-dim p-0" onClick={handleDone}>
-            <X size={22} />
+          <button className="btn btn-sm btn-link text-dim p-1" onClick={handleDone}>
+            <X size={20} />
           </button>
         </div>
 
@@ -181,8 +190,9 @@ export const CreditMoneyModal: React.FC<Props> = ({
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit}>
-            {/* 1. Large Centered Amount Input */}
+          <form onSubmit={handleSubmit} className="d-flex flex-column flex-grow-1 overflow-hidden">
+            <div className="overflow-y-auto pe-1 flex-grow-1 d-flex flex-column gap-2" style={{ paddingBottom: '12px' }}>
+              {/* 1. Large Centered Amount Input */}
             <div className="glass-card p-3 mb-3 text-center">
               <label className="text-dim fs-8 fw-bold text-uppercase mb-1 d-block">
                 Credit Amount (₹)
@@ -417,33 +427,40 @@ export const CreditMoneyModal: React.FC<Props> = ({
               />
             </div>
 
-            {/* 6. Optional Notes */}
-            <div className="mb-3">
-              <div className="ios-input-group">
-                <input
-                  type="text"
-                  className="ios-input"
-                  placeholder="Optional note / memo (e.g. ticket refund, lunch share)"
-                  value={notes}
-                  onChange={e => setNotes(e.target.value)}
-                />
+              {/* 6. Optional Notes */}
+              <div className="mb-2">
+                <div className="ios-input-group">
+                  <input
+                    type="text"
+                    className="ios-input"
+                    placeholder="Optional note / memo (e.g. ticket refund, lunch share)"
+                    value={notes}
+                    onChange={e => setNotes(e.target.value)}
+                  />
+                </div>
               </div>
             </div>
 
             {/* Submit Button */}
-            <button
-              type="submit"
-              className="btn btn-primary w-100 py-3 fw-bold rounded-4 mb-2 d-flex align-items-center justify-content-center gap-2"
-              style={{
-                background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)',
-                border: 'none',
-                boxShadow: '0 8px 24px rgba(14, 165, 233, 0.4)'
-              }}
-              disabled={isSubmitting || numAmount <= 0}
-            >
-              <Check size={20} />
-              {isSubmitting ? 'Crediting Account...' : `Credit ${numAmount > 0 ? formatINR(numAmount) : ''} to ${selectedAccount?.bankName}`}
-            </button>
+            <div className="pt-2 border-top border-white border-opacity-10 mt-auto flex-shrink-0 pb-safe">
+              <button
+                type="submit"
+                className="btn btn-primary w-100 py-2.5 fw-bold rounded-4 d-flex align-items-center justify-content-center gap-2"
+                style={{
+                  background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)',
+                  border: 'none',
+                  boxShadow: '0 8px 24px rgba(14, 165, 233, 0.4)'
+                }}
+                disabled={isSubmitting || numAmount <= 0}
+              >
+                <Check size={18} />
+                <span>
+                  {isSubmitting
+                    ? 'Crediting Account...'
+                    : `Credit ${numAmount > 0 ? formatINR(numAmount) : ''} to ${selectedAccount?.bankName || 'Account'}`}
+                </span>
+              </button>
+            </div>
           </form>
         )}
       </div>
