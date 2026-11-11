@@ -733,7 +733,7 @@ export const BankActionModal: React.FC<Props> = ({
             </div>
 
             {loadingHistory ? (
-              <div className="p-4 text-center text-dim fs-8">Loading transactions from database...</div>
+              <div className="p-4 text-center text-dim fs-8">Loading transaction records...</div>
             ) : historyList.length === 0 ? (
               <div className="p-4 text-center text-dim fs-8 glass-card">No bank transactions recorded yet.</div>
             ) : (

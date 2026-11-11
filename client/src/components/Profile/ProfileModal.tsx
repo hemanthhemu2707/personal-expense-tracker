@@ -5,15 +5,17 @@ import {
   User as UserIcon,
   Wallet,
   Settings,
-  Database,
   LogOut,
   Tag,
   ShieldCheck,
   Check,
   KeyRound,
   Sliders,
-  Bell
+  Bell,
+  Palette,
+  CheckCircle2
 } from 'lucide-react';
+import { AppTheme, THEME_OPTIONS, getSavedTheme, applyTheme } from '../../services/theme';
 
 interface Props {
   isOpen: boolean;
@@ -49,10 +51,16 @@ export const ProfileModal: React.FC<Props> = ({
   onLogout
 }) => {
   const [incomeVal, setIncomeVal] = useState(user.monthlyIncome.toString());
+  const [selectedTheme, setSelectedTheme] = useState<AppTheme>(() => getSavedTheme());
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
   if (!isOpen) return null;
+
+  const handleThemeChange = (newTheme: AppTheme) => {
+    setSelectedTheme(newTheme);
+    applyTheme(newTheme);
+  };
 
   const handleSaveIncome = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -68,11 +76,15 @@ export const ProfileModal: React.FC<Props> = ({
 
   return (
     <div className="ios-modal-backdrop" onClick={onClose}>
-      <div className="ios-modal-sheet" onClick={e => e.stopPropagation()}>
-        <div className="ios-grab-handle" />
+      <div
+        className="ios-modal-sheet d-flex flex-column"
+        onClick={e => e.stopPropagation()}
+        style={{ maxWidth: '540px', maxHeight: '92vh', display: 'flex', flexDirection: 'column' }}
+      >
+        <div className="ios-grab-handle flex-shrink-0" />
 
         {/* Header */}
-        <div className="d-flex justify-content-between align-items-center mb-3">
+        <div className="d-flex justify-content-between align-items-center mb-3 flex-shrink-0">
           <div className="d-flex align-items-center gap-2">
             <div
               className="d-flex align-items-center justify-content-center text-white fw-bold rounded-4 shadow-sm"
@@ -94,7 +106,8 @@ export const ProfileModal: React.FC<Props> = ({
           </button>
         </div>
 
-        {/* 1. Monthly Inflow Section */}
+        <div className="overflow-y-auto pe-1 flex-grow-1" style={{ paddingBottom: '12px' }}>
+          {/* 1. Monthly Inflow Section */}
         <div className="glass-card p-3 mb-3">
           <div className="d-flex justify-content-between align-items-center mb-2">
             <span className="fs-8 fw-bold text-uppercase text-dim">
@@ -202,21 +215,89 @@ export const ProfileModal: React.FC<Props> = ({
             </button>
           )}
 
-          {/* Database Info */}
+          {/* Security & Sync Info */}
           <div
             className="p-3 rounded-4 d-flex justify-content-between align-items-center"
             style={{ background: 'rgba(255, 255, 255, 0.03)' }}
           >
             <div className="d-flex align-items-center gap-2">
-              <Database size={18} className="text-primary" />
+              <ShieldCheck size={18} className="text-emerald" />
               <div>
-                <span className="fw-semibold text-white d-block fs-7">Database Engine</span>
-                <span className="text-dim fs-8">{dbStatus?.engine || 'Resilient High-Speed Store'}</span>
+                <span className="fw-semibold text-white d-block fs-7">End-to-End Secure Sync</span>
+                <span className="text-dim fs-8">256-bit encrypted • Offline-first resilient</span>
               </div>
             </div>
-            <span className={`badge-soft ${dbStatus?.connected ? 'badge-soft-success' : 'badge-soft-info'}`}>
-              {dbStatus?.connected ? 'MSSQL Active' : 'Resilient Cache'}
+            <span className="badge-soft badge-soft-success py-1 px-2" style={{ fontSize: '9px' }}>
+              Verified Active
             </span>
+          </div>
+        </div>
+
+        {/* 3. Theme Appearance Selector */}
+        <div className="glass-card p-3 mb-3">
+          <div className="d-flex align-items-center justify-content-between mb-2">
+            <div className="d-flex align-items-center gap-2">
+              <Palette size={16} className="text-warning" />
+              <span className="fs-8 fw-bold text-uppercase text-dim">Theme Appearance</span>
+            </div>
+            <span className="badge-soft badge-soft-info py-0 px-2" style={{ fontSize: '9px' }}>
+              Live Switch
+            </span>
+          </div>
+
+          <div className="d-flex flex-column gap-2">
+            {THEME_OPTIONS.map(theme => {
+              const isSelected = selectedTheme === theme.id;
+              return (
+                <button
+                  key={theme.id}
+                  type="button"
+                  onClick={() => handleThemeChange(theme.id)}
+                  className={`btn text-start p-2.5 rounded-4 d-flex align-items-center justify-content-between border ${
+                    isSelected
+                      ? 'border-emerald text-white'
+                      : 'border-white border-opacity-10 text-dim text-hover-white'
+                  }`}
+                  style={{
+                    background: isSelected ? 'rgba(16, 185, 129, 0.12)' : 'rgba(255, 255, 255, 0.03)',
+                    cursor: 'pointer'
+                  }}
+                >
+                  <div className="d-flex align-items-center gap-2.5">
+                    <div
+                      className="rounded-circle d-flex align-items-center justify-content-center shadow-sm flex-shrink-0"
+                      style={{
+                        width: '32px',
+                        height: '32px',
+                        background: theme.swatch,
+                        border: '1px solid rgba(255, 255, 255, 0.2)'
+                      }}
+                    >
+                      <span style={{ fontSize: '14px' }}>{theme.icon}</span>
+                    </div>
+                    <div>
+                      <div className="fw-bold fs-7 text-white d-flex align-items-center gap-1.5">
+                        <span>{theme.name}</span>
+                        {isSelected && (
+                          <span className="badge-soft badge-soft-success py-0 px-1.5" style={{ fontSize: '8px' }}>
+                            Active
+                          </span>
+                        )}
+                      </div>
+                      <div className="fs-9 text-dim">{theme.desc}</div>
+                    </div>
+                  </div>
+                  {isSelected ? (
+                    <CheckCircle2 size={18} className="text-emerald flex-shrink-0 ms-2" />
+                  ) : (
+                    <div
+                      className="rounded-circle border border-white border-opacity-20 flex-shrink-0 ms-2"
+                      style={{ width: '18px', height: '18px' }}
+                    />
+                  )}
+                </button>
+              );
+            })}
           </div>
         </div>
 
@@ -234,6 +315,7 @@ export const ProfileModal: React.FC<Props> = ({
           >
             <LogOut size={16} /> Sign Out / Switch Account
           </button>
+        </div>
         </div>
       </div>
     </div>

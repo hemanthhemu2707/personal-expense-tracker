@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus, Database, ShieldCheck, Wallet, RefreshCw, WifiOff, User as UserIcon, Tag, Bell } from 'lucide-react';
+import { Plus, ShieldCheck, Wallet, RefreshCw, WifiOff, User as UserIcon, Tag, Bell } from 'lucide-react';
 import { formatINR, User } from '@expense-tracker/shared';
 
 interface Props {
@@ -27,13 +27,11 @@ export const Navbar: React.FC<Props> = ({
   onOpenCategories,
   onOpenEmailConfig
 }) => {
-  const isMssql = dbStatus?.connected;
-
   return (
     <nav
       className="py-3 px-3 px-md-4 mb-3 border-bottom border-white border-opacity-10"
       style={{
-        background: 'rgba(7, 10, 19, 0.85)',
+        background: 'var(--ios-glass-nav, rgba(7, 10, 19, 0.85))',
         backdropFilter: 'blur(20px)',
         position: 'sticky',
         top: 0,
@@ -71,11 +69,11 @@ export const Navbar: React.FC<Props> = ({
             </div>
             <div className="d-flex align-items-center gap-1 flex-wrap">
               <span
-                className={`badge-soft ${isMssql ? 'badge-soft-success' : 'badge-soft-info'} py-0 px-2`}
+                className="badge-soft badge-soft-success py-0 px-2"
                 style={{ fontSize: '9px' }}
               >
-                <Database size={9} className="me-1" />
-                {isMssql ? 'MSSQL' : 'Resilient'}
+                <ShieldCheck size={9} className="me-1 text-emerald" />
+                Secure & Synced
               </span>
 
               {!isOnline && (

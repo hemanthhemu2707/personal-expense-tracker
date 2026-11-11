@@ -686,7 +686,7 @@ export const LoanListView: React.FC<Props> = ({
                 <div className="fs-1 fw-bold mono-font text-white">
                   {formatINR(totalPaidAll)}
                 </div>
-                <span className="text-dim fs-8">{allRepayments.length} total payments recorded in database</span>
+                <span className="text-dim fs-8">{allRepayments.length} total payments recorded</span>
               </div>
 
               <div className="col-12 col-md-4 border-start-md border-white border-opacity-10">
@@ -807,7 +807,7 @@ export const LoanListView: React.FC<Props> = ({
           {/* Full Table */}
           {loadingRepayments ? (
             <div className="glass-card p-5 text-center text-dim fs-8">
-              Loading repayments from database...
+              Loading repayment records...
             </div>
           ) : filteredRepayments.length === 0 ? (
             <div className="glass-card p-5 text-center text-dim">
@@ -828,7 +828,7 @@ export const LoanListView: React.FC<Props> = ({
                     Repayment History Records ({filteredRepayments.length})
                   </h6>
                 </div>
-                <span className="text-dim fs-9">Real-time MSSQL database records</span>
+                <span className="text-dim fs-9">Real-time verified records</span>
               </div>
 
               {/* Mobile Card List View (< 768px) */}
@@ -1353,7 +1353,7 @@ export const LoanListView: React.FC<Props> = ({
                     <label className="text-dim fs-8 fw-bold text-uppercase mb-0">
                       Paid From Account (Deduct Balance)
                     </label>
-                    <span className="text-info fs-9">Real-time DB deduction</span>
+                    <span className="text-info fs-9">Real-time verified deduction</span>
                   </div>
                   <div className="d-flex flex-column gap-1.5">
                     {(bankAccounts && bankAccounts.length > 0

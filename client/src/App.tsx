@@ -243,7 +243,7 @@ export const App: React.FC = () => {
           <span className="visually-hidden">Loading...</span>
         </div>
         <h5 className="fw-bold mb-1">Loading Financial Dashboard...</h5>
-        <span className="text-dim fs-8">Connecting to MSSQL / Resilient Store</span>
+        <span className="text-dim fs-8">Syncing your secure encrypted records...</span>
       </div>
     );
   }

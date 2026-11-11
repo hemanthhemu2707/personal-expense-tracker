@@ -361,7 +361,7 @@ export const CategoryManageModal: React.FC<Props> = ({
           <>
             <div className="d-flex justify-content-between align-items-center mb-3">
               <div>
-                <span className="text-dim fs-8">Loan & Debt Types (From Database)</span>
+                <span className="text-dim fs-8">Loan & Debt Facility Types</span>
               </div>
               {!showAddLoanCatForm && (
                 <button

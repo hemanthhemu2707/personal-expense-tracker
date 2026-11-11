@@ -6,6 +6,18 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="theme-color" content="#070a13" />
+    <script>
+      (function() {
+        try {
+          var t = localStorage.getItem('fintracker_theme') || 'midnight';
+          document.documentElement.setAttribute('data-theme', t);
+          document.documentElement.setAttribute('data-bs-theme', t === 'light' ? 'light' : 'dark');
+          var colors = { midnight: '#070a13', oled: '#000000', slate: '#0b1120', light: '#f8fafc' };
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta && colors[t]) meta.setAttribute('content', colors[t]);
+        } catch (e) {}
+      })();
+    </script>
     <meta name="description" content="Production-ready Personal Daily Expense Manager and Debt Tracker" />
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%2310b981'><path d='M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 14h-2v-2h2v2zm0-4h-2V7h2v5z'/></svg>" />
     <link rel="manifest" href="/manifest.json" />
