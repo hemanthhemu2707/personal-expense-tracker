@@ -12,7 +12,6 @@ export interface AuthenticatedRequest extends Request {
 export function authMiddleware(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
 
-  // Zero-friction mode: If token is provided, verify it; otherwise default to admin user (Id: 1)
   if (authHeader && authHeader.startsWith('Bearer ')) {
     const token = authHeader.substring(7);
     try {
@@ -20,13 +19,9 @@ export function authMiddleware(req: AuthenticatedRequest, res: Response, next: N
       req.user = decoded;
       return next();
     } catch (err) {
-      // If token expired/invalid, fallback to default admin user for frictionless experience
-      req.user = { id: 1, email: 'admin@expensetracker.local' };
-      return next();
+      return res.status(401).json({ error: 'Session expired or invalid token. Please sign in.' });
     }
   }
 
-  // Frictionless local single-user default
-  req.user = { id: 1, email: 'admin@expensetracker.local' };
-  next();
+  return res.status(401).json({ error: 'Authentication required. Please sign in.' });
 }

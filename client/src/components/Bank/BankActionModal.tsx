@@ -15,7 +15,9 @@ import {
   AlertCircle,
   Clock,
   History,
-  Trash2
+  Trash2,
+  Plus,
+  Wallet
 } from 'lucide-react';
 import { api } from '../../services/api';
 import confetti from 'canvas-confetti';
@@ -24,7 +26,7 @@ interface Props {
   isOpen: boolean;
   onClose: () => void;
   bankAccounts?: BankAccount[];
-  initialTab?: 'transfer' | 'credit' | 'reconcile' | 'history';
+  initialTab?: 'transfer' | 'credit' | 'reconcile' | 'history' | 'add';
   defaultBankId?: number;
   onSuccess: () => void;
 }
@@ -49,7 +51,16 @@ export const BankActionModal: React.FC<Props> = ({
   defaultBankId,
   onSuccess
 }) => {
-  const [activeTab, setActiveTab] = useState<'transfer' | 'credit' | 'reconcile' | 'history'>(initialTab);
+  const [activeTab, setActiveTab] = useState<'transfer' | 'credit' | 'reconcile' | 'history' | 'add'>(
+    initialTab || (bankAccounts.length === 0 ? 'add' : 'transfer')
+  );
+
+  // New Account Creation State
+  const [newBankName, setNewBankName] = useState('');
+  const [newAccountType, setNewAccountType] = useState('Savings Account');
+  const [newOpeningBalance, setNewOpeningBalance] = useState('');
+  const [newAccountNumber, setNewAccountNumber] = useState('');
+  const [newIsSalary, setNewIsSalary] = useState(false);
 
   // Transfer State
   const [transferFromId, setTransferFromId] = useState<number>(() => defaultBankId || bankAccounts[0]?.id || 0);
@@ -86,6 +97,11 @@ export const BankActionModal: React.FC<Props> = ({
   useEffect(() => {
     if (isOpen) {
       setActiveTab(initialTab);
+      if (initialTab) {
+        setActiveTab(initialTab);
+      } else if (bankAccounts.length === 0) {
+        setActiveTab('add');
+      }
       if (defaultBankId) {
         setTransferFromId(defaultBankId);
         setCreditBankId(defaultBankId);
@@ -98,6 +114,10 @@ export const BankActionModal: React.FC<Props> = ({
       setTransferAmount('');
       setCreditAmount('');
       setReconcileTargetBal('');
+      setNewBankName('');
+      setNewOpeningBalance('');
+      setNewAccountNumber('');
+      setNewIsSalary(bankAccounts.length === 0);
       setResultMessage(null);
     }
   }, [isOpen, initialTab, defaultBankId, bankAccounts]);
@@ -236,6 +256,41 @@ export const BankActionModal: React.FC<Props> = ({
     }
   };
 
+  // 4. Handle Create New Account Submit
+  const handleCreateAccountSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newBankName.trim()) {
+      alert('Please enter an account / bank name');
+      return;
+    }
+
+    setIsSubmitting(true);
+    try {
+      const res = await api.createBankAccount({
+        bankName: newBankName.trim(),
+        accountType: newAccountType,
+        currentBalance: parseFloat(newOpeningBalance) || 0,
+        isPrimarySalary: newIsSalary,
+        accountNumberMasked: newAccountNumber.trim() ? `•••${newAccountNumber.trim().slice(-4)}` : undefined
+      });
+
+      setResultMessage(`Account "${res.bankName}" added successfully!`);
+      onSuccess();
+      try { confetti({ particleCount: 45, spread: 70, origin: { y: 0.6 } }); } catch (err) {}
+      setNewBankName('');
+      setNewOpeningBalance('');
+      setNewAccountNumber('');
+      setTimeout(() => {
+        setResultMessage(null);
+        onClose();
+      }, 1200);
+    } catch (err: any) {
+      alert(err.message || 'Failed to create account');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   return (
     <div className="ios-modal-backdrop" onClick={onClose}>
       <div
@@ -277,34 +332,41 @@ export const BankActionModal: React.FC<Props> = ({
         )}
 
         {/* 4 Navigation Tabs */}
-        <div className="ios-segmented-control mb-2.5 flex-shrink-0">
+        <div className="ios-segmented-control mb-2.5 flex-shrink-0" style={{ overflowX: 'auto' }}>
           <button
             type="button"
-            className={`ios-segment-btn ${activeTab === 'transfer' ? 'active' : ''}`}
+            className={`ios-segment-btn text-nowrap ${activeTab === 'transfer' ? 'active' : ''}`}
             onClick={() => setActiveTab('transfer')}
           >
-            <ArrowLeftRight size={13} className="me-1" /> Transfer
+            <ArrowLeftRight size={13} className="me-1 flex-shrink-0" /> Transfer
           </button>
           <button
             type="button"
-            className={`ios-segment-btn ${activeTab === 'credit' ? 'active' : ''}`}
+            className={`ios-segment-btn text-nowrap ${activeTab === 'credit' ? 'active' : ''}`}
             onClick={() => setActiveTab('credit')}
           >
-            <ArrowDownLeft size={13} className="me-1" /> Credit
+            <ArrowDownLeft size={13} className="me-1 flex-shrink-0" /> Inflow
           </button>
           <button
             type="button"
-            className={`ios-segment-btn ${activeTab === 'reconcile' ? 'active' : ''}`}
+            className={`ios-segment-btn text-nowrap ${activeTab === 'reconcile' ? 'active' : ''}`}
             onClick={() => setActiveTab('reconcile')}
           >
-            <Sliders size={13} className="me-1" /> Reconcile
+            <Sliders size={13} className="me-1 flex-shrink-0" /> Reconcile
           </button>
           <button
             type="button"
-            className={`ios-segment-btn ${activeTab === 'history' ? 'active' : ''}`}
+            className={`ios-segment-btn text-nowrap ${activeTab === 'add' ? 'active' : ''}`}
+            onClick={() => setActiveTab('add')}
+          >
+            <Plus size={13} className="me-1 flex-shrink-0 text-emerald" /> + Account
+          </button>
+          <button
+            type="button"
+            className={`ios-segment-btn text-nowrap ${activeTab === 'history' ? 'active' : ''}`}
             onClick={() => setActiveTab('history')}
           >
-            <History size={13} className="me-1" /> History
+            <History size={13} className="me-1 flex-shrink-0" /> History
           </button>
         </div>
 

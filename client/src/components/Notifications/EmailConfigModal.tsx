@@ -407,7 +407,7 @@ export const EmailConfigModal: React.FC<Props> = ({ isOpen, onClose, user }) => 
                   <span className="fs-6">📅</span>
                   <div>
                     <span className="fw-bold text-white fs-7 d-block">EMI & Debt Due Date Reminders</span>
-                    <span className="text-dim fs-8">Advance auto-debit alerts for HDFC, Cards & Gold loans</span>
+                    <span className="text-dim fs-8">Advance auto-debit alerts for bank loans, cards & debts</span>
                   </div>
                 </div>
                 <div className="form-check form-switch m-0">

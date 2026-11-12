@@ -136,7 +136,8 @@ export const AddLoanModal: React.FC<Props> = ({
         onClick={e => e.stopPropagation()}
         style={{
           maxWidth: '560px',
-          maxHeight: '92vh',
+          maxHeight: 'min(90vh, 740px)',
+          height: 'auto',
           display: 'flex',
           flexDirection: 'column'
         }}
@@ -200,8 +201,8 @@ export const AddLoanModal: React.FC<Props> = ({
         )}
 
         {/* Scrollable Form Body */}
-        <form onSubmit={handleSubmit} className="d-flex flex-column flex-grow-1 overflow-hidden">
-          <div className="overflow-y-auto pe-1 flex-grow-1 d-flex flex-column gap-2" style={{ paddingBottom: '12px' }}>
+        <form onSubmit={handleSubmit} className="d-flex flex-column flex-grow-1 overflow-hidden" style={{ minHeight: 0 }}>
+          <div className="overflow-y-auto pe-1 flex-grow-1 d-flex flex-column gap-2" style={{ minHeight: 0, paddingBottom: '16px' }}>
             
             {/* 1. Facility Name or Borrower Name */}
             {direction === 'BORROWED' ? (
@@ -487,55 +488,54 @@ export const AddLoanModal: React.FC<Props> = ({
 
                 {deductFromAccount && (
                   <>
-                    <div className="d-flex flex-column gap-1.5 mb-1.5">
-                      {(bankAccounts && bankAccounts.length > 0
-                        ? bankAccounts
-                        : [
-                            { id: 2, bankName: 'HDFC Bank', currentBalance: 4841.58, accountType: 'Salary Account' },
-                            { id: 1, bankName: 'Canara Bank', currentBalance: 865.95, accountType: 'Savings Account' },
-                            { id: 3, bankName: 'Cash in Hand', currentBalance: 0, accountType: 'Cash Wallet' }
-                          ]
-                      ).map(acc => {
-                        const isSelected = selectedBankId === acc.id;
-                        const numP = parseFloat(originalPrincipal) || 0;
-                        const balAfter = Math.round((Number(acc.currentBalance) - numP) * 100) / 100;
-                        const isCash = acc.accountType?.toLowerCase().includes('cash') || acc.bankName.toLowerCase().includes('cash');
+                    {bankAccounts && bankAccounts.length > 0 ? (
+                      <div className="d-flex flex-column gap-1.5 mb-1.5">
+                        {bankAccounts.map(acc => {
+                          const isSelected = selectedBankId === acc.id;
+                          const numP = parseFloat(originalPrincipal) || 0;
+                          const balAfter = Math.round((Number(acc.currentBalance) - numP) * 100) / 100;
+                          const isCash = acc.accountType?.toLowerCase().includes('cash') || acc.bankName.toLowerCase().includes('cash');
 
-                        return (
-                          <div
-                            key={acc.id}
-                            className={`p-2 rounded-3 d-flex align-items-center justify-content-between cursor-pointer border ${
-                              isSelected
-                                ? 'border-emerald bg-emerald bg-opacity-10 text-white'
-                                : 'border-white border-opacity-10 text-dim text-hover-white'
-                            }`}
-                            style={{
-                              background: isSelected ? 'rgba(16, 185, 129, 0.12)' : 'rgba(255, 255, 255, 0.03)',
-                              cursor: 'pointer'
-                            }}
-                            onClick={() => setSelectedBankId(acc.id)}
-                          >
-                            <div className="d-flex align-items-center gap-2">
-                              {isCash ? <Wallet size={14} className="text-warning" /> : <Building2 size={14} className="text-info" />}
-                              <div>
-                                <div className="fw-semibold fs-8 text-white">{acc.bankName}</div>
-                                <div className="fs-9 text-dim">{acc.accountType || 'Bank Account'}</div>
-                              </div>
-                            </div>
-                            <div className="text-end">
-                              <div className="mono-font fw-bold fs-8 text-white">
-                                {formatINR(acc.currentBalance)}
-                              </div>
-                              {isSelected && numP > 0 && (
-                                <div className={`fs-9 mono-font ${balAfter < 0 ? 'text-danger fw-bold' : 'text-emerald'}`}>
-                                  Rem: {formatINR(balAfter)}
+                          return (
+                            <div
+                              key={acc.id}
+                              className={`p-2 rounded-3 d-flex align-items-center justify-content-between cursor-pointer border ${
+                                isSelected
+                                  ? 'border-emerald bg-emerald bg-opacity-10 text-white'
+                                  : 'border-white border-opacity-10 text-dim text-hover-white'
+                              }`}
+                              style={{
+                                background: isSelected ? 'rgba(16, 185, 129, 0.12)' : 'rgba(255, 255, 255, 0.03)',
+                                cursor: 'pointer'
+                              }}
+                              onClick={() => setSelectedBankId(acc.id)}
+                            >
+                              <div className="d-flex align-items-center gap-2">
+                                {isCash ? <Wallet size={14} className="text-warning" /> : <Building2 size={14} className="text-info" />}
+                                <div>
+                                  <div className="fw-semibold fs-8 text-white">{acc.bankName}</div>
+                                  <div className="fs-9 text-dim">{acc.accountType || 'Bank Account'}</div>
                                 </div>
-                              )}
+                              </div>
+                              <div className="text-end">
+                                <div className="mono-font fw-bold fs-8 text-white">
+                                  {formatINR(acc.currentBalance)}
+                                </div>
+                                {isSelected && numP > 0 && (
+                                  <div className={`fs-9 mono-font ${balAfter < 0 ? 'text-danger fw-bold' : 'text-emerald'}`}>
+                                    Rem: {formatINR(balAfter)}
+                                  </div>
+                                )}
+                              </div>
                             </div>
-                          </div>
-                        );
-                      })}
-                    </div>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="p-2.5 rounded-3 text-center border border-white border-opacity-10 text-dim fs-8 mb-2" style={{ background: 'rgba(255, 255, 255, 0.02)' }}>
+                        No bank or cash accounts linked yet. Add an account from Liquid Accounts to enable automated balance deduction.
+                      </div>
+                    )}
                   </>
                 )}
               </div>

@@ -27,15 +27,122 @@ export async function getBankAccounts(req: AuthenticatedRequest, res: Response) 
           WHERE UserId = @UserId
           ORDER BY IsPrimarySalary DESC, Id ASC
         `);
-      if (result.recordset && result.recordset.length > 0) {
-        return res.json(result.recordset);
-      }
+      return res.json(result.recordset || []);
     } catch (err: any) {
       console.error('getBankAccounts DB error:', err.message);
     }
   }
 
-  return res.json(fallbackStore.bankAccounts || []);
+  return res.json((fallbackStore.bankAccounts || []).filter(b => b.userId === userId));
+}
+
+// Create / Add New Bank Account or Cash Wallet
+export async function createBankAccount(req: AuthenticatedRequest, res: Response) {
+  const userId = req.user?.id || 1;
+  const { bankName, accountType, currentBalance, isPrimarySalary, accountNumberMasked } = req.body;
+
+  if (!bankName || !bankName.trim()) {
+    return res.status(400).json({ error: 'Account / Bank name is required' });
+  }
+
+  const numBal = parseFloat(currentBalance) || 0;
+  const accType = (accountType || 'Savings Account').trim();
+  const masked = (accountNumberMasked || '').trim() || undefined;
+  const isSalary = Boolean(isPrimarySalary);
+  const pool = getPool();
+
+  if (pool) {
+    try {
+      if (isSalary) {
+        // Demote previous primary salary accounts for this user
+        await pool.request()
+          .input('UserId', sql.Int, userId)
+          .query('UPDATE BankAccounts SET IsPrimarySalary = 0 WHERE UserId = @UserId');
+      }
+
+      const result = await pool.request()
+        .input('UserId', sql.Int, userId)
+        .input('BankName', sql.NVarChar(100), bankName.trim())
+        .input('AccountType', sql.NVarChar(50), accType)
+        .input('CurrentBalance', sql.Decimal(18, 2), numBal)
+        .input('IsPrimarySalary', sql.Bit, isSalary ? 1 : 0)
+        .input('AccountNumberMasked', sql.NVarChar(30), masked || null)
+        .query(`
+          INSERT INTO BankAccounts (UserId, BankName, AccountType, CurrentBalance, IsPrimarySalary, AccountNumberMasked, LastUpdated)
+          OUTPUT 
+            INSERTED.Id AS id,
+            INSERTED.UserId AS userId,
+            INSERTED.BankName AS bankName,
+            INSERTED.AccountType AS accountType,
+            CAST(INSERTED.CurrentBalance AS FLOAT) AS currentBalance,
+            INSERTED.IsPrimarySalary AS isPrimarySalary,
+            INSERTED.AccountNumberMasked AS accountNumberMasked,
+            CONVERT(VARCHAR(10), INSERTED.LastUpdated, 120) AS lastUpdated
+          VALUES (@UserId, @BankName, @AccountType, @CurrentBalance, @IsPrimarySalary, @AccountNumberMasked, CAST(GETDATE() AS DATE))
+        `);
+
+      if (result.recordset.length > 0) {
+        return res.status(201).json(result.recordset[0]);
+      }
+    } catch (err: any) {
+      console.error('createBankAccount DB error:', err.message);
+    }
+  }
+
+  // Fallback store
+  const newId = (fallbackStore.bankAccounts.length > 0
+    ? Math.max(...fallbackStore.bankAccounts.map(b => b.id)) + 1
+    : 1);
+
+  if (isSalary) {
+    fallbackStore.bankAccounts.forEach(b => {
+      if (b.userId === userId) b.isPrimarySalary = false;
+    });
+  }
+
+  const newAccount: BankAccount = {
+    id: newId,
+    userId,
+    bankName: bankName.trim(),
+    accountType: accType,
+    currentBalance: numBal,
+    isPrimarySalary: isSalary,
+    accountNumberMasked: masked,
+    lastUpdated: new Date().toISOString().split('T')[0]
+  };
+
+  fallbackStore.bankAccounts.push(newAccount);
+  return res.status(201).json(newAccount);
+}
+
+// Delete Bank Account
+export async function deleteBankAccount(req: AuthenticatedRequest, res: Response) {
+  const userId = req.user?.id || 1;
+  const accountId = parseInt(req.params.id, 10);
+  if (isNaN(accountId)) {
+    return res.status(400).json({ error: 'Valid bank account ID is required' });
+  }
+
+  const pool = getPool();
+  if (pool) {
+    try {
+      await pool.request()
+        .input('Id', sql.Int, accountId)
+        .input('UserId', sql.Int, userId)
+        .query('DELETE FROM BankAccounts WHERE Id = @Id AND UserId = @UserId');
+      return res.json({ success: true, message: 'Bank account deleted successfully' });
+    } catch (err: any) {
+      console.error('deleteBankAccount DB error:', err.message);
+      return res.status(500).json({ error: err.message });
+    }
+  }
+
+  // Fallback store
+  const idx = fallbackStore.bankAccounts.findIndex(b => b.id === accountId && b.userId === userId);
+  if (idx !== -1) {
+    fallbackStore.bankAccounts.splice(idx, 1);
+  }
+  return res.json({ success: true, message: 'Bank account deleted successfully' });
 }
 
 // Credit money / Inflow / Refund to Bank Account
@@ -397,7 +504,7 @@ export async function getBankTransactions(req: AuthenticatedRequest, res: Respon
     }
   }
 
-  return res.json(fallbackStore.bankTransactions || []);
+  return res.json((fallbackStore.bankTransactions || []).filter(t => t.userId === userId));
 }
 
 // Delete / Reverse Bank Transaction

@@ -76,27 +76,36 @@ export const AnalyticsView: React.FC<Props> = ({
     .filter(l => l.isEmiActive !== false)
     .reduce((sum, l) => sum + Number(l.monthlyEMI || 0), 0);
 
-  // Approximate Monthly Interest Calculations:
-  // HDFC Personal: ~₹6,068
-  // Education Loan: ~₹1,596
-  // Gold Loan: ~₹750
-  // Cards & Friends: ₹0
-  const estimatedMonthlyInterest = 6068 + 1596 + 750; // ₹8,414
+  // Dynamic Monthly Interest Calculations based strictly on user's actual loans
+  const loanInterestBreakdown = borrowedLoans.map(l => {
+    const rate = Number(l.interestRateAnnual || 0);
+    const out = Number(l.currentOutstanding || 0);
+    const monthlyInt = rate > 0 ? Math.round((out * (rate / 1200)) * 100) / 100 : 0;
+    return {
+      id: l.id,
+      name: l.loanName,
+      rate,
+      outstanding: out,
+      monthlyInterest: monthlyInt
+    };
+  });
+  const estimatedMonthlyInterest = loanInterestBreakdown.reduce((sum, l) => sum + l.monthlyInterest, 0);
   const estimatedMonthlyPrincipal = Math.max(0, totalEmiCommitment - estimatedMonthlyInterest);
 
-  // Financial Freedom Projections based on ₹700 daily cap
-  const dailyCap = metrics.customDailyTarget || 700;
-  const monthlyVariableBudget = dailyCap * 30; // ₹21,000
-  const monthlyInflow = metrics.monthlyIncome || 98000;
+  // Financial Freedom Projections based on user's daily budget targets
+  const dailyCap = metrics.customDailyTarget || (metrics.dailyTarget > 0 ? metrics.dailyTarget : 500);
+  const monthlyVariableBudget = dailyCap * 30;
+  const monthlyInflow = metrics.monthlyIncome || 0;
   const monthlyProjectedSurplus = Math.max(0, monthlyInflow - totalEmiCommitment - monthlyVariableBudget);
 
-  // Closed Debts History
-  const closedDebts = [
-    { name: 'Ayya', amount: 10000, date: 'Closed' },
-    { name: 'Tanu', amount: 10000, date: 'Closed' },
-    { name: 'Shravan', amount: 10000, date: 'Closed' },
-    { name: 'Additional Personal Loan', amount: 70000, date: 'Settled & Excluded' }
-  ];
+  // Closed Debts History strictly from user's fully repaid loans
+  const closedDebts = loans
+    .filter(l => Number(l.currentOutstanding) === 0 && Number(l.originalPrincipal) > 0)
+    .map(l => ({
+      name: l.loanName,
+      amount: Number(l.originalPrincipal),
+      date: 'Fully Paid & Cleared'
+    }));
   const totalEliminated = closedDebts.reduce((sum, d) => sum + d.amount, 0);
 
   return (
@@ -261,14 +270,16 @@ export const AnalyticsView: React.FC<Props> = ({
                 <span className="fs-6 fw-bold mono-font text-white">{formatINR(bankLoansTotal)}</span>
               </div>
               <div className="text-dim fs-8 border-top border-secondary border-opacity-25 pt-2">
-                <div className="d-flex justify-content-between mb-1">
-                  <span>1. HDFC Personal Loan (~13.07%):</span>
-                  <span className="text-white mono-font">₹5,57,145.00</span>
-                </div>
-                <div className="d-flex justify-content-between">
-                  <span>2. Education Loan (10.25%, till 2032):</span>
-                  <span className="text-white mono-font">₹1,86,792.59</span>
-                </div>
+                {bankLoans.length > 0 ? (
+                  bankLoans.map((b, idx) => (
+                    <div key={b.id} className="d-flex justify-content-between mb-1">
+                      <span>{idx + 1}. {b.loanName} ({b.interestRateAnnual}%):</span>
+                      <span className="text-white mono-font">{formatINR(b.currentOutstanding)}</span>
+                    </div>
+                  ))
+                ) : (
+                  <div className="text-dim fs-9">No active bank loans</div>
+                )}
               </div>
             </div>
           </div>
@@ -368,7 +379,7 @@ export const AnalyticsView: React.FC<Props> = ({
               <span className="text-dim fs-8">Breakdown of where your monthly ₹26,775 debt payments go</span>
             </div>
           </div>
-          <span className="badge-soft badge-soft-warning mono-font">~₹8,414/mo Interest</span>
+          <span className="badge-soft badge-soft-warning mono-font">~{formatINR(estimatedMonthlyInterest)}/mo Interest</span>
         </div>
 
         <div className="row g-3 mb-3">
@@ -378,22 +389,18 @@ export const AnalyticsView: React.FC<Props> = ({
               <div className="fs-3 fw-bold mono-font text-danger mb-1">{formatINR(estimatedMonthlyInterest)}</div>
               <span className="text-dim fs-8">Money paid purely to service interest every month:</span>
               <div className="text-dim fs-8 mt-2">
-                <div className="d-flex justify-content-between py-1 border-bottom border-secondary border-opacity-10">
-                  <span>HDFC Personal Loan (13.07%):</span>
-                  <span className="text-danger mono-font fw-bold">~₹6,068 / month</span>
-                </div>
-                <div className="d-flex justify-content-between py-1 border-bottom border-secondary border-opacity-10">
-                  <span>Education Loan (10.25%):</span>
-                  <span className="text-danger mono-font fw-bold">~₹1,596 / month</span>
-                </div>
-                <div className="d-flex justify-content-between py-1 border-bottom border-secondary border-opacity-10">
-                  <span>Gold Loan (~9.0%):</span>
-                  <span className="text-danger mono-font fw-bold">~₹750 / month</span>
-                </div>
-                <div className="d-flex justify-content-between py-1">
-                  <span>Friends & Personal (0%):</span>
-                  <span className="text-success mono-font fw-bold">₹0 (Zero Interest)</span>
-                </div>
+                {loanInterestBreakdown.length > 0 ? (
+                  loanInterestBreakdown.map(l => (
+                    <div key={l.id} className="d-flex justify-content-between py-1 border-bottom border-secondary border-opacity-10">
+                      <span>{l.name} ({l.rate}%):</span>
+                      <span className={`${l.monthlyInterest > 0 ? 'text-danger' : 'text-success'} mono-font fw-bold`}>
+                        {l.monthlyInterest > 0 ? `~${formatINR(l.monthlyInterest)} / mo` : '₹0 (Zero Interest)'}
+                      </span>
+                    </div>
+                  ))
+                ) : (
+                  <div className="text-dim fs-9">No active borrowing or interest liabilities</div>
+                )}
               </div>
             </div>
           </div>
@@ -402,7 +409,7 @@ export const AnalyticsView: React.FC<Props> = ({
             <div className="p-3 rounded-4" style={{ background: 'rgba(48, 209, 88, 0.08)', border: '1px solid rgba(48, 209, 88, 0.25)' }}>
               <div className="text-dim fs-8 text-uppercase fw-bold mb-1">Monthly Principal Reduction</div>
               <div className="fs-3 fw-bold mono-font text-emerald mb-1">{formatINR(estimatedMonthlyPrincipal)}</div>
-              <span className="text-dim fs-8">Direct reduction of your ₹9.56 Lakh debt balance every month:</span>
+              <span className="text-dim fs-8">Direct reduction of your {formatINR(totalDebt)} debt balance every month:</span>
               <div className="text-dim fs-8 mt-2">
                 <div className="d-flex justify-content-between py-1 border-bottom border-secondary border-opacity-10">
                   <span>Total Monthly Debt Outflow:</span>
@@ -442,7 +449,7 @@ export const AnalyticsView: React.FC<Props> = ({
             <div className="p-3 rounded-3" style={{ background: 'rgba(255, 255, 255, 0.04)' }}>
               <span className="text-dim fs-8 d-block mb-1">Monthly Inflow</span>
               <span className="fs-5 fw-bold mono-font text-white">{formatINR(monthlyInflow)}</span>
-              <span className="text-dim fs-8 d-block mt-1">Salary credited on 2nd</span>
+              <span className="text-dim fs-8 d-block mt-1">Configured monthly income</span>
             </div>
           </div>
 
@@ -489,8 +496,13 @@ export const AnalyticsView: React.FC<Props> = ({
           </span>
         </div>
 
-        <div className="row g-2">
-          {closedDebts.map((item, idx) => (
+        {closedDebts.length === 0 ? (
+          <div className="text-dim fs-8 p-3 text-center border border-white border-opacity-10 rounded-3" style={{ background: 'rgba(255, 255, 255, 0.02)' }}>
+            No closed loans yet. As you pay off loans to zero balance, your milestones will be commemorated here!
+          </div>
+        ) : (
+          <div className="row g-2">
+            {closedDebts.map((item, idx) => (
             <div key={idx} className="col-12 col-md-6 col-lg-3">
               <div
                 className="p-3 rounded-3 d-flex align-items-center justify-content-between"
@@ -514,8 +526,9 @@ export const AnalyticsView: React.FC<Props> = ({
                 </div>
               </div>
             </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* 6. SPENDING CHARTS & CATEGORY DISTRIBUTION */}

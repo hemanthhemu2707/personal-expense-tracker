@@ -28,7 +28,7 @@ interface Props {
   onUpdateIncome: (newIncome: number) => Promise<void>;
   onOpenBudgetConfig?: () => void;
   onOpenCreditMoney?: (bankId?: number) => void;
-  onOpenBankAction?: (tab?: 'transfer' | 'credit' | 'reconcile' | 'history', bankId?: number) => void;
+  onOpenBankAction?: (tab?: 'transfer' | 'credit' | 'reconcile' | 'history' | 'add', bankId?: number) => void;
 }
 
 export const getOrdinalSuffix = (day: number) => {
@@ -176,10 +176,54 @@ export const MetricsGrid: React.FC<Props> = ({
               <Sliders size={13} className="flex-shrink-0" />
               <span>Reconcile</span>
             </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-success rounded-4 py-1.5 px-2.5 fs-8 fw-semibold d-flex align-items-center justify-content-center gap-1.5 flex-fill text-nowrap"
+              onClick={() => onOpenBankAction('add')}
+              title="Add a new bank account or cash wallet"
+            >
+              <Plus size={13} className="flex-shrink-0" />
+              <span>+ Account</span>
+            </button>
           </div>
         )}
 
-        <div className="row g-2.5">
+        {accounts.length === 0 ? (
+          <div
+            className="p-3.5 rounded-4 text-center d-flex flex-column align-items-center justify-content-center"
+            style={{
+              background: 'rgba(255, 255, 255, 0.03)',
+              border: '1px dashed rgba(255, 255, 255, 0.15)'
+            }}
+          >
+            <div
+              className="rounded-circle d-flex align-items-center justify-content-center mb-2"
+              style={{ width: '42px', height: '42px', background: 'rgba(14, 165, 233, 0.15)', color: '#38bdf8' }}
+            >
+              <Building2 size={20} />
+            </div>
+            <h6 className="text-white fw-bold mb-1 fs-7">No Liquid Accounts Linked Yet</h6>
+            <p className="text-dim fs-8 mb-3" style={{ maxWidth: '380px' }}>
+              Add your bank accounts, savings, or cash wallet to track liquid balances and automatic loan deductions.
+            </p>
+            {onOpenBankAction && (
+              <button
+                type="button"
+                className="btn btn-sm btn-primary rounded-4 px-3 py-1.5 fw-bold d-flex align-items-center gap-1.5 fs-8 text-nowrap"
+                style={{
+                  background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)',
+                  border: 'none',
+                  boxShadow: '0 4px 14px rgba(14, 165, 233, 0.4)'
+                }}
+                onClick={() => onOpenBankAction('add')}
+              >
+                <Plus size={14} />
+                <span>+ Add Bank Account / Cash Wallet</span>
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="row g-2.5">
           {accounts.map(acc => {
             const isCash = acc.accountType?.toLowerCase().includes('cash') || acc.bankName.toLowerCase().includes('cash');
 
@@ -302,6 +346,7 @@ export const MetricsGrid: React.FC<Props> = ({
           );
         })}
         </div>
+      )}
       </div>
 
       {/* Primary 4 Metric Highlights */}

@@ -15,12 +15,12 @@ import {
 export async function getDashboardData(req: AuthenticatedRequest, res: Response) {
   const userId = req.user?.id || 1;
 
-  let monthlyIncome = 98000.0;
+  let monthlyIncome = 0.0;
   let salaryDay = 1;
   let dailyBudgetMode: 'dynamic' | 'custom' = 'dynamic';
   let customDailyTarget = 0;
   let targetSavings = 0;
-  let userEmail = 'admin@expensetracker.local';
+  let userEmail = req.user?.email || 'user@expensetracker.local';
   let userCreatedAt = new Date().toISOString();
   let expenses: Expense[] = [];
   let loans: Loan[] = [];
@@ -42,22 +42,47 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
                 UserId AS id, Email, DisplayName,
                 CAST(MonthlyIncome AS FLOAT) AS MonthlyIncome,
                 UpdatedAt AS CreatedAt,
-                ISNULL(SalaryDay, 2) AS SalaryDay,
+                ISNULL(SalaryDay, 1) AS SalaryDay,
                 ISNULL(DailyBudgetMode, 'dynamic') AS DailyBudgetMode,
-                CAST(ISNULL(CustomDailyTarget, 700) AS FLOAT) AS CustomDailyTarget,
-                CAST(ISNULL(TargetSavings, 20000) AS FLOAT) AS TargetSavings
+                CAST(ISNULL(CustomDailyTarget, 0) AS FLOAT) AS CustomDailyTarget,
+                CAST(ISNULL(TargetSavings, 0) AS FLOAT) AS TargetSavings
               FROM UserSettings 
               WHERE UserId = @UserId
             `);
           if (userRes.recordset.length > 0) {
             const row = userRes.recordset[0];
-            monthlyIncome = row.MonthlyIncome;
-            salaryDay = Number(row.SalaryDay || 2);
+            monthlyIncome = Number(row.MonthlyIncome || 0);
+            salaryDay = Number(row.SalaryDay || 1);
             dailyBudgetMode = row.DailyBudgetMode || 'dynamic';
-            customDailyTarget = Number(row.CustomDailyTarget || 700);
-            targetSavings = Number(row.TargetSavings || 20000);
+            customDailyTarget = Number(row.CustomDailyTarget || 0);
+            targetSavings = Number(row.TargetSavings || 0);
             userEmail = row.Email;
             userCreatedAt = row.CreatedAt;
+          } else {
+            // If UserSettings does not have this user yet, fetch from Users table
+            const fallbackUserRes = await pool.request()
+              .input('UserId', sql.Int, userId)
+              .query('SELECT Id, Email, CAST(MonthlyIncome AS FLOAT) AS MonthlyIncome, CreatedAt FROM Users WHERE Id = @UserId');
+            if (fallbackUserRes.recordset.length > 0) {
+              const uRow = fallbackUserRes.recordset[0];
+              userEmail = uRow.Email;
+              monthlyIncome = Number(uRow.MonthlyIncome || 0);
+              userCreatedAt = uRow.CreatedAt;
+              try {
+                await pool.request()
+                  .input('UserId', sql.Int, userId)
+                  .input('Email', sql.NVarChar, userEmail)
+                  .input('DisplayName', sql.NVarChar, userEmail.split('@')[0])
+                  .input('MonthlyIncome', sql.Decimal(18, 2), monthlyIncome)
+                  .query(`
+                    IF NOT EXISTS (SELECT 1 FROM UserSettings WHERE UserId = @UserId)
+                    BEGIN
+                      INSERT INTO UserSettings (UserId, Email, DisplayName, MonthlyIncome, SalaryDay, DailyBudgetMode, CustomDailyTarget, TargetSavings, UpdatedAt)
+                      VALUES (@UserId, @Email, @DisplayName, @MonthlyIncome, 1, 'dynamic', 0, 0, SYSUTCDATETIME())
+                    END
+                  `);
+              } catch (e) {}
+            }
           }
         } catch (uErr: any) {
           console.warn('UserSettings query warning:', uErr.message);
@@ -162,10 +187,7 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
               WHERE UserId = @UserId
               ORDER BY IsPrimarySalary DESC, Id ASC
             `);
-          dbBankAccounts = bankRes.recordset;
-          if (dbBankAccounts && dbBankAccounts.length > 0) {
-            fallbackStore.bankAccounts = dbBankAccounts;
-          }
+          dbBankAccounts = bankRes.recordset || [];
         } catch (e) {}
       }
     } catch (err: any) {
@@ -246,7 +268,9 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
   );
 
   // Bank Accounts & Total Liquid Cash
-  const bankAccounts = (dbBankAccounts && dbBankAccounts.length > 0) ? dbBankAccounts : (fallbackStore.bankAccounts || []);
+  const bankAccounts = isDbActive()
+    ? (dbBankAccounts || [])
+    : (fallbackStore.bankAccounts || []).filter(b => b.userId === userId);
   const totalLiquidCash = bankAccounts.reduce((sum, b) => sum + Number(b.currentBalance || 0), 0);
   metrics.totalLiquidCash = totalLiquidCash;
 

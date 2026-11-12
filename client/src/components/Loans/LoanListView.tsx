@@ -48,6 +48,7 @@ interface Props {
   bankAccounts?: BankAccount[];
   loanCategories?: LoanCategory[];
   onOpenCategoryManager?: () => void;
+  monthlyIncome?: number;
   onRefresh: () => void;
 }
 
@@ -63,9 +64,10 @@ const getOrdinalSuffix = (day: number) => {
 
 export const LoanListView: React.FC<Props> = ({
   loans,
-  bankAccounts,
-  loanCategories,
+  bankAccounts = [],
+  loanCategories = [],
   onOpenCategoryManager,
+  monthlyIncome = 0,
   onRefresh
 }) => {
   const [directionTab, setDirectionTab] = useState<'BORROWED' | 'LENT' | 'HISTORY'>('BORROWED');
@@ -998,7 +1000,9 @@ export const LoanListView: React.FC<Props> = ({
                   {formatINR(totalMonthlyCommitment)}
                 </div>
                 <span className="text-dim fs-8">
-                  {((totalMonthlyCommitment / 98000) * 100).toFixed(1)}% of ₹98,000 monthly income
+                  {monthlyIncome > 0
+                    ? `${((totalMonthlyCommitment / monthlyIncome) * 100).toFixed(1)}% of ${formatINR(monthlyIncome)} monthly income`
+                    : 'Active monthly debt obligations'}
                 </span>
               </div>
 
@@ -1363,59 +1367,58 @@ export const LoanListView: React.FC<Props> = ({
                     <span className="text-info fs-9">Real-time verified deduction</span>
                   </div>
                   <div className="d-flex flex-column gap-1.5">
-                    {(bankAccounts && bankAccounts.length > 0
-                      ? bankAccounts
-                      : [
-                          { id: 2, bankName: 'HDFC Bank', currentBalance: 4841.58, accountType: 'Salary Account' },
-                          { id: 1, bankName: 'Canara Bank', currentBalance: 865.95, accountType: 'Savings Account' },
-                          { id: 3, bankName: 'Cash in Hand', currentBalance: 0, accountType: 'Cash Wallet' }
-                        ]
-                    ).map(acc => {
-                      const isSelected = repayBankId === acc.id;
-                      const numRepay = parseFloat(repayAmount) || 0;
-                      const balAfter = Math.round((Number(acc.currentBalance) - numRepay) * 100) / 100;
-                      return (
-                        <div
-                          key={acc.id}
-                          className={`p-2.5 rounded-3 d-flex align-items-center justify-content-between cursor-pointer border ${
-                            isSelected
-                              ? 'border-emerald bg-emerald bg-opacity-10 text-white'
-                              : 'border-white border-opacity-10 text-dim text-hover-white'
-                          }`}
-                          style={{
-                            background: isSelected ? 'rgba(16, 185, 129, 0.12)' : 'rgba(255, 255, 255, 0.03)',
-                            cursor: 'pointer'
-                          }}
-                          onClick={() => setRepayBankId(acc.id)}
-                        >
-                          <div className="d-flex align-items-center gap-2">
-                            <div
-                              className="rounded-circle d-flex align-items-center justify-content-center"
-                              style={{
-                                width: '18px',
-                                height: '18px',
-                                border: isSelected ? '5px solid #10b981' : '2px solid rgba(255,255,255,0.3)',
-                                background: isSelected ? '#fff' : 'transparent'
-                              }}
-                            />
-                            <div>
-                              <div className="fw-semibold fs-8 text-white">{acc.bankName}</div>
-                              <div className="fs-9 text-dim">{acc.accountType || 'Bank Account'}</div>
-                            </div>
-                          </div>
-                          <div className="text-end">
-                            <div className="mono-font fw-bold fs-8 text-white">
-                              {formatINR(acc.currentBalance)}
-                            </div>
-                            {isSelected && numRepay > 0 && (
-                              <div className={`fs-9 mono-font ${balAfter < 0 ? 'text-danger fw-bold' : 'text-emerald'}`}>
-                                Rem: {formatINR(balAfter)}
+                    {bankAccounts && bankAccounts.length > 0 ? (
+                      bankAccounts.map(acc => {
+                        const isSelected = repayBankId === acc.id;
+                        const numRepay = parseFloat(repayAmount) || 0;
+                        const balAfter = Math.round((Number(acc.currentBalance) - numRepay) * 100) / 100;
+                        return (
+                          <div
+                            key={acc.id}
+                            className={`p-2.5 rounded-3 d-flex align-items-center justify-content-between cursor-pointer border ${
+                              isSelected
+                                ? 'border-emerald bg-emerald bg-opacity-10 text-white'
+                                : 'border-white border-opacity-10 text-dim text-hover-white'
+                            }`}
+                            style={{
+                              background: isSelected ? 'rgba(16, 185, 129, 0.12)' : 'rgba(255, 255, 255, 0.03)',
+                              cursor: 'pointer'
+                            }}
+                            onClick={() => setRepayBankId(acc.id)}
+                          >
+                            <div className="d-flex align-items-center gap-2">
+                              <div
+                                className="rounded-circle d-flex align-items-center justify-content-center"
+                                style={{
+                                  width: '18px',
+                                  height: '18px',
+                                  border: isSelected ? '5px solid #10b981' : '2px solid rgba(255,255,255,0.3)',
+                                  background: isSelected ? '#fff' : 'transparent'
+                                }}
+                              />
+                              <div>
+                                <div className="fw-semibold fs-8 text-white">{acc.bankName}</div>
+                                <div className="fs-9 text-dim">{acc.accountType || 'Bank Account'}</div>
                               </div>
-                            )}
+                            </div>
+                            <div className="text-end">
+                              <div className="mono-font fw-bold fs-8 text-white">
+                                {formatINR(acc.currentBalance)}
+                              </div>
+                              {isSelected && numRepay > 0 && (
+                                <div className={`fs-9 mono-font ${balAfter < 0 ? 'text-danger fw-bold' : 'text-emerald'}`}>
+                                  Rem: {formatINR(balAfter)}
+                                </div>
+                              )}
+                            </div>
                           </div>
-                        </div>
-                      );
-                    })}
+                        );
+                      })
+                    ) : (
+                      <div className="p-2.5 rounded-3 text-center border border-white border-opacity-10 text-dim fs-8" style={{ background: 'rgba(255, 255, 255, 0.02)' }}>
+                        No bank or cash accounts linked. You can still record this repayment without automatic balance deduction.
+                      </div>
+                    )}
                   </div>
                 </div>
 

@@ -38,7 +38,7 @@ export const BudgetConfigModal: React.FC<Props> = ({
   const [dailyBudgetMode, setDailyBudgetMode] = useState<'dynamic' | 'custom'>(() => user.dailyBudgetMode || metrics.dailyBudgetMode || 'dynamic');
   const [customDailyTarget, setCustomDailyTarget] = useState<string>(() => (user.customDailyTarget || metrics.customDailyTarget || 0).toString());
   const [targetSavings, setTargetSavings] = useState<string>(() => (user.targetSavings || metrics.targetSavings || 0).toString());
-  const [monthlyIncome, setMonthlyIncome] = useState<string>(() => (user.monthlyIncome || metrics.monthlyIncome || 98000).toString());
+  const [monthlyIncome, setMonthlyIncome] = useState<string>(() => (user.monthlyIncome || metrics.monthlyIncome || 0).toString());
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState(false);
 
@@ -48,7 +48,7 @@ export const BudgetConfigModal: React.FC<Props> = ({
       setDailyBudgetMode(user.dailyBudgetMode || metrics.dailyBudgetMode || 'dynamic');
       setCustomDailyTarget((user.customDailyTarget || metrics.customDailyTarget || 0).toString());
       setTargetSavings((user.targetSavings || metrics.targetSavings || 0).toString());
-      setMonthlyIncome((user.monthlyIncome || metrics.monthlyIncome || 98000).toString());
+      setMonthlyIncome((user.monthlyIncome || metrics.monthlyIncome || 0).toString());
       setSuccessMsg(false);
     }
   }, [isOpen, user, metrics]);
@@ -60,7 +60,7 @@ export const BudgetConfigModal: React.FC<Props> = ({
     setIsSubmitting(true);
 
     const success = await onSave({
-      monthlyIncome: parseFloat(monthlyIncome) || 98000,
+      monthlyIncome: parseFloat(monthlyIncome) || 0,
       salaryDay: Math.min(Math.max(1, salaryDay), 28),
       dailyBudgetMode,
       customDailyTarget: parseFloat(customDailyTarget) || 0,

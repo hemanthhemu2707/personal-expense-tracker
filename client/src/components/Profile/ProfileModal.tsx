@@ -97,8 +97,8 @@ export const ProfileModal: React.FC<Props> = ({
               <UserIcon size={20} />
             </div>
             <div>
-              <h5 className="text-white fw-bold mb-0">{user.name || 'Hemanth G'}</h5>
-              <span className="text-dim fs-8">{user.email || 'hemanthhemu2707@gmail.com'}</span>
+              <h5 className="text-white fw-bold mb-0">{user.name || (user.email ? user.email.split('@')[0] : 'User Profile')}</h5>
+              <span className="text-dim fs-8">{user.email || 'user@example.com'}</span>
             </div>
           </div>
           <button className="btn btn-sm btn-link text-dim p-0" onClick={onClose}>

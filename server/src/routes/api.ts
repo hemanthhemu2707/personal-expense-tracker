@@ -17,6 +17,8 @@ import {
 } from '../controllers/loanController';
 import {
   getBankAccounts,
+  createBankAccount,
+  deleteBankAccount,
   creditBankAccount,
   transferBetweenAccounts,
   reconcileAccountBalance,
@@ -92,6 +94,8 @@ router.put('/loans/repayments/:repaymentId', authMiddleware, updateLoanRepayment
 
 // Bank Accounts, Transfers, Credits & Balance Reconciliation
 router.get('/bank-accounts', authMiddleware, getBankAccounts);
+router.post('/bank-accounts', authMiddleware, createBankAccount);
+router.delete('/bank-accounts/:id', authMiddleware, deleteBankAccount);
 router.post('/bank-accounts/credit', authMiddleware, creditBankAccount);
 router.post('/bank-accounts/transfer', authMiddleware, transferBetweenAccounts);
 router.post('/bank-accounts/:id/reconcile', authMiddleware, reconcileAccountBalance);

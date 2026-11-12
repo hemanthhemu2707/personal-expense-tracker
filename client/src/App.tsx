@@ -62,7 +62,7 @@ export const App: React.FC = () => {
   const [isCreditMoneyOpen, setIsCreditMoneyOpen] = useState(false);
   const [creditBankId, setCreditBankId] = useState<number | undefined>(undefined);
   const [isBankActionOpen, setIsBankActionOpen] = useState(false);
-  const [bankActionTab, setBankActionTab] = useState<'transfer' | 'credit' | 'reconcile' | 'history'>('transfer');
+  const [bankActionTab, setBankActionTab] = useState<'transfer' | 'credit' | 'reconcile' | 'history' | 'add'>('transfer');
   const [bankActionBankId, setBankActionBankId] = useState<number | undefined>(undefined);
 
   // Connectivity
@@ -576,6 +576,7 @@ export const App: React.FC = () => {
               loans={data.loans || []}
               bankAccounts={data.bankAccounts}
               loanCategories={data.loanCategories}
+              monthlyIncome={data.user?.monthlyIncome}
               onOpenCategoryManager={() => setIsCategoriesOpen(true)}
               onRefresh={() => loadData(false)}
             />

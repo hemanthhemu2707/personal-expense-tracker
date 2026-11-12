@@ -60,10 +60,10 @@ export const api = {
       body: JSON.stringify({ email, password })
     }),
 
-  register: (email: string, password?: string, monthlyIncome?: number) =>
+  register: (email: string, password?: string, monthlyIncome?: number, name?: string) =>
     request<{ success: boolean; token: string; user: User }>('/auth/register', {
       method: 'POST',
-      body: JSON.stringify({ email, password, monthlyIncome })
+      body: JSON.stringify({ email, password, monthlyIncome, name })
     }),
 
   getProfile: () => request<User>('/auth/profile'),
@@ -265,6 +265,23 @@ export const api = {
 
   // Bank Accounts, Transfers, Credits & Reconciliation
   getBankAccounts: () => request<BankAccount[]>('/bank-accounts'),
+
+  createBankAccount: (dto: {
+    bankName: string;
+    accountType?: string;
+    currentBalance: number;
+    isPrimarySalary?: boolean;
+    accountNumberMasked?: string;
+  }) =>
+    request<BankAccount>('/bank-accounts', {
+      method: 'POST',
+      body: JSON.stringify(dto)
+    }),
+
+  deleteBankAccount: (id: number) =>
+    request<{ success: boolean; message: string }>(`/bank-accounts/${id}`, {
+      method: 'DELETE'
+    }),
 
   creditBankAccount: (dto: CreditBankDTO) =>
     request<{ success: boolean; message: string; bankName: string; amountCredited: number; newBalance: number; transaction: BankTransaction }>('/bank-accounts/credit', {

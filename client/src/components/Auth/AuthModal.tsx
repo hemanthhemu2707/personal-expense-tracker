@@ -12,8 +12,9 @@ interface Props {
 
 export const AuthModal: React.FC<Props> = ({ isOpen, onClose, onAuthSuccess, dismissible = true }) => {
   const [tab, setTab] = useState<'login' | 'register'>('login');
-  const [email, setEmail] = useState('hemanthhemu2707@gmail.com');
-  const [password, setPassword] = useState('Ict@123');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [displayName, setDisplayName] = useState('');
   const [monthlyIncome, setMonthlyIncome] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -29,7 +30,7 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, onAuthSuccess, dis
     setError(null);
 
     if (!email.trim() || !password) {
-      setError('Please provide both email and password.');
+      setError('Please provide both email/username and password.');
       return;
     }
 
@@ -43,7 +44,7 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, onAuthSuccess, dis
         onClose();
       } else {
         const income = parseFloat(monthlyIncome) || 0;
-        const res = await api.register(email.trim(), password, income);
+        const res = await api.register(email.trim(), password, income, displayName.trim() || undefined);
         if (res.token) localStorage.setItem('token', res.token);
         onAuthSuccess(res.user);
         onClose();
@@ -130,46 +131,37 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, onAuthSuccess, dis
           </div>
         )}
 
-        {tab === 'login' && (
-          <div
-            className="p-2.5 rounded-3 mb-3 d-flex align-items-center justify-content-between"
-            style={{
-              background: 'rgba(48, 209, 88, 0.1)',
-              border: '1px solid rgba(48, 209, 88, 0.3)'
-            }}
-          >
-            <div>
-              <span className="text-dim fs-8 d-block" style={{ fontSize: '11px' }}>Your Login Credentials:</span>
-              <span className="text-white fw-bold fs-7">hemanthhemu2707@gmail.com</span>
-              <span className="text-dim fs-8 ms-1">/</span>
-              <span className="text-emerald fw-bold fs-7 ms-1">Ict@123</span>
-            </div>
-            <button
-              type="button"
-              className="btn btn-sm btn-success rounded-3 px-3 py-1 fs-8 fw-bold"
-              onClick={() => {
-                setEmail('hemanthhemu2707@gmail.com');
-                setPassword('Ict@123');
-                setError(null);
-              }}
-            >
-              Auto Fill
-            </button>
-          </div>
-        )}
-
         <form onSubmit={handleSubmit}>
+          {/* Full Name (Only during Registration) */}
+          {tab === 'register' && (
+            <div className="mb-2.5">
+              <label className="text-dim fs-8 fw-bold text-uppercase mb-1 d-block">
+                Full Name / Display Name (Optional)
+              </label>
+              <div className="ios-input-group d-flex align-items-center gap-2">
+                <UserCheck size={16} className="text-dim" />
+                <input
+                  type="text"
+                  className="ios-input"
+                  placeholder="e.g. Rahul Sharma"
+                  value={displayName}
+                  onChange={e => setDisplayName(e.target.value)}
+                />
+              </div>
+            </div>
+          )}
+
           {/* Email or Username */}
-          <div className="mb-2">
+          <div className="mb-2.5">
             <label className="text-dim fs-8 fw-bold text-uppercase mb-1 d-block">
-              Email Address or Username
+              {tab === 'login' ? 'Email Address or Username' : 'Email Address'}
             </label>
             <div className="ios-input-group d-flex align-items-center gap-2">
               <Mail size={16} className="text-dim" />
               <input
-                type="text"
+                type={tab === 'login' ? 'text' : 'email'}
                 className="ios-input"
-                placeholder="hemanthhemu2707@gmail.com or hemanth G"
+                placeholder={tab === 'login' ? 'Enter your email or username' : 'name@example.com'}
                 value={email}
                 onChange={e => setEmail(e.target.value)}
                 required
@@ -187,7 +179,7 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, onAuthSuccess, dis
               <input
                 type="password"
                 className="ios-input"
-                placeholder="••••••••"
+                placeholder={tab === 'login' ? 'Enter your password' : 'Create a secure password'}
                 value={password}
                 onChange={e => setPassword(e.target.value)}
                 required
