@@ -280,7 +280,7 @@ export const App: React.FC = () => {
   }
 
   return (
-    <div style={{ background: '#070a13', minHeight: '100vh' }}>
+    <div style={{ background: 'var(--ios-bg)', minHeight: '100vh', width: '100%', maxWidth: '100vw', overflowX: 'hidden' }}>
       {/* iOS Styled Glass Navbar */}
       <Navbar
         onOpenQuickAdd={() => setIsQuickAddOpen(true)}

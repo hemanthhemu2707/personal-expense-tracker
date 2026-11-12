@@ -359,7 +359,7 @@ export const BankActionModal: React.FC<Props> = ({
             className={`ios-segment-btn text-nowrap ${activeTab === 'add' ? 'active' : ''}`}
             onClick={() => setActiveTab('add')}
           >
-            <Plus size={13} className="me-1 flex-shrink-0 text-emerald" /> + Account
+            <Plus size={13} className="me-1 flex-shrink-0 text-emerald" /> Add Account
           </button>
           <button
             type="button"
@@ -783,7 +783,208 @@ export const BankActionModal: React.FC<Props> = ({
         )}
 
         {/* ============================================================== */}
-        {/* TAB 4: BANK TRANSACTION HISTORY                                */}
+        {/* TAB 4: ADD & MANAGE BANK ACCOUNTS / CASH WALLETS              */}
+        {/* ============================================================== */}
+        {activeTab === 'add' && (
+          <form onSubmit={handleCreateAccountSubmit}>
+            <div className="glass-card p-3 mb-3">
+              <div className="d-flex align-items-center gap-2 mb-2">
+                <Building2 size={16} className="text-emerald" />
+                <span className="text-white fw-bold fs-7">Add Bank / Liquid Account</span>
+              </div>
+              <span className="text-dim fs-8 d-block mb-3">
+                Link your bank account, savings, or cash wallet to track liquid balances and enable one-tap payment deductions.
+              </span>
+
+              {/* Account / Bank Name */}
+              <label className="text-dim fs-8 fw-bold text-uppercase mb-1 d-block">
+                Bank / Account Name *
+              </label>
+              <div className="ios-input-group mb-2">
+                <input
+                  type="text"
+                  className="ios-input text-white fw-semibold"
+                  placeholder="e.g. HDFC Bank, SBI, Cash Wallet, Paytm"
+                  value={newBankName}
+                  onChange={e => setNewBankName(e.target.value)}
+                  required
+                />
+              </div>
+
+              {/* Quick Preset Pills */}
+              <div className="d-flex gap-1.5 flex-wrap mb-3">
+                {['HDFC Bank', 'State Bank of India', 'ICICI Bank', 'Axis Bank', 'Cash in Hand', 'Paytm / UPI'].map(preset => (
+                  <button
+                    key={preset}
+                    type="button"
+                    className="btn btn-sm btn-outline-secondary py-0.5 px-2 rounded-3 text-dim fs-8"
+                    onClick={() => {
+                      setNewBankName(preset);
+                      if (preset.includes('Cash')) setNewAccountType('Cash Wallet');
+                      else if (preset.includes('UPI') || preset.includes('Paytm')) setNewAccountType('Digital Wallet / UPI');
+                      else setNewAccountType('Savings Account');
+                    }}
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+
+              {/* Account Type */}
+              <label className="text-dim fs-8 fw-bold text-uppercase mb-1 d-block">
+                Account Type
+              </label>
+              <div className="mb-3">
+                <select
+                  className="form-select form-control-custom"
+                  value={newAccountType}
+                  onChange={e => setNewAccountType(e.target.value)}
+                >
+                  <option value="Savings Account">Savings Account</option>
+                  <option value="Salary Account">Salary Account</option>
+                  <option value="Current Account">Current Account</option>
+                  <option value="Cash Wallet">Cash Wallet (Cash in Hand)</option>
+                  <option value="Digital Wallet / UPI">Digital Wallet / UPI (Paytm, GPay, PhonePe)</option>
+                  <option value="Other">Other / Investment</option>
+                </select>
+              </div>
+
+              {/* Current / Opening Balance */}
+              <label className="text-dim fs-8 fw-bold text-uppercase mb-1 d-block">
+                Current Opening Balance (₹) *
+              </label>
+              <div className="ios-input-group d-flex align-items-center gap-2 mb-3">
+                <span className="mono-font fw-bold text-emerald fs-5">₹</span>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  pattern="[0-9]*\.?[0-9]*"
+                  className="ios-input mono-font fs-4 fw-bold text-emerald"
+                  placeholder="0.00"
+                  value={newOpeningBalance}
+                  onChange={e => {
+                    const val = e.target.value;
+                    if (val === '' || /^\d*\.?\d*$/.test(val)) setNewOpeningBalance(val);
+                  }}
+                  required
+                />
+              </div>
+
+              {/* Account Number (Optional) */}
+              <label className="text-dim fs-8 fw-bold text-uppercase mb-1 d-block">
+                Account Number / Identifier (Optional, Last 4 digits)
+              </label>
+              <div className="ios-input-group mb-3">
+                <input
+                  type="text"
+                  maxLength={16}
+                  className="ios-input mono-font"
+                  placeholder="e.g. 5824 or UPI handle"
+                  value={newAccountNumber}
+                  onChange={e => setNewAccountNumber(e.target.value)}
+                />
+              </div>
+
+              {/* Primary Salary Account Toggle */}
+              <div
+                className="p-2.5 rounded-3 d-flex align-items-center justify-content-between cursor-pointer"
+                style={{ background: 'rgba(255, 255, 255, 0.04)', border: '1px solid rgba(255, 255, 255, 0.08)' }}
+                onClick={() => setNewIsSalary(!newIsSalary)}
+              >
+                <div>
+                  <span className="text-white fw-bold fs-7 d-block">Primary Salary Account</span>
+                  <span className="text-dim fs-8">Mark as your main salary receiving account</span>
+                </div>
+                <input
+                  type="checkbox"
+                  className="form-check-input mt-0 fs-5 cursor-pointer"
+                  checked={newIsSalary}
+                  onChange={e => setNewIsSalary(e.target.checked)}
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="btn btn-success w-100 py-3 fw-bold rounded-4 mb-3 d-flex align-items-center justify-content-center gap-2 text-white"
+              style={{
+                background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
+                border: 'none',
+                boxShadow: '0 8px 24px rgba(16, 185, 129, 0.4)'
+              }}
+              disabled={isSubmitting || !newBankName.trim()}
+            >
+              <Plus size={18} />
+              {isSubmitting ? 'Saving Account...' : 'Save & Link Account'}
+            </button>
+
+            {/* Existing Linked Accounts List with Delete Option */}
+            {accounts.length > 0 && (
+              <div className="mt-3">
+                <div className="text-dim fs-8 fw-bold text-uppercase mb-2">Existing Linked Accounts ({accounts.length})</div>
+                <div className="d-flex flex-column gap-2">
+                  {accounts.map(acc => (
+                    <div
+                      key={acc.id}
+                      className="p-2.5 rounded-3 d-flex align-items-center justify-content-between"
+                      style={{ background: 'rgba(255, 255, 255, 0.03)', border: '1px solid rgba(255, 255, 255, 0.07)' }}
+                    >
+                      <div className="d-flex align-items-center gap-2">
+                        <div
+                          className="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold"
+                          style={{
+                            width: '32px',
+                            height: '32px',
+                            background: acc.isPrimarySalary ? '#0284c7' : '#30d158',
+                            fontSize: '11px'
+                          }}
+                        >
+                          {acc.bankName.slice(0, 2).toUpperCase()}
+                        </div>
+                        <div>
+                          <div className="d-flex align-items-center gap-1.5">
+                            <span className="text-white fw-bold fs-7">{acc.bankName}</span>
+                            {acc.isPrimarySalary && (
+                              <span className="badge-soft badge-soft-success py-0 px-1" style={{ fontSize: '8px' }}>
+                                Salary
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-dim fs-8">{acc.accountType} ({acc.accountNumberMasked || '••••'})</span>
+                        </div>
+                      </div>
+
+                      <div className="d-flex align-items-center gap-2">
+                        <span className="mono-font fw-bold text-white fs-7">{formatINR(acc.currentBalance)}</span>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-danger p-1 rounded-3"
+                          style={{ border: '1px solid rgba(239,68,68,0.3)', background: 'rgba(239,68,68,0.08)' }}
+                          title="Delete Account"
+                          onClick={async () => {
+                            if (window.confirm(`Delete bank account "${acc.bankName}"? Transactions associated with this account may lose account linkage.`)) {
+                              try {
+                                await api.deleteBankAccount(acc.id);
+                                onSuccess();
+                              } catch (err: any) {
+                                alert(err.message || 'Failed to delete account');
+                              }
+                            }
+                          }}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </form>
+        )}
+
+        {/* ============================================================== */}
+        {/* TAB 5: BANK TRANSACTION HISTORY                                */}
         {/* ============================================================== */}
         {activeTab === 'history' && (
           <div>

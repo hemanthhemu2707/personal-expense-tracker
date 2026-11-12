@@ -488,7 +488,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
             </div>
 
             {/* Export Suite */}
-            <div className="d-flex align-items-center gap-1 flex-nowrap">
+            <div className="d-flex align-items-center gap-1 flex-wrap">
               <button
                 className="btn btn-sm btn-outline-light d-flex align-items-center gap-1 px-2 py-1 fs-8 text-nowrap"
                 onClick={() => exportToCSV(filteredExpenses)}

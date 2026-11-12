@@ -140,12 +140,12 @@ export const MetricsGrid: React.FC<Props> = ({
           </div>
         </div>
 
-        {/* Dedicated Quick Action Bar (Mobile-Optimized) */}
+        {/* Dedicated Quick Action Bar (Mobile-Optimized Grid) */}
         {onOpenBankAction && (
-          <div className="d-flex align-items-center gap-2 mb-3 flex-nowrap">
+          <div className="d-grid gap-2 mb-3" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))' }}>
             <button
               type="button"
-              className="btn btn-sm btn-outline-info rounded-4 py-1.5 px-2.5 fs-8 fw-semibold d-flex align-items-center justify-content-center gap-1.5 flex-fill text-nowrap"
+              className="btn btn-sm btn-outline-info rounded-4 py-2 px-2.5 fs-8 fw-semibold d-flex align-items-center justify-content-center gap-1.5 w-100"
               onClick={() => onOpenBankAction('transfer')}
               title="Transfer money between accounts"
             >
@@ -154,7 +154,7 @@ export const MetricsGrid: React.FC<Props> = ({
             </button>
             <button
               type="button"
-              className="btn btn-sm fw-bold d-flex align-items-center justify-content-center gap-1.5 py-1.5 px-2.5 rounded-4 text-white flex-fill text-nowrap"
+              className="btn btn-sm fw-bold d-flex align-items-center justify-content-center gap-1.5 py-2 px-2.5 rounded-4 text-white w-100"
               style={{
                 background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)',
                 border: 'none',
@@ -169,7 +169,7 @@ export const MetricsGrid: React.FC<Props> = ({
             </button>
             <button
               type="button"
-              className="btn btn-sm btn-outline-warning rounded-4 py-1.5 px-2.5 fs-8 fw-semibold d-flex align-items-center justify-content-center gap-1.5 flex-fill text-nowrap"
+              className="btn btn-sm btn-outline-warning rounded-4 py-2 px-2.5 fs-8 fw-semibold d-flex align-items-center justify-content-center gap-1.5 w-100"
               onClick={() => onOpenBankAction('reconcile')}
               title="Reconcile bank balance variation against actual bank statement"
             >
@@ -178,7 +178,7 @@ export const MetricsGrid: React.FC<Props> = ({
             </button>
             <button
               type="button"
-              className="btn btn-sm btn-outline-success rounded-4 py-1.5 px-2.5 fs-8 fw-semibold d-flex align-items-center justify-content-center gap-1.5 flex-fill text-nowrap"
+              className="btn btn-sm btn-outline-success rounded-4 py-2 px-2.5 fs-8 fw-semibold d-flex align-items-center justify-content-center gap-1.5 w-100"
               onClick={() => onOpenBankAction('add')}
               title="Add a new bank account or cash wallet"
             >
@@ -209,7 +209,7 @@ export const MetricsGrid: React.FC<Props> = ({
             {onOpenBankAction && (
               <button
                 type="button"
-                className="btn btn-sm btn-primary rounded-4 px-3 py-1.5 fw-bold d-flex align-items-center gap-1.5 fs-8 text-nowrap"
+                className="btn btn-sm btn-primary rounded-4 px-3 py-2 fw-bold d-flex align-items-center gap-1.5 fs-8"
                 style={{
                   background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)',
                   border: 'none',
@@ -218,7 +218,7 @@ export const MetricsGrid: React.FC<Props> = ({
                 onClick={() => onOpenBankAction('add')}
               >
                 <Plus size={14} />
-                <span>+ Add Bank Account / Cash Wallet</span>
+                <span>+ Add Bank / Cash Account</span>
               </button>
             )}
           </div>
@@ -230,7 +230,7 @@ export const MetricsGrid: React.FC<Props> = ({
             return (
               <div key={acc.id} className="col-12 col-md-4">
                 <div
-                  className="p-3 rounded-4 position-relative overflow-hidden h-100"
+                  className="p-3 rounded-4 position-relative overflow-hidden h-100 d-flex flex-column justify-content-between"
                   style={{
                     background: acc.isPrimarySalary
                       ? 'linear-gradient(135deg, rgba(2, 132, 199, 0.16) 0%, rgba(15, 23, 42, 0.8) 100%)'
@@ -245,14 +245,14 @@ export const MetricsGrid: React.FC<Props> = ({
                     backdropFilter: 'blur(16px)'
                   }}
                 >
-                  {/* Card Top Row: Bank Icon, Name, Badge, Balance */}
-                  <div className="d-flex align-items-start justify-content-between mb-2">
-                    <div className="d-flex align-items-center gap-2">
+                  {/* Top Row: Bank Icon & Name + Masked Account Number & Salary Badge */}
+                  <div className="d-flex align-items-center justify-content-between mb-2 pb-2 border-bottom border-white border-opacity-10">
+                    <div className="d-flex align-items-center gap-2 min-w-0">
                       <div
-                        className="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold shadow-sm"
+                        className="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold shadow-sm flex-shrink-0"
                         style={{
-                          width: '34px',
-                          height: '34px',
+                          width: '32px',
+                          height: '32px',
                           background: acc.isPrimarySalary
                             ? 'linear-gradient(135deg, #0284c7 0%, #0369a1 100%)'
                             : isCash
@@ -263,89 +263,71 @@ export const MetricsGrid: React.FC<Props> = ({
                       >
                         {isCash ? '💵' : acc.bankName.slice(0, 2).toUpperCase()}
                       </div>
-                      <div>
-                        <div className="d-flex align-items-center gap-1">
-                          <span className="text-white fw-bold fs-7">{acc.bankName}</span>
+                      <div className="min-w-0">
+                        <div className="d-flex align-items-center gap-1.5 flex-wrap">
+                          <span className="text-white fw-bold fs-7 text-truncate">{acc.bankName}</span>
                           {acc.isPrimarySalary && (
                             <span
-                              className="badge-soft badge-soft-success py-0 px-1.5 fw-semibold"
+                              className="badge-soft badge-soft-success py-0 px-1.5 fw-semibold flex-shrink-0"
                               style={{ fontSize: '9px' }}
                             >
                               Salary
                             </span>
                           )}
                         </div>
-                        <span className="text-dim fs-8">{acc.accountType}</span>
+                        <span className="text-dim fs-8 d-block text-truncate">{acc.accountType}</span>
                       </div>
                     </div>
-
-                  <div className="text-end">
-                    <span className="text-emerald fw-bold mono-font fs-6 d-block">
-                      {formatINR(acc.currentBalance)}
+                    <span className="mono-font text-dim fs-8 flex-shrink-0 ms-1">
+                      {acc.accountNumberMasked || '••••'}
                     </span>
-                    <div className="d-flex align-items-center justify-content-end gap-1.5 mt-0.5 text-nowrap flex-nowrap">
-                      {onOpenBankAction ? (
-                        <>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-link text-info p-0 text-decoration-none fs-8 text-nowrap"
-                            onClick={() => onOpenBankAction('transfer', acc.id)}
-                            title="Transfer from this account"
-                          >
-                            Transfer
-                          </button>
-                          <span className="text-dim fs-8">•</span>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-link text-emerald p-0 text-decoration-none fs-8 text-nowrap"
-                            onClick={() => onOpenBankAction('credit', acc.id)}
-                            title="Credit inflow to this account"
-                          >
-                            + Inflow
-                          </button>
-                          <span className="text-dim fs-8">•</span>
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-link text-warning p-0 text-decoration-none fs-8 text-nowrap"
-                            onClick={() => onOpenBankAction('reconcile', acc.id)}
-                            title="Reconcile balance against passbook/SMS"
-                          >
-                            Adjust
-                          </button>
-                        </>
-                      ) : onOpenCreditMoney ? (
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-link text-dim p-0 text-decoration-none fs-8 text-nowrap"
-                          onClick={() => onOpenCreditMoney(acc.id)}
-                        >
-                          + Credit
-                        </button>
-                      ) : null}
+                  </div>
+
+                  {/* Middle Row: Prominent Liquid Balance (Unobstructed & Clean) */}
+                  <div className="my-2">
+                    <span className="text-dim fs-9 fw-bold text-uppercase d-block mb-0.5">Available Balance</span>
+                    <div className="text-emerald fw-bold mono-font fs-4">
+                      {formatINR(acc.currentBalance)}
                     </div>
                   </div>
-                </div>
 
-                {/* Card Bottom Row: Masked A/C & Dynamic Account Label */}
-                <div className="d-flex align-items-center justify-content-between pt-2 border-top border-white border-opacity-10 fs-8">
-                  <span className="mono-font text-dim">
-                    {acc.accountNumberMasked || '••••'}
-                  </span>
-                  <div>
-                    {acc.isPrimarySalary ? (
-                      <span className="badge-soft badge-soft-success py-0 px-2 fw-medium d-inline-flex align-items-center gap-1" style={{ fontSize: '10px' }}>
-                        <Sparkles size={11} /> Primary Salary A/c
-                      </span>
-                    ) : (
-                      <span className="text-dim fs-8">Active Bank A/c</span>
-                    )}
-                  </div>
+                  {/* Bottom Row: Micro Action Pills Contained Cleanly Inside Card */}
+                  {onOpenBankAction && (
+                    <div className="d-flex align-items-center gap-1.5 pt-2 border-top border-white border-opacity-10">
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-info rounded-3 py-1 px-2 fs-8 fw-semibold flex-fill d-flex align-items-center justify-content-center gap-1"
+                        onClick={() => onOpenBankAction('transfer', acc.id)}
+                        title="Transfer from this account"
+                      >
+                        <ArrowLeftRight size={11} className="flex-shrink-0" />
+                        <span>Transfer</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-success rounded-3 py-1 px-2 fs-8 fw-semibold flex-fill d-flex align-items-center justify-content-center gap-1"
+                        onClick={() => onOpenBankAction('credit', acc.id)}
+                        title="Credit inflow to this account"
+                      >
+                        <ArrowDownLeft size={11} className="flex-shrink-0" />
+                        <span>+ Inflow</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-warning rounded-3 py-1 px-2 fs-8 fw-semibold flex-fill d-flex align-items-center justify-content-center gap-1"
+                        onClick={() => onOpenBankAction('reconcile', acc.id)}
+                        title="Reconcile balance against statement"
+                      >
+                        <Sliders size={11} className="flex-shrink-0" />
+                        <span>Adjust</span>
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
-            </div>
-          );
-        })}
-        </div>
+            );
+          })}
+          </div>
       )}
       </div>
 

@@ -464,43 +464,48 @@ export const LoanListView: React.FC<Props> = ({
             </div>
           </div>
 
-          {/* Action Buttons */}
-          <div className="d-flex align-items-center gap-1.5 pt-2 border-top border-white border-opacity-5 flex-nowrap">
-            <button
-              className="btn btn-sm btn-success flex-grow-1 fw-bold py-1.5 text-nowrap"
-              style={{ background: '#10b981', borderColor: '#10b981' }}
-              onClick={() => openRepayModal(loan, 'Monthly EMI')}
-            >
-              Pay EMI
-            </button>
-            <button
-              className="btn btn-sm btn-outline-light flex-grow-1 py-1.5 text-nowrap"
-              onClick={() => openRepayModal(loan, 'Prepayment')}
-            >
-              Prepay
-            </button>
-            <button
-              className="btn btn-sm btn-outline-info py-1.5 px-2 d-flex align-items-center gap-1 text-nowrap flex-shrink-0"
-              onClick={() => openScheduleModal(loan)}
-              title="Payments & Schedule History"
-            >
-              <History size={13} className="flex-shrink-0" />
-              <span className="fs-9 fw-semibold">History</span>
-            </button>
-            <button
-              className="btn btn-sm btn-outline-secondary py-1.5 px-2 flex-shrink-0"
-              onClick={() => openEditLoanModal(loan)}
-              title="Edit Loan Details"
-            >
-              <Edit3 size={13} />
-            </button>
-            <button
-              className="btn btn-sm btn-outline-danger py-1.5 px-2 flex-shrink-0"
-              onClick={() => handleDeleteLoan(loan)}
-              title="Delete Loan"
-            >
-              <Trash2 size={13} />
-            </button>
+          {/* Action Buttons (2-Row Responsive Layout) */}
+          <div className="pt-2 border-top border-white border-opacity-10 d-flex flex-column gap-1.5">
+            <div className="d-flex align-items-center gap-1.5 w-100">
+              <button
+                className="btn btn-sm btn-success flex-fill fw-bold py-1.5 text-nowrap d-flex align-items-center justify-content-center gap-1"
+                style={{ background: '#10b981', borderColor: '#10b981' }}
+                onClick={() => openRepayModal(loan, 'Monthly EMI')}
+              >
+                <span>Pay EMI</span>
+              </button>
+              <button
+                className="btn btn-sm btn-outline-light flex-fill py-1.5 text-nowrap d-flex align-items-center justify-content-center gap-1"
+                onClick={() => openRepayModal(loan, 'Prepayment')}
+              >
+                <span>Prepay</span>
+              </button>
+            </div>
+            <div className="d-flex align-items-center gap-1.5 w-100">
+              <button
+                className="btn btn-sm btn-outline-info py-1 px-2.5 flex-fill d-flex align-items-center justify-content-center gap-1 text-nowrap"
+                onClick={() => openScheduleModal(loan)}
+                title="Payments & Schedule History"
+              >
+                <History size={13} className="flex-shrink-0" />
+                <span className="fs-8 fw-semibold">History</span>
+              </button>
+              <button
+                className="btn btn-sm btn-outline-secondary py-1 px-2.5 rounded-3 d-flex align-items-center justify-content-center gap-1 text-dim"
+                onClick={() => openEditLoanModal(loan)}
+                title="Edit Loan Details"
+              >
+                <Edit3 size={13} />
+                <span className="fs-8">Edit</span>
+              </button>
+              <button
+                className="btn btn-sm btn-outline-danger py-1 px-2.5 rounded-3 d-flex align-items-center justify-content-center gap-1"
+                onClick={() => handleDeleteLoan(loan)}
+                title="Delete Loan"
+              >
+                <Trash2 size={13} />
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -567,38 +572,41 @@ export const LoanListView: React.FC<Props> = ({
             </div>
           </div>
 
-          {/* Action Buttons */}
-          <div className="d-flex align-items-center gap-1.5 pt-2 border-top border-white border-opacity-10 flex-nowrap">
+          {/* Action Buttons (2-Row Responsive Layout) */}
+          <div className="pt-2 border-top border-white border-opacity-10 d-flex flex-column gap-1.5">
             <button
-              className="btn btn-sm btn-success flex-grow-1 fw-bold d-flex align-items-center justify-content-center gap-1 py-1.5 text-nowrap"
+              className="btn btn-sm btn-success w-100 fw-bold d-flex align-items-center justify-content-center gap-1.5 py-1.5 text-nowrap"
               style={{ background: 'linear-gradient(135deg, #30d158 0%, #249d42 100%)', border: 'none' }}
               onClick={() => setAcknowledgingLoan(loan)}
             >
               <CheckCircle2 size={14} className="flex-shrink-0" />
-              <span>Acknowledge</span>
+              <span>Acknowledge Repayment</span>
             </button>
-            <button
-              className="btn btn-sm btn-outline-info py-1.5 px-2 d-flex align-items-center gap-1 text-nowrap flex-shrink-0"
-              onClick={() => openScheduleModal(loan)}
-              title="Receipts & Repayment History"
-            >
-              <History size={13} className="flex-shrink-0" />
-              <span className="fs-9 fw-semibold">History</span>
-            </button>
-            <button
-              className="btn btn-sm btn-outline-secondary py-1.5 px-2 flex-shrink-0"
-              onClick={() => openEditLoanModal(loan)}
-              title="Edit Lent Details"
-            >
-              <Edit3 size={13} />
-            </button>
-            <button
-              className="btn btn-sm btn-outline-danger py-1.5 px-2 flex-shrink-0"
-              onClick={() => handleDeleteLoan(loan)}
-              title="Delete Record"
-            >
-              <Trash2 size={13} />
-            </button>
+            <div className="d-flex align-items-center gap-1.5 w-100">
+              <button
+                className="btn btn-sm btn-outline-info py-1 px-2.5 flex-fill d-flex align-items-center justify-content-center gap-1 text-nowrap"
+                onClick={() => openScheduleModal(loan)}
+                title="Receipts & Repayment History"
+              >
+                <History size={13} className="flex-shrink-0" />
+                <span className="fs-8 fw-semibold">History</span>
+              </button>
+              <button
+                className="btn btn-sm btn-outline-secondary py-1 px-2.5 rounded-3 d-flex align-items-center justify-content-center gap-1 text-dim"
+                onClick={() => openEditLoanModal(loan)}
+                title="Edit Lent Details"
+              >
+                <Edit3 size={13} />
+                <span className="fs-8">Edit</span>
+              </button>
+              <button
+                className="btn btn-sm btn-outline-danger py-1 px-2.5 rounded-3 d-flex align-items-center justify-content-center gap-1"
+                onClick={() => handleDeleteLoan(loan)}
+                title="Delete Record"
+              >
+                <Trash2 size={13} />
+              </button>
+            </div>
           </div>
         </div>
       </div>
