@@ -37,6 +37,35 @@ function formatDoc(row: any, includeData = false): UserDocument {
   return doc;
 }
 
+// Self-healing table check helper
+export async function ensureUserDocumentsTable(pool: sql.ConnectionPool): Promise<void> {
+  try {
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'UserDocuments')
+      BEGIN
+          CREATE TABLE UserDocuments (
+              Id INT IDENTITY(1,1) PRIMARY KEY,
+              UserId INT NOT NULL,
+              Title NVARCHAR(200) NOT NULL,
+              OriginalFileName NVARCHAR(255) NOT NULL,
+              FileType NVARCHAR(100) NOT NULL,
+              FileSize INT NOT NULL,
+              FileData NVARCHAR(MAX) NOT NULL,
+              FolderName NVARCHAR(100) NOT NULL DEFAULT 'General',
+              Category NVARCHAR(100) NOT NULL DEFAULT 'Other',
+              Notes NVARCHAR(MAX) NULL,
+              Tags NVARCHAR(255) NULL,
+              CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+              UpdatedAt DATETIME2 NULL
+          );
+          CREATE INDEX IX_UserDocuments_UserId ON UserDocuments(UserId, FolderName, CreatedAt DESC);
+      END;
+    `);
+  } catch (e: any) {
+    console.warn('ensureUserDocumentsTable warning:', e.message);
+  }
+}
+
 // 1. Get Documents list for authenticated user
 export async function getDocuments(req: AuthenticatedRequest, res: Response) {
   const userId = req.user?.id || 1;
@@ -108,6 +137,9 @@ export async function getDocuments(req: AuthenticatedRequest, res: Response) {
       return res.json(docs);
     } catch (err: any) {
       console.error('getDocuments DB error:', err.message);
+      if (err.message && (err.message.includes('Invalid object name') || err.message.includes('UserDocuments'))) {
+        ensureUserDocumentsTable(pool).catch(() => {});
+      }
     }
   }
 
@@ -244,6 +276,36 @@ export async function createDocument(req: AuthenticatedRequest, res: Response) {
       }
     } catch (err: any) {
       console.error('createDocument DB error:', err.message);
+      if (err.message && (err.message.includes('Invalid object name') || err.message.includes('UserDocuments'))) {
+        try {
+          await ensureUserDocumentsTable(pool);
+          const retryRes = await pool.request()
+            .input('UserId', sql.Int, userId)
+            .input('Title', sql.NVarChar, title)
+            .input('OriginalFileName', sql.NVarChar, originalFileName)
+            .input('FileType', sql.NVarChar, fileType)
+            .input('FileSize', sql.Int, fileSize)
+            .input('FileData', sql.NVarChar(sql.MAX), fileData)
+            .input('FolderName', sql.NVarChar, folderName)
+            .input('Category', sql.NVarChar, category)
+            .input('Notes', sql.NVarChar(sql.MAX), notes)
+            .input('Tags', sql.NVarChar, tagsStr)
+            .query(`
+              INSERT INTO UserDocuments (
+                UserId, Title, OriginalFileName, FileType, FileSize, FileData, FolderName, Category, Notes, Tags, CreatedAt
+              )
+              OUTPUT INSERTED.*
+              VALUES (
+                @UserId, @Title, @OriginalFileName, @FileType, @FileSize, @FileData, @FolderName, @Category, @Notes, @Tags, SYSUTCDATETIME()
+              );
+            `);
+          if (retryRes.recordset && retryRes.recordset.length > 0) {
+            return res.status(201).json(formatDoc(retryRes.recordset[0], false));
+          }
+        } catch (retryErr: any) {
+          console.error('Self-healing retry failed:', retryErr.message);
+        }
+      }
       return res.status(500).json({ error: 'Failed to save document to database: ' + err.message });
     }
   }

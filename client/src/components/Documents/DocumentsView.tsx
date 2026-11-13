@@ -946,20 +946,23 @@ export const DocumentsView: React.FC = () => {
 
 // Helper to process & compress file before uploading
 async function processFileForUpload(file: File): Promise<{ base64: string; size: number; isOptimized: boolean }> {
+  const isImage = file.type.startsWith('image/') || /\.(jpe?g|png|webp|heic|bmp|gif)$/i.test(file.name);
+
   // If it's an image, auto-compress using canvas to fit comfortably within Vercel's 4.5 MB request limit
-  if (file.type.startsWith('image/')) {
+  if (isImage) {
     return new Promise((resolve) => {
       const reader = new FileReader();
       reader.onload = (e) => {
+        const rawBase64 = e.target?.result as string;
         const img = new Image();
         img.onload = () => {
           let { width, height } = img;
-          const maxDim = 2048;
+          const maxDim = 1600;
 
-          // If image is already lightweight (< 800KB) and dimensions within maxDim, keep original
-          if (file.size <= 800 * 1024 && width <= maxDim && height <= maxDim) {
+          // If image is already very lightweight (< 450KB) and small dimensions, keep original
+          if (file.size <= 450 * 1024 && width <= maxDim && height <= maxDim) {
             resolve({
-              base64: e.target?.result as string,
+              base64: rawBase64,
               size: file.size,
               isOptimized: false
             });
@@ -982,7 +985,7 @@ async function processFileForUpload(file: File): Promise<{ base64: string; size:
           const ctx = canvas.getContext('2d');
           if (!ctx) {
             resolve({
-              base64: e.target?.result as string,
+              base64: rawBase64,
               size: file.size,
               isOptimized: false
             });
@@ -993,8 +996,30 @@ async function processFileForUpload(file: File): Promise<{ base64: string; size:
           ctx.imageSmoothingQuality = 'high';
           ctx.drawImage(img, 0, 0, width, height);
 
-          // Compress to JPEG with 0.82 quality (crisp visuals with compact size < 1.2 MB)
-          const compressed = canvas.toDataURL('image/jpeg', 0.82);
+          // Initial compression at 0.78 quality
+          let compressed = canvas.toDataURL('image/jpeg', 0.78);
+
+          // If still over 2.4 MB base64 (~1.8 MB binary), compress further
+          if (compressed.length > 2400000) {
+            compressed = canvas.toDataURL('image/jpeg', 0.65);
+          }
+
+          // If STILL over 2.4 MB, scale down to 1200px max
+          if (compressed.length > 2400000) {
+            const scaleDownCanvas = document.createElement('canvas');
+            const targetW = Math.round(width * 0.75);
+            const targetH = Math.round(height * 0.75);
+            scaleDownCanvas.width = targetW;
+            scaleDownCanvas.height = targetH;
+            const ctx2 = scaleDownCanvas.getContext('2d');
+            if (ctx2) {
+              ctx2.imageSmoothingEnabled = true;
+              ctx2.imageSmoothingQuality = 'high';
+              ctx2.drawImage(canvas, 0, 0, targetW, targetH);
+              compressed = scaleDownCanvas.toDataURL('image/jpeg', 0.65);
+            }
+          }
+
           const approxBytes = Math.round((compressed.length * 3) / 4);
 
           resolve({
@@ -1005,12 +1030,12 @@ async function processFileForUpload(file: File): Promise<{ base64: string; size:
         };
         img.onerror = () => {
           resolve({
-            base64: e.target?.result as string,
+            base64: rawBase64,
             size: file.size,
             isOptimized: false
           });
         };
-        img.src = e.target?.result as string;
+        img.src = rawBase64;
       };
       reader.onerror = () => {
         resolve({ base64: '', size: 0, isOptimized: false });
@@ -1071,8 +1096,9 @@ const UploadDocumentModal: React.FC<UploadProps> = ({ availableFolders, onClose,
 
   const handleFileSelect = async (selectedFile: File) => {
     // 1. PDF size check: Vercel serverless request body has a strict 4.5 MB hard limit
-    if (selectedFile.type.includes('pdf') && selectedFile.size > 3.4 * 1024 * 1024) {
-      alert(`PDF file is ${formatBytes(selectedFile.size)}. Cloud serverless hosting accepts PDF files up to 3.5 MB per file. Please compress this PDF (e.g. via ilovepdf.com) before uploading.`);
+    const isSelectedPdf = selectedFile.type.includes('pdf') || selectedFile.name.toLowerCase().endsWith('.pdf');
+    if (isSelectedPdf && selectedFile.size > 3.1 * 1024 * 1024) {
+      alert(`PDF file is ${formatBytes(selectedFile.size)}. Serverless cloud hosting accepts PDF files up to 3.0 MB. Please compress this PDF (e.g. via ilovepdf.com) before uploading.`);
       return;
     }
 
@@ -1128,6 +1154,11 @@ const UploadDocumentModal: React.FC<UploadProps> = ({ availableFolders, onClose,
 
     if (!title.trim()) {
       alert('Please enter a document title.');
+      return;
+    }
+
+    if (base64Data.length > 3.8 * 1024 * 1024) {
+      alert(`The document payload is ${formatBytes(base64Data.length)}, which exceeds the cloud limit (3.5 MB). Please choose a smaller document or compressed PDF.`);
       return;
     }
 

@@ -31,42 +31,59 @@ export const Navbar: React.FC<Props> = ({
 }) => {
   return (
     <nav
-      className="py-3 px-3 px-md-4 mb-3 border-bottom border-white border-opacity-10"
+      className="ios-navbar mb-3 border-bottom border-white border-opacity-10"
       style={{
-        background: 'var(--ios-glass-nav, rgba(7, 10, 19, 0.85))',
-        backdropFilter: 'blur(20px)',
+        paddingTop: 'max(14px, env(safe-area-inset-top, 14px))',
+        paddingBottom: '12px',
+        paddingLeft: 'max(16px, env(safe-area-inset-left, 16px))',
+        paddingRight: 'max(16px, env(safe-area-inset-right, 16px))',
+        background: 'var(--ios-glass-nav, rgba(7, 10, 19, 0.92))',
+        backdropFilter: 'blur(25px) saturate(180%)',
+        WebkitBackdropFilter: 'blur(25px) saturate(180%)',
         position: 'sticky',
         top: 0,
-        zIndex: 1020
+        zIndex: 1030
       }}
     >
       <div className="container-fluid px-0 d-flex justify-content-between align-items-center">
         {/* Brand & User Avatar */}
         <div className="d-flex align-items-center gap-2">
           <button
-            className="d-flex align-items-center justify-content-center text-white fw-bold rounded-4 shadow-sm border-0"
+            type="button"
+            className="d-flex align-items-center justify-content-center text-white fw-bold rounded-4 shadow-sm border-0 flex-shrink-0"
             style={{
-              width: '40px',
-              height: '40px',
+              width: '42px',
+              height: '42px',
+              minWidth: '42px',
+              minHeight: '42px',
               background: 'linear-gradient(135deg, #30d158 0%, #249d42 100%)',
-              cursor: 'pointer'
+              cursor: 'pointer',
+              touchAction: 'manipulation'
             }}
             onClick={onOpenProfile}
             title="Open Profile & Settings"
+            aria-label="Open Profile & Settings"
           >
             ₹
           </button>
           <div>
             <div className="d-flex align-items-center gap-2">
-              <h5 className="text-white fw-bold mb-0" style={{ letterSpacing: '-0.02em', fontSize: '1.05rem' }}>
+              <h5
+                className="text-white fw-bold mb-0"
+                style={{ letterSpacing: '-0.02em', fontSize: '1.05rem', cursor: 'pointer' }}
+                onClick={onOpenProfile}
+              >
                 FinTracker
               </h5>
               <button
-                className="btn btn-sm btn-link p-0 text-dim"
+                type="button"
+                className="btn btn-sm btn-link p-1 text-dim d-flex align-items-center justify-content-center"
+                style={{ minWidth: '32px', minHeight: '32px', touchAction: 'manipulation' }}
                 onClick={onOpenProfile}
                 title="Profile Settings"
+                aria-label="Profile Settings"
               >
-                <UserIcon size={14} />
+                <UserIcon size={15} />
               </button>
             </div>
             <div className="d-flex align-items-center gap-1 flex-wrap">
@@ -92,6 +109,7 @@ export const Navbar: React.FC<Props> = ({
           {/* Documents Vault shortcut */}
           {onOpenDocuments && (
             <button
+              type="button"
               className="btn btn-sm btn-outline-secondary d-none d-sm-flex align-items-center gap-1 rounded-4 px-2 py-1 fs-8"
               onClick={onOpenDocuments}
               title="My Documents & Vault"
@@ -103,6 +121,7 @@ export const Navbar: React.FC<Props> = ({
 
           {/* Quick Categories shortcut */}
           <button
+            type="button"
             className="btn btn-sm btn-outline-secondary d-none d-sm-flex align-items-center gap-1 rounded-4 px-2 py-1 fs-8"
             onClick={onOpenCategories}
             title="Manage Categories"
@@ -114,39 +133,52 @@ export const Navbar: React.FC<Props> = ({
           {/* Email Notifications Button */}
           {onOpenEmailConfig && (
             <button
+              type="button"
               className="btn btn-sm btn-outline-secondary d-flex align-items-center justify-content-center rounded-circle"
-              style={{ width: '34px', height: '34px' }}
+              style={{ width: '38px', height: '38px', minWidth: '38px', minHeight: '38px', touchAction: 'manipulation' }}
               onClick={onOpenEmailConfig}
               title="Automated Email Alerts & Triggers"
+              aria-label="Email Notifications"
             >
-              <Bell size={14} className="text-warning" />
+              <Bell size={15} className="text-warning" />
             </button>
           )}
 
           {/* Refresh Button */}
           <button
+            type="button"
             className="btn btn-sm btn-outline-secondary d-flex align-items-center justify-content-center rounded-circle"
-            style={{ width: '34px', height: '34px' }}
+            style={{ width: '38px', height: '38px', minWidth: '38px', minHeight: '38px', touchAction: 'manipulation' }}
             onClick={onRefresh}
             disabled={isRefreshing}
             title="Refresh"
+            aria-label="Refresh Data"
           >
-            <RefreshCw size={14} className={isRefreshing ? 'spin-animation' : ''} />
+            <RefreshCw size={15} className={isRefreshing ? 'spin-animation' : ''} />
           </button>
 
           {/* Profile / Account Button */}
           <button
-            className="btn btn-sm btn-outline-light rounded-4 px-2 py-1 fs-8 d-flex align-items-center gap-1"
+            type="button"
+            className="btn btn-sm btn-outline-light rounded-4 px-2.5 py-1.5 fs-8 d-flex align-items-center gap-1.5"
+            style={{
+              minHeight: '38px',
+              minWidth: '38px',
+              cursor: 'pointer',
+              touchAction: 'manipulation'
+            }}
             onClick={onOpenProfile}
+            aria-label="Open Profile Settings"
           >
-            <UserIcon size={14} />
-            <span className="d-none d-md-inline text-truncate" style={{ maxWidth: '110px' }}>
-              {user.email.split('@')[0]}
+            <UserIcon size={15} />
+            <span className="d-none d-md-inline text-truncate fw-semibold" style={{ maxWidth: '110px' }}>
+              {user.name || user.email.split('@')[0]}
             </span>
           </button>
 
           {/* Prominent + Log Expense Button (Desktop) */}
           <button
+            type="button"
             className="btn btn-success fw-bold d-none d-sm-flex align-items-center gap-1 px-3 py-2 rounded-4"
             style={{
               background: 'linear-gradient(135deg, #30d158 0%, #249d42 100%)',

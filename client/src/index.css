@@ -260,6 +260,31 @@ body {
 }
 
 /* ============================================================================
+   iOS TOP NAVIGATION BAR & SAFE AREA INSETS
+   ============================================================================ */
+.ios-navbar {
+  padding-top: max(14px, env(safe-area-inset-top, 14px)) !important;
+  padding-bottom: 12px !important;
+  padding-left: max(16px, env(safe-area-inset-left, 16px)) !important;
+  padding-right: max(16px, env(safe-area-inset-right, 16px)) !important;
+  position: sticky;
+  top: 0;
+  z-index: 1030;
+  background: var(--ios-glass-nav, rgba(7, 10, 19, 0.92));
+  backdrop-filter: blur(25px) saturate(180%);
+  -webkit-backdrop-filter: blur(25px) saturate(180%);
+}
+
+.pt-safe {
+  padding-top: max(14px, env(safe-area-inset-top, 14px)) !important;
+}
+
+.touch-manipulation {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ============================================================================
    iOS GLASSMORPHIC SURFACES
    ============================================================================ */
 .glass-card {
