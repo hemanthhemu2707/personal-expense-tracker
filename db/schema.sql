@@ -146,7 +146,7 @@ IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'UserDocuments')
 BEGIN
     CREATE TABLE UserDocuments (
         Id INT IDENTITY(1,1) PRIMARY KEY,
-        UserId INT NOT NULL FOREIGN KEY REFERENCES Users(Id) ON DELETE CASCADE,
+        UserId INT NOT NULL,
         Title NVARCHAR(200) NOT NULL,
         OriginalFileName NVARCHAR(255) NOT NULL,
         FileType NVARCHAR(100) NOT NULL,

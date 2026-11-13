@@ -49,8 +49,11 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   });
 
   if (!response.ok) {
+    if (response.status === 413) {
+      throw new Error('File payload exceeds cloud server limit (HTTP 413). Please choose a smaller file or compressed PDF (max ~3.5 MB).');
+    }
     const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.error || `HTTP ${response.status}: ${response.statusText}`);
+    throw new Error(errorData.error || `HTTP ${response.status}: ${response.statusText || 'Request failed'}`);
   }
 
   return response.json();

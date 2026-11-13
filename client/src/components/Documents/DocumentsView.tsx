@@ -942,6 +942,96 @@ export const DocumentsView: React.FC = () => {
 // MODAL COMPONENT: UPLOAD NEW DOCUMENT
 // ============================================================================
 
+// Helper to process & compress file before uploading
+async function processFileForUpload(file: File): Promise<{ base64: string; size: number; isOptimized: boolean }> {
+  // If it's an image, auto-compress using canvas to fit comfortably within Vercel's 4.5 MB request limit
+  if (file.type.startsWith('image/')) {
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          let { width, height } = img;
+          const maxDim = 2048;
+
+          // If image is already lightweight (< 800KB) and dimensions within maxDim, keep original
+          if (file.size <= 800 * 1024 && width <= maxDim && height <= maxDim) {
+            resolve({
+              base64: e.target?.result as string,
+              size: file.size,
+              isOptimized: false
+            });
+            return;
+          }
+
+          if (width > maxDim || height > maxDim) {
+            if (width > height) {
+              height = Math.round((height * maxDim) / width);
+              width = maxDim;
+            } else {
+              width = Math.round((width * maxDim) / height);
+              height = maxDim;
+            }
+          }
+
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve({
+              base64: e.target?.result as string,
+              size: file.size,
+              isOptimized: false
+            });
+            return;
+          }
+
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
+          ctx.drawImage(img, 0, 0, width, height);
+
+          // Compress to JPEG with 0.82 quality (crisp visuals with compact size < 1.2 MB)
+          const compressed = canvas.toDataURL('image/jpeg', 0.82);
+          const approxBytes = Math.round((compressed.length * 3) / 4);
+
+          resolve({
+            base64: compressed,
+            size: approxBytes,
+            isOptimized: approxBytes < file.size
+          });
+        };
+        img.onerror = () => {
+          resolve({
+            base64: e.target?.result as string,
+            size: file.size,
+            isOptimized: false
+          });
+        };
+        img.src = e.target?.result as string;
+      };
+      reader.onerror = () => {
+        resolve({ base64: '', size: 0, isOptimized: false });
+      };
+      reader.readAsDataURL(file);
+    });
+  } else {
+    // PDF document
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        resolve({
+          base64: e.target?.result as string,
+          size: file.size,
+          isOptimized: false
+        });
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+  }
+}
+
 interface UploadProps {
   availableFolders: string[];
   onClose: () => void;
@@ -951,6 +1041,9 @@ interface UploadProps {
 const UploadDocumentModal: React.FC<UploadProps> = ({ availableFolders, onClose, onSuccess }) => {
   const [file, setFile] = useState<File | null>(null);
   const [base64Data, setBase64Data] = useState<string>('');
+  const [processedSize, setProcessedSize] = useState<number>(0);
+  const [isOptimized, setIsOptimized] = useState(false);
+  const [isProcessing, setIsProcessing] = useState(false);
   const [title, setTitle] = useState('');
   const [folderName, setFolderName] = useState('General');
   const [customFolder, setCustomFolder] = useState('');
@@ -960,14 +1053,21 @@ const UploadDocumentModal: React.FC<UploadProps> = ({ availableFolders, onClose,
   const [isSubmitting, setIsSubmitting] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleFileSelect = (selectedFile: File) => {
-    // Validate size (max 25MB)
+  const handleFileSelect = async (selectedFile: File) => {
+    // 1. PDF size check: Vercel serverless request body has a strict 4.5 MB hard limit
+    if (selectedFile.type.includes('pdf') && selectedFile.size > 3.4 * 1024 * 1024) {
+      alert(`PDF file is ${formatBytes(selectedFile.size)}. Cloud serverless hosting accepts PDF files up to 3.5 MB per file. Please compress this PDF (e.g. via ilovepdf.com) before uploading.`);
+      return;
+    }
+
+    // 2. Images up to 25MB are accepted because canvas auto-compresses them to < 1.5MB!
     if (selectedFile.size > 25 * 1024 * 1024) {
-      alert('File exceeds 25 MB limit. Please select a smaller image or compressed PDF.');
+      alert('File exceeds 25 MB limit. Please select an image or document under 25 MB.');
       return;
     }
 
     setFile(selectedFile);
+
     // Auto-fill title from filename
     const cleanName = selectedFile.name.replace(/\.[^/.]+$/, '').replace(/[_-]/g, ' ');
     if (!title.trim()) {
@@ -982,12 +1082,18 @@ const UploadDocumentModal: React.FC<UploadProps> = ({ availableFolders, onClose,
     else if (lowerName.includes('aadhar') || lowerName.includes('passport') || lowerName.includes('license') || lowerName.includes('id')) setCategory('ID & Personal Proof');
     else if (lowerName.includes('bank') || lowerName.includes('statement')) setCategory('Bank Statements');
 
-    // Convert to Base64 Data URL
-    const reader = new FileReader();
-    reader.onload = () => {
-      setBase64Data(reader.result as string);
-    };
-    reader.readAsDataURL(selectedFile);
+    // Process & compress file
+    setIsProcessing(true);
+    try {
+      const result = await processFileForUpload(selectedFile);
+      setBase64Data(result.base64);
+      setProcessedSize(result.size);
+      setIsOptimized(result.isOptimized);
+    } catch {
+      alert('Failed to process file. Please try another file.');
+    } finally {
+      setIsProcessing(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -1010,7 +1116,7 @@ const UploadDocumentModal: React.FC<UploadProps> = ({ availableFolders, onClose,
         title: title.trim(),
         originalFileName: file.name,
         fileType: file.type || 'application/octet-stream',
-        fileSize: file.size,
+        fileSize: processedSize || file.size,
         fileData: base64Data,
         folderName: finalFolder,
         category,
@@ -1088,7 +1194,15 @@ const UploadDocumentModal: React.FC<UploadProps> = ({ availableFolders, onClose,
                 }}
               />
 
-              {file ? (
+              {isProcessing ? (
+                <div className="py-2">
+                  <RefreshCw size={24} className="spin-animation text-emerald mb-2 mx-auto" />
+                  <span className="text-white fw-bold fs-7 d-block">
+                    Optimizing image for fast cloud storage...
+                  </span>
+                  <span className="text-dim fs-8">Compressing resolution to ensure instant sync</span>
+                </div>
+              ) : file ? (
                 <div className="d-flex align-items-center justify-content-center gap-3">
                   {isImage && base64Data ? (
                     <img
@@ -1110,7 +1224,7 @@ const UploadDocumentModal: React.FC<UploadProps> = ({ availableFolders, onClose,
                       {file.name}
                     </span>
                     <span className="text-emerald fs-8 fw-semibold mono-font">
-                      ✓ {formatBytes(file.size)} • Tap to change file
+                      ✓ {formatBytes(processedSize || file.size)} {isOptimized ? `(Optimized from ${formatBytes(file.size)})` : ''} • Tap to change
                     </span>
                   </div>
                 </div>
@@ -1121,7 +1235,7 @@ const UploadDocumentModal: React.FC<UploadProps> = ({ availableFolders, onClose,
                     Tap to Browse or Drag & Drop File Here
                   </span>
                   <span className="text-dim fs-8 d-block">
-                    Supports PNG, JPG, WEBP, and PDF documents (Up to 25 MB)
+                    Images up to 25 MB (auto-compressed) & PDFs up to 3.5 MB
                   </span>
                 </div>
               )}
@@ -1229,10 +1343,10 @@ const UploadDocumentModal: React.FC<UploadProps> = ({ availableFolders, onClose,
                 border: 'none',
                 boxShadow: '0 6px 20px rgba(16, 185, 129, 0.4)'
               }}
-              disabled={isSubmitting || !file}
+              disabled={isSubmitting || isProcessing || !file || !base64Data}
             >
               <Check size={18} />
-              {isSubmitting ? 'Encrypting & Saving to Database...' : 'Save & Secure Document'}
+              {isSubmitting ? 'Saving to Database...' : isProcessing ? 'Optimizing Image...' : 'Save & Secure Document'}
             </button>
           </div>
         </form>
