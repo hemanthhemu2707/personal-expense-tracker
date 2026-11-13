@@ -87,11 +87,15 @@ export const BudgetConfigModal: React.FC<Props> = ({
 
   return (
     <div className="ios-modal-backdrop" onClick={onClose}>
-      <div className="ios-modal-sheet" onClick={e => e.stopPropagation()}>
-        <div className="ios-grab-handle" />
+      <div
+        className="ios-modal-sheet d-flex flex-column"
+        style={{ maxWidth: '560px', maxHeight: '92vh' }}
+        onClick={e => e.stopPropagation()}
+      >
+        <div className="ios-grab-handle flex-shrink-0" />
 
         {/* Header */}
-        <div className="d-flex justify-content-between align-items-center mb-3">
+        <div className="d-flex justify-content-between align-items-center mb-2.5 flex-shrink-0">
           <div className="d-flex align-items-center gap-2">
             <div
               className="d-flex align-items-center justify-content-center text-white fw-bold rounded-4 shadow-sm"
@@ -114,191 +118,197 @@ export const BudgetConfigModal: React.FC<Props> = ({
         </div>
 
         {successMsg && (
-          <div className="p-3 mb-3 rounded-4 bg-success bg-opacity-20 border border-success border-opacity-30 d-flex align-items-center gap-2 text-success">
+          <div className="p-2.5 mb-2.5 rounded-4 bg-success bg-opacity-20 border border-success border-opacity-30 d-flex align-items-center gap-2 text-success flex-shrink-0">
             <Check size={18} />
             <span className="fw-bold fs-7">Budget configuration updated successfully!</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit}>
-          {/* 1. SALARY CREDIT DAY CONFIGURATION */}
-          <div className="glass-card p-3 mb-3">
-            <div className="d-flex justify-content-between align-items-center mb-2">
-              <label className="text-dim fs-8 fw-bold text-uppercase d-flex align-items-center gap-1 mb-0">
-                <Calendar size={14} className="text-emerald" />
-                <span>Salary Credit Day (Day of Month)</span>
-              </label>
-              <span className="badge-soft badge-soft-success fw-bold fs-8">
-                {getOrdinalSuffix(salaryDay)} of month
+        <form onSubmit={handleSubmit} className="d-flex flex-column flex-grow-1 overflow-hidden" style={{ minHeight: 0 }}>
+          {/* Scrollable Form Body */}
+          <div className="overflow-y-auto pe-1 flex-grow-1" style={{ paddingBottom: '12px' }}>
+            {/* 1. SALARY CREDIT DAY CONFIGURATION */}
+            <div className="glass-card p-3 mb-3">
+              <div className="d-flex justify-content-between align-items-center mb-2">
+                <label className="text-dim fs-8 fw-bold text-uppercase d-flex align-items-center gap-1 mb-0">
+                  <Calendar size={14} className="text-emerald" />
+                  <span>Salary Credit Day (Day of Month)</span>
+                </label>
+                <span className="badge-soft badge-soft-success fw-bold fs-8">
+                  {getOrdinalSuffix(salaryDay)} of month
+                </span>
+              </div>
+
+              {/* Quick 1-Tap Salary Day Selectors */}
+              <div className="d-flex gap-2 flex-wrap mb-3">
+                {[1, 2, 5, 7, 10, 25, 28].map(day => (
+                  <button
+                    key={day}
+                    type="button"
+                    className={`ios-chip ${salaryDay === day ? 'active' : ''}`}
+                    onClick={() => setSalaryDay(day)}
+                  >
+                    {getOrdinalSuffix(day)}
+                  </button>
+                ))}
+              </div>
+
+              {/* Range Slider for granular control */}
+              <input
+                type="range"
+                className="form-range"
+                min="1"
+                max="28"
+                value={salaryDay}
+                onChange={e => setSalaryDay(parseInt(e.target.value, 10))}
+              />
+
+              <span className="text-dim fs-8 mt-1 d-block">
+                Your spending budget will automatically renew on the {getOrdinalSuffix(salaryDay)} of every month.
               </span>
             </div>
 
-            {/* Quick 1-Tap Salary Day Selectors */}
-            <div className="d-flex gap-2 flex-wrap mb-3">
-              {[1, 2, 5, 7, 10, 25, 28].map(day => (
-                <button
-                  key={day}
-                  type="button"
-                  className={`ios-chip ${salaryDay === day ? 'active' : ''}`}
-                  onClick={() => setSalaryDay(day)}
-                >
-                  {getOrdinalSuffix(day)}
-                </button>
-              ))}
-            </div>
-
-            {/* Range Slider for granular control */}
-            <input
-              type="range"
-              className="form-range"
-              min="1"
-              max="28"
-              value={salaryDay}
-              onChange={e => setSalaryDay(parseInt(e.target.value, 10))}
-            />
-
-            <span className="text-dim fs-8 mt-1 d-block">
-              Your spending budget will automatically renew on the {getOrdinalSuffix(salaryDay)} of every month.
-            </span>
-          </div>
-
-          {/* 2. DAILY BUDGET MODE (AUTO DYNAMIC vs CUSTOM CAP) */}
-          <div className="glass-card p-3 mb-3">
-            <label className="text-dim fs-8 fw-bold text-uppercase mb-2 d-block">
-              Daily Budget Calculation Mode
-            </label>
-
-            {/* Segmented Control */}
-            <div className="ios-segmented-control mb-3">
-              <button
-                type="button"
-                className={`ios-segment-btn text-nowrap ${dailyBudgetMode === 'dynamic' ? 'active' : ''}`}
-                onClick={() => setDailyBudgetMode('dynamic')}
-              >
-                ⚡ Auto Dynamic
-              </button>
-              <button
-                type="button"
-                className={`ios-segment-btn text-nowrap ${dailyBudgetMode === 'custom' ? 'active' : ''}`}
-                onClick={() => setDailyBudgetMode('custom')}
-              >
-                🎯 Fixed Daily Cap
-              </button>
-            </div>
-
-            {dailyBudgetMode === 'dynamic' ? (
-              <div
-                className="p-3 rounded-4 mb-2"
-                style={{
-                  background: 'rgba(15, 23, 42, 0.85)',
-                  border: '1px solid rgba(255, 255, 255, 0.12)'
-                }}
-              >
-                <div className="d-flex align-items-center gap-2 mb-1">
-                  <span className="badge-soft badge-soft-success py-0 px-2" style={{ fontSize: '10px' }}>
-                    ⚡ RECOMMENDED
-                  </span>
-                  <span className="fs-8 fw-bold text-white">Dynamic Safe Target</span>
-                </div>
-                <span className="fs-8 text-dim d-block mb-1" style={{ lineHeight: '1.45' }}>
-                  Divides your remaining monthly safe-to-spend pool by the exact number of days remaining until your salary on the {getOrdinalSuffix(salaryDay)}.
-                </span>
-                <span className="fs-8 text-emerald fw-semibold d-block">
-                  ✓ Automatically cushions your budget if you spend more or less on any day.
-                </span>
-              </div>
-            ) : (
-              <div>
-                <label className="text-dim fs-8 fw-bold text-uppercase mb-1 d-block">
-                  Custom Daily Cap (₹)
-                </label>
-                <div className="ios-input-group d-flex align-items-center gap-2">
-                  <span className="mono-font fw-bold text-emerald">₹</span>
-                  <input
-                    type="text"
-                    inputMode="decimal"
-                    pattern="[0-9]*\.?[0-9]*"
-                    className="ios-input mono-font fs-5 fw-bold"
-                    placeholder="800"
-                    value={customDailyTarget}
-                    onChange={e => {
-                      const val = e.target.value;
-                      if (val === '' || /^\d*\.?\d*$/.test(val)) setCustomDailyTarget(val);
-                    }}
-                    required={dailyBudgetMode === 'custom'}
-                  />
-                </div>
-                <span className="text-dim fs-8 mt-1 d-block">
-                  A strict daily cap regardless of remaining days.
-                </span>
-              </div>
-            )}
-          </div>
-
-          {/* 3. TARGET MONTHLY SAVINGS */}
-          <div className="glass-card p-3 mb-3">
-            <div className="d-flex justify-content-between align-items-center mb-1">
-              <label className="text-dim fs-8 fw-bold text-uppercase mb-0 d-flex align-items-center gap-1">
-                <Shield size={14} className="text-info" />
-                <span>Target Monthly Savings (₹)</span>
+            {/* 2. DAILY BUDGET MODE (AUTO DYNAMIC vs CUSTOM CAP) */}
+            <div className="glass-card p-3 mb-3">
+              <label className="text-dim fs-8 fw-bold text-uppercase mb-2 d-block">
+                Daily Budget Calculation Mode
               </label>
-              <span className="text-dim fs-8">Deducted before daily budget</span>
+
+              {/* Segmented Control */}
+              <div className="ios-segmented-control mb-3">
+                <button
+                  type="button"
+                  className={`ios-segment-btn text-nowrap ${dailyBudgetMode === 'dynamic' ? 'active' : ''}`}
+                  onClick={() => setDailyBudgetMode('dynamic')}
+                >
+                  ⚡ Auto Dynamic
+                </button>
+                <button
+                  type="button"
+                  className={`ios-segment-btn text-nowrap ${dailyBudgetMode === 'custom' ? 'active' : ''}`}
+                  onClick={() => setDailyBudgetMode('custom')}
+                >
+                  🎯 Fixed Daily Cap
+                </button>
+              </div>
+
+              {dailyBudgetMode === 'dynamic' ? (
+                <div
+                  className="p-3 rounded-4 mb-2"
+                  style={{
+                    background: 'rgba(15, 23, 42, 0.85)',
+                    border: '1px solid rgba(255, 255, 255, 0.12)'
+                  }}
+                >
+                  <div className="d-flex align-items-center gap-2 mb-1">
+                    <span className="badge-soft badge-soft-success py-0 px-2" style={{ fontSize: '10px' }}>
+                      ⚡ RECOMMENDED
+                    </span>
+                    <span className="fs-8 fw-bold text-white">Dynamic Safe Target</span>
+                  </div>
+                  <span className="fs-8 text-dim d-block mb-1" style={{ lineHeight: '1.45' }}>
+                    Divides your remaining monthly safe-to-spend pool by the exact number of days remaining until your salary on the {getOrdinalSuffix(salaryDay)}.
+                  </span>
+                  <span className="fs-8 text-emerald fw-semibold d-block">
+                    ✓ Automatically cushions your budget if you spend more or less on any day.
+                  </span>
+                </div>
+              ) : (
+                <div>
+                  <label className="text-dim fs-8 fw-bold text-uppercase mb-1 d-block">
+                    Custom Daily Cap (₹)
+                  </label>
+                  <div className="ios-input-group d-flex align-items-center gap-2">
+                    <span className="mono-font fw-bold text-emerald">₹</span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      pattern="[0-9]*\.?[0-9]*"
+                      className="ios-input mono-font fs-5 fw-bold"
+                      placeholder="800"
+                      value={customDailyTarget}
+                      onChange={e => {
+                        const val = e.target.value;
+                        if (val === '' || /^\d*\.?\d*$/.test(val)) setCustomDailyTarget(val);
+                      }}
+                      required={dailyBudgetMode === 'custom'}
+                    />
+                  </div>
+                  <span className="text-dim fs-8 mt-1 d-block">
+                    A strict daily cap regardless of remaining days.
+                  </span>
+                </div>
+              )}
             </div>
-            <div className="ios-input-group d-flex align-items-center gap-2 mt-2">
-              <span className="mono-font fw-bold text-info">₹</span>
-              <input
-                type="text"
-                inputMode="decimal"
-                pattern="[0-9]*\.?[0-9]*"
-                className="ios-input mono-font fs-6 fw-bold"
-                placeholder="10000"
-                value={targetSavings}
-                onChange={e => {
-                  const val = e.target.value;
-                  if (val === '' || /^\d*\.?\d*$/.test(val)) setTargetSavings(val);
-                }}
-              />
+
+            {/* 3. TARGET MONTHLY SAVINGS */}
+            <div className="glass-card p-3 mb-3">
+              <div className="d-flex justify-content-between align-items-center mb-1">
+                <label className="text-dim fs-8 fw-bold text-uppercase mb-0 d-flex align-items-center gap-1">
+                  <Shield size={14} className="text-info" />
+                  <span>Target Monthly Savings (₹)</span>
+                </label>
+                <span className="text-dim fs-8">Deducted before daily budget</span>
+              </div>
+              <div className="ios-input-group d-flex align-items-center gap-2 mt-2">
+                <span className="mono-font fw-bold text-info">₹</span>
+                <input
+                  type="text"
+                  inputMode="decimal"
+                  pattern="[0-9]*\.?[0-9]*"
+                  className="ios-input mono-font fs-6 fw-bold"
+                  placeholder="10000"
+                  value={targetSavings}
+                  onChange={e => {
+                    const val = e.target.value;
+                    if (val === '' || /^\d*\.?\d*$/.test(val)) setTargetSavings(val);
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* 4. LIVE SALARY CYCLE SUMMARY PREVIEW */}
+            <div className="glass-card p-3 mb-2 border-emerald border-opacity-30">
+              <span className="fs-8 fw-bold text-uppercase text-emerald d-block mb-2">
+                Preview With Your Settings
+              </span>
+              <div className="row g-2">
+                <div className="col-6">
+                  <div className="text-dim fs-8">Monthly Inflow:</div>
+                  <div className="mono-font fw-bold text-white fs-7">{formatINR(parsedIncome)}</div>
+                </div>
+                <div className="col-6">
+                  <div className="text-dim fs-8">Fixed EMIs:</div>
+                  <div className="mono-font fw-bold text-warning fs-7">{formatINR(fixedCommitments)}</div>
+                </div>
+                <div className="col-6">
+                  <div className="text-dim fs-8">Target Savings:</div>
+                  <div className="mono-font fw-bold text-info fs-7">{formatINR(parsedSavings)}</div>
+                </div>
+                <div className="col-6">
+                  <div className="text-dim fs-8">Safe Variable Pool:</div>
+                  <div className="mono-font fw-bold text-emerald fs-7">{formatINR(safePoolPreview)}</div>
+                </div>
+              </div>
             </div>
           </div>
 
-          {/* 4. LIVE SALARY CYCLE SUMMARY PREVIEW */}
-          <div className="glass-card p-3 mb-3 border-emerald border-opacity-30">
-            <span className="fs-8 fw-bold text-uppercase text-emerald d-block mb-2">
-              Preview With Your Settings
-            </span>
-            <div className="row g-2">
-              <div className="col-6">
-                <div className="text-dim fs-8">Monthly Inflow:</div>
-                <div className="mono-font fw-bold text-white fs-7">{formatINR(parsedIncome)}</div>
-              </div>
-              <div className="col-6">
-                <div className="text-dim fs-8">Fixed EMIs:</div>
-                <div className="mono-font fw-bold text-warning fs-7">{formatINR(fixedCommitments)}</div>
-              </div>
-              <div className="col-6">
-                <div className="text-dim fs-8">Target Savings:</div>
-                <div className="mono-font fw-bold text-info fs-7">{formatINR(parsedSavings)}</div>
-              </div>
-              <div className="col-6">
-                <div className="text-dim fs-8">Safe Variable Pool:</div>
-                <div className="mono-font fw-bold text-emerald fs-7">{formatINR(safePoolPreview)}</div>
-              </div>
-            </div>
+          {/* Sticky Bottom Action Button */}
+          <div className="pt-2.5 border-top border-white border-opacity-10 flex-shrink-0">
+            <button
+              type="submit"
+              className="btn btn-primary w-100 py-3 fw-bold rounded-4 d-flex align-items-center justify-content-center gap-2 text-white"
+              style={{
+                background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)',
+                border: 'none',
+                boxShadow: '0 6px 20px rgba(14, 165, 233, 0.4)'
+              }}
+              disabled={isSubmitting}
+            >
+              <Check size={18} />
+              {isSubmitting ? 'Saving Configuration...' : 'Save Budget Configuration'}
+            </button>
           </div>
-
-          {/* Action Button */}
-          <button
-            type="submit"
-            className="btn btn-primary w-100 py-3 fw-bold rounded-4 mb-2 d-flex align-items-center justify-content-center gap-2"
-            style={{
-              background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)',
-              border: 'none',
-              boxShadow: '0 6px 20px rgba(14, 165, 233, 0.4)'
-            }}
-            disabled={isSubmitting}
-          >
-            {isSubmitting ? 'Saving Configuration...' : 'Save Budget Configuration'}
-          </button>
         </form>
       </div>
     </div>

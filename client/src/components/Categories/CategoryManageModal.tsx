@@ -167,11 +167,15 @@ export const CategoryManageModal: React.FC<Props> = ({
 
   return (
     <div className="ios-modal-backdrop" onClick={onClose}>
-      <div className="ios-modal-sheet" onClick={e => e.stopPropagation()}>
-        <div className="ios-grab-handle" />
+      <div
+        className="ios-modal-sheet d-flex flex-column"
+        style={{ maxHeight: '92vh' }}
+        onClick={e => e.stopPropagation()}
+      >
+        <div className="ios-grab-handle flex-shrink-0" />
 
         {/* Header */}
-        <div className="d-flex justify-content-between align-items-center mb-3">
+        <div className="d-flex justify-content-between align-items-center mb-3 flex-shrink-0">
           <div className="d-flex align-items-center gap-2">
             <div className="p-2 rounded-4 bg-purple bg-opacity-20 text-purple">
               {activeTab === 'expense' ? <Tag size={20} /> : <Landmark size={20} />}
@@ -187,7 +191,7 @@ export const CategoryManageModal: React.FC<Props> = ({
         </div>
 
         {/* Tabs: Expense Categories vs Loan Categories */}
-        <div className="p-1 rounded-4 d-flex align-items-center mb-3" style={{ background: 'rgba(255, 255, 255, 0.05)' }}>
+        <div className="p-1 rounded-4 d-flex align-items-center mb-3 flex-shrink-0" style={{ background: 'rgba(255, 255, 255, 0.05)' }}>
           <button
             type="button"
             className={`btn btn-sm w-50 py-2 rounded-3 fw-semibold fs-8 d-flex align-items-center justify-content-center gap-1.5 ${
@@ -210,6 +214,8 @@ export const CategoryManageModal: React.FC<Props> = ({
           </button>
         </div>
 
+        {/* Scrollable Tab Body */}
+        <div className="overflow-y-auto pe-1 flex-grow-1" style={{ paddingBottom: '16px', minHeight: 0 }}>
         {/* ================= TAB 1: EXPENSE CATEGORIES ================= */}
         {activeTab === 'expense' && (
           <>
@@ -512,6 +518,7 @@ export const CategoryManageModal: React.FC<Props> = ({
             </div>
           </>
         )}
+        </div>
       </div>
     </div>
   );

@@ -189,11 +189,11 @@ export const EmailConfigModal: React.FC<Props> = ({ isOpen, onClose, user }) => 
   return (
     <div className="ios-modal-backdrop" onClick={onClose}>
       <div
-        className="ios-modal-sheet"
-        style={{ maxWidth: '640px' }}
+        className="ios-modal-sheet d-flex flex-column"
+        style={{ maxWidth: '640px', maxHeight: '92vh' }}
         onClick={e => e.stopPropagation()}
       >
-        <div className="ios-grab-handle" />
+        <div className="ios-grab-handle flex-shrink-0" />
 
         {/* Header */}
         <div className="d-flex justify-content-between align-items-center mb-3">
@@ -304,11 +304,13 @@ export const EmailConfigModal: React.FC<Props> = ({ isOpen, onClose, user }) => 
         </div>
 
         {saveSuccess && (
-          <div className="p-2 mb-3 rounded-4 bg-success bg-opacity-20 border border-success border-opacity-30 d-flex align-items-center gap-2 text-success fs-8">
+          <div className="p-2 mb-3 rounded-4 bg-success bg-opacity-20 border border-success border-opacity-30 d-flex align-items-center gap-2 text-success fs-8 flex-shrink-0">
             <Check size={16} /> Preferences saved successfully!
           </div>
         )}
 
+        {/* Scrollable Tab Content Body */}
+        <div className="overflow-y-auto pe-1 flex-grow-1" style={{ paddingBottom: '16px', minHeight: 0 }}>
         {/* TAB 1: ALERT TRIGGERS */}
         {activeTab === 'triggers' && (
           <form onSubmit={handleSaveConfig} className="d-flex flex-column gap-3">
@@ -787,6 +789,7 @@ export const EmailConfigModal: React.FC<Props> = ({ isOpen, onClose, user }) => 
             )}
           </div>
         )}
+        </div>
 
         {/* Child Sub-Modal for Viewing Historical HTML Email */}
         {activeLogPreview && (
