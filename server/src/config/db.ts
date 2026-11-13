@@ -7,7 +7,7 @@ import sql from 'mssql';
 import fs from 'fs';
 import path from 'path';
 import { ENV } from './env';
-import { EmailNotificationConfig, EmailLogEntry, BankAccount, BankTransaction } from '@expense-tracker/shared';
+import { EmailNotificationConfig, EmailLogEntry, BankAccount, BankTransaction, UserDocument } from '@expense-tracker/shared';
 
 export const dbConfig: sql.config = {
   server: ENV.DB_SERVER,
@@ -113,6 +113,7 @@ export interface FallbackStore {
   bankTransactions: BankTransaction[];
   emailConfigs: Record<number, EmailNotificationConfig>;
   emailLogs: EmailLogEntry[];
+  documents: UserDocument[];
 }
 
 export const fallbackStore: FallbackStore = {
@@ -328,7 +329,8 @@ export const fallbackStore: FallbackStore = {
       balanceAfter: 26345.86,
       createdAt: '2026-11-06T13:50:40.000Z'
     }
-  ]
+  ],
+  documents: []
 };
 
 // ============================================================================
@@ -455,6 +457,27 @@ async function runSchemaMigrations() {
           IF NOT EXISTS (SELECT 1 FROM Loans WHERE LoanName = 'Personal Borrowing - Siddu')
               INSERT INTO Loans (UserId, LoanName, LoanType, OriginalPrincipal, CurrentOutstanding, InterestRateAnnual, MonthlyEMI, TenureMonths, IsActive)
               VALUES (1, 'Personal Borrowing - Siddu', 'Informal Borrowing', 50000.00, 50000.00, 0.00, 0.00, 12, 1);
+
+          -- User Documents & File Vault
+          IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'UserDocuments')
+          BEGIN
+              CREATE TABLE UserDocuments (
+                  Id INT IDENTITY(1,1) PRIMARY KEY,
+                  UserId INT NOT NULL FOREIGN KEY REFERENCES Users(Id) ON DELETE CASCADE,
+                  Title NVARCHAR(200) NOT NULL,
+                  OriginalFileName NVARCHAR(255) NOT NULL,
+                  FileType NVARCHAR(100) NOT NULL,
+                  FileSize INT NOT NULL,
+                  FileData NVARCHAR(MAX) NOT NULL,
+                  FolderName NVARCHAR(100) NOT NULL DEFAULT 'General',
+                  Category NVARCHAR(100) NOT NULL DEFAULT 'Other',
+                  Notes NVARCHAR(MAX) NULL,
+                  Tags NVARCHAR(255) NULL,
+                  CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+                  UpdatedAt DATETIME2 NULL
+              );
+              CREATE INDEX IX_UserDocuments_UserId ON UserDocuments(UserId, FolderName, CreatedAt DESC);
+          END;
         `);
       } catch (e) {}
     }

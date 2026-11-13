@@ -26,6 +26,7 @@ import { BudgetConfigModal } from './components/Budget/BudgetConfigModal';
 import { EmailConfigModal } from './components/Notifications/EmailConfigModal';
 import { CreditMoneyModal } from './components/Bank/CreditMoneyModal';
 import { BankActionModal } from './components/Bank/BankActionModal';
+import { DocumentsView } from './components/Documents/DocumentsView';
 import { ErrorBoundary } from './components/Common/ErrorBoundary';
 import {
   Plus,
@@ -40,6 +41,7 @@ import {
   AlertCircle,
   RefreshCw,
   Tag,
+  FolderLock,
   User as UserIcon
 } from 'lucide-react';
 
@@ -49,7 +51,7 @@ export const App: React.FC = () => {
   const [loading, setLoading] = useState(Boolean(localStorage.getItem('token')));
   const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'expenses' | 'debts' | 'analytics'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'expenses' | 'debts' | 'analytics' | 'documents'>('dashboard');
 
   // Modals
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
@@ -293,6 +295,7 @@ export const App: React.FC = () => {
         onOpenProfile={() => setIsProfileOpen(true)}
         onOpenCategories={() => setIsCategoriesOpen(true)}
         onOpenEmailConfig={() => setIsEmailConfigOpen(true)}
+        onOpenDocuments={() => setActiveTab('documents')}
       />
 
       <div className="container-fluid px-3 px-md-4 app-content-body">
@@ -330,6 +333,17 @@ export const App: React.FC = () => {
             onClick={() => setActiveTab('debts')}
           >
             <Landmark size={16} className="me-1" /> Debts & Loans ({data.loans.length})
+          </button>
+          <button
+            className={`btn btn-sm ${
+              activeTab === 'documents'
+                ? 'btn-success text-white fw-bold'
+                : 'btn-outline-secondary text-light'
+            } px-3 py-2 rounded-4`}
+            style={activeTab === 'documents' ? { background: '#10b981', borderColor: '#10b981' } : {}}
+            onClick={() => setActiveTab('documents')}
+          >
+            <FolderLock size={16} className="me-1" /> My Documents
           </button>
           <button
             className={`btn btn-sm ${
@@ -593,6 +607,13 @@ export const App: React.FC = () => {
               dailySpendingHistory={data.dailySpendingHistory || []}
               categoryDistribution={data.categoryDistribution || []}
             />
+          </ErrorBoundary>
+        )}
+
+        {/* TAB 5: MY DOCUMENTS & SECURE VAULT */}
+        {activeTab === 'documents' && (
+          <ErrorBoundary fallbackTitle="Could not load document vault">
+            <DocumentsView />
           </ErrorBoundary>
         )}
       </div>

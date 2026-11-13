@@ -115,7 +115,8 @@ export const CreditMoneyModal: React.FC<Props> = ({
         onClick={e => e.stopPropagation()}
         style={{
           maxWidth: '520px',
-          maxHeight: '92vh',
+          maxHeight: 'min(90vh, 740px)',
+          height: 'auto',
           display: 'flex',
           flexDirection: 'column'
         }}
@@ -190,8 +191,8 @@ export const CreditMoneyModal: React.FC<Props> = ({
             </button>
           </div>
         ) : (
-          <form onSubmit={handleSubmit} className="d-flex flex-column flex-grow-1 overflow-hidden">
-            <div className="overflow-y-auto pe-1 flex-grow-1 d-flex flex-column gap-2" style={{ paddingBottom: '12px' }}>
+          <form onSubmit={handleSubmit} className="d-flex flex-column flex-grow-1 overflow-hidden" style={{ minHeight: 0 }}>
+            <div className="overflow-y-auto pe-1 flex-grow-1 d-flex flex-column gap-2" style={{ minHeight: 0, paddingBottom: '16px' }}>
               {/* 1. Large Centered Amount Input */}
             <div className="glass-card p-3 mb-3 text-center">
               <label className="text-dim fs-8 fw-bold text-uppercase mb-1 d-block">

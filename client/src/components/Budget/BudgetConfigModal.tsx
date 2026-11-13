@@ -89,7 +89,7 @@ export const BudgetConfigModal: React.FC<Props> = ({
     <div className="ios-modal-backdrop" onClick={onClose}>
       <div
         className="ios-modal-sheet d-flex flex-column"
-        style={{ maxWidth: '560px', maxHeight: '92vh' }}
+        style={{ maxWidth: '560px', maxHeight: 'min(90vh, 740px)', height: 'auto', display: 'flex', flexDirection: 'column' }}
         onClick={e => e.stopPropagation()}
       >
         <div className="ios-grab-handle flex-shrink-0" />
@@ -108,11 +108,11 @@ export const BudgetConfigModal: React.FC<Props> = ({
               <Sliders size={20} />
             </div>
             <div>
-              <h5 className="text-white fw-bold mb-0">Budget & Salary Config</h5>
+              <h5 className="text-white fw-bold mb-0 fs-6">Budget & Salary Config</h5>
               <span className="text-dim fs-8">Configure salary cycle & daily budget targets</span>
             </div>
           </div>
-          <button className="btn btn-sm btn-link text-dim p-0" onClick={onClose}>
+          <button className="btn btn-sm btn-link text-dim p-0" onClick={onClose} aria-label="Close">
             <X size={22} />
           </button>
         </div>
@@ -126,7 +126,7 @@ export const BudgetConfigModal: React.FC<Props> = ({
 
         <form onSubmit={handleSubmit} className="d-flex flex-column flex-grow-1 overflow-hidden" style={{ minHeight: 0 }}>
           {/* Scrollable Form Body */}
-          <div className="overflow-y-auto pe-1 flex-grow-1" style={{ paddingBottom: '12px' }}>
+          <div className="overflow-y-auto pe-1 flex-grow-1" style={{ minHeight: 0, paddingBottom: '16px' }}>
             {/* 1. SALARY CREDIT DAY CONFIGURATION */}
             <div className="glass-card p-3 mb-3">
               <div className="d-flex justify-content-between align-items-center mb-2">
@@ -294,10 +294,10 @@ export const BudgetConfigModal: React.FC<Props> = ({
           </div>
 
           {/* Sticky Bottom Action Button */}
-          <div className="pt-2.5 border-top border-white border-opacity-10 flex-shrink-0">
+          <div className="pt-2.5 border-top border-white border-opacity-10 flex-shrink-0 mt-auto pb-safe">
             <button
               type="submit"
-              className="btn btn-primary w-100 py-3 fw-bold rounded-4 d-flex align-items-center justify-content-center gap-2 text-white"
+              className="btn btn-primary w-100 py-2.5 fw-bold rounded-4 d-flex align-items-center justify-content-center gap-2 text-white"
               style={{
                 background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)',
                 border: 'none',

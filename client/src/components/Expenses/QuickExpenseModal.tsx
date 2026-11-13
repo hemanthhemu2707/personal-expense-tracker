@@ -222,7 +222,8 @@ export const QuickExpenseModal: React.FC<Props> = ({
         onClick={e => e.stopPropagation()}
         style={{
           maxWidth: '520px',
-          maxHeight: '92vh',
+          maxHeight: 'min(90vh, 740px)',
+          height: 'auto',
           display: 'flex',
           flexDirection: 'column'
         }}
@@ -271,8 +272,8 @@ export const QuickExpenseModal: React.FC<Props> = ({
         </div>
 
         {/* Scrollable Form Body */}
-        <form onSubmit={handleSubmit} className="d-flex flex-column flex-grow-1 overflow-hidden">
-          <div className="overflow-y-auto pe-1 flex-grow-1" style={{ paddingBottom: '12px' }}>
+        <form onSubmit={handleSubmit} className="d-flex flex-column flex-grow-1 overflow-hidden" style={{ minHeight: 0 }}>
+          <div className="overflow-y-auto pe-1 flex-grow-1" style={{ minHeight: 0, paddingBottom: '16px' }}>
             {/* Quick Presets (Only in Add mode when empty) */}
             {!isEditMode && !amount && (
               <div className="d-flex align-items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 mb-2">

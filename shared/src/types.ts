@@ -385,3 +385,53 @@ export interface SendTestEmailDTO {
   triggerType: EmailTriggerType;
   targetEmail?: string;
 }
+
+// ============================================================================
+// MY DOCUMENTS & SECURE FILE VAULT TYPES
+// ============================================================================
+
+export interface UserDocument {
+  id: number;
+  userId: number;
+  title: string;
+  originalFileName: string;
+  fileType: string; // e.g. 'application/pdf', 'image/png', 'image/jpeg', 'image/webp'
+  fileSize: number; // in bytes
+  fileData?: string; // Base64 Data URL (omitted in compact list queries for high speed)
+  folderName: string; // e.g. 'General', 'Bills & Invoices', 'Salary & Tax', 'ID Proofs', 'Bank & Loans'
+  category: string; // e.g. 'Invoice', 'Receipt', 'Salary Slip', 'Tax Document', 'ID Card', 'Bank Statement', 'Other'
+  notes?: string;
+  tags?: string[];
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface CreateDocumentDTO {
+  title: string;
+  originalFileName: string;
+  fileType: string;
+  fileSize: number;
+  fileData: string; // Base64 Data URL
+  folderName?: string;
+  category?: string;
+  notes?: string;
+  tags?: string[];
+}
+
+export interface UpdateDocumentDTO {
+  title?: string;
+  folderName?: string;
+  category?: string;
+  notes?: string;
+  tags?: string[];
+  fileData?: string;
+  originalFileName?: string;
+  fileType?: string;
+  fileSize?: number;
+}
+
+export interface DocumentFolderSummary {
+  folderName: string;
+  documentCount: number;
+  totalSizeBytes: number;
+}

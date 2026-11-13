@@ -79,7 +79,7 @@ export const ProfileModal: React.FC<Props> = ({
       <div
         className="ios-modal-sheet d-flex flex-column"
         onClick={e => e.stopPropagation()}
-        style={{ maxWidth: '540px', maxHeight: '92vh', display: 'flex', flexDirection: 'column' }}
+        style={{ maxWidth: '540px', maxHeight: 'min(90vh, 740px)', height: 'auto', display: 'flex', flexDirection: 'column' }}
       >
         <div className="ios-grab-handle flex-shrink-0" />
 
@@ -106,7 +106,7 @@ export const ProfileModal: React.FC<Props> = ({
           </button>
         </div>
 
-        <div className="overflow-y-auto pe-1 flex-grow-1" style={{ paddingBottom: '12px' }}>
+        <div className="overflow-y-auto pe-1 flex-grow-1" style={{ minHeight: 0, paddingBottom: '16px' }}>
           {/* 1. Monthly Inflow Section */}
         <div className="glass-card p-3 mb-3">
           <div className="d-flex justify-content-between align-items-center mb-2">

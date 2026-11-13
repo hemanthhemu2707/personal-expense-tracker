@@ -96,11 +96,12 @@ export const BankActionModal: React.FC<Props> = ({
 
   useEffect(() => {
     if (isOpen) {
-      setActiveTab(initialTab);
-      if (initialTab) {
-        setActiveTab(initialTab);
-      } else if (bankAccounts.length === 0) {
+      if (bankAccounts.length === 0) {
         setActiveTab('add');
+      } else if (initialTab) {
+        setActiveTab(initialTab);
+      } else {
+        setActiveTab('transfer');
       }
       if (defaultBankId) {
         setTransferFromId(defaultBankId);
@@ -296,7 +297,7 @@ export const BankActionModal: React.FC<Props> = ({
       <div
         className="ios-modal-sheet d-flex flex-column"
         onClick={e => e.stopPropagation()}
-        style={{ maxWidth: '560px', maxHeight: '92vh', display: 'flex', flexDirection: 'column' }}
+        style={{ maxWidth: '580px', maxHeight: 'min(90vh, 760px)', height: 'auto', display: 'flex', flexDirection: 'column' }}
       >
         <div className="ios-grab-handle flex-shrink-0" />
 
@@ -371,13 +372,33 @@ export const BankActionModal: React.FC<Props> = ({
         </div>
 
         {/* Scrollable Tab Body */}
-        <div className="overflow-y-auto pe-1 flex-grow-1" style={{ paddingBottom: '12px' }}>
+        <div className="overflow-y-auto pe-1 flex-grow-1" style={{ minHeight: 0, paddingBottom: '16px' }}>
 
         {/* ============================================================== */}
         {/* TAB 1: TRANSFER BETWEEN ACCOUNTS                               */}
         {/* ============================================================== */}
         {activeTab === 'transfer' && (
-          <form onSubmit={handleTransferSubmit}>
+          accounts.length < 2 ? (
+            <div className="glass-card p-4 text-center my-3">
+              <ArrowLeftRight size={36} className="text-dim opacity-50 mb-2 mx-auto" />
+              <h6 className="fw-bold text-white mb-1">
+                {accounts.length === 0 ? 'No Accounts Linked Yet' : 'At Least 2 Accounts Needed'}
+              </h6>
+              <p className="text-dim fs-8 mb-3">
+                {accounts.length === 0
+                  ? 'Please link your bank accounts or cash wallet to transfer funds between accounts.'
+                  : `You currently have 1 account (${accounts[0].bankName}). Add a second bank account or cash wallet to make transfers.`}
+              </p>
+              <button
+                type="button"
+                className="btn btn-success btn-sm px-3 py-2 rounded-3 fw-bold d-inline-flex align-items-center gap-1.5"
+                onClick={() => setActiveTab('add')}
+              >
+                <Plus size={15} /> {accounts.length === 0 ? 'Add First Account' : 'Add Second Account'}
+              </button>
+            </div>
+          ) : (
+          <form onSubmit={handleTransferSubmit} className="d-flex flex-column" style={{ minHeight: 0 }}>
             <div className="glass-card p-3 mb-3">
               <label className="text-dim fs-8 fw-bold text-uppercase mb-2 d-block">
                 Transfer From (Debit Source)
@@ -526,13 +547,30 @@ export const BankActionModal: React.FC<Props> = ({
               {isSubmitting ? 'Processing Transfer...' : `Transfer ${numTransfer > 0 ? formatINR(numTransfer) : ''}`}
             </button>
           </form>
+          )
         )}
 
         {/* ============================================================== */}
         {/* TAB 2: CREDIT / INFLOW TO ACCOUNT                              */}
         {/* ============================================================== */}
         {activeTab === 'credit' && (
-          <form onSubmit={handleCreditSubmit}>
+          accounts.length === 0 ? (
+            <div className="glass-card p-4 text-center my-3">
+              <Wallet size={36} className="text-dim opacity-50 mb-2 mx-auto" />
+              <h6 className="fw-bold text-white mb-1">No Accounts Available</h6>
+              <p className="text-dim fs-8 mb-3">
+                Please add a bank account or cash wallet first before recording income or credits.
+              </p>
+              <button
+                type="button"
+                className="btn btn-success btn-sm px-3 py-2 rounded-3 fw-bold d-inline-flex align-items-center gap-1.5"
+                onClick={() => setActiveTab('add')}
+              >
+                <Plus size={15} /> Add Bank Account
+              </button>
+            </div>
+          ) : (
+          <form onSubmit={handleCreditSubmit} className="d-flex flex-column" style={{ minHeight: 0 }}>
             <div className="glass-card p-3 mb-3 text-center">
               <label className="text-dim fs-8 fw-bold text-uppercase mb-1 d-block">Credit Amount (₹)</label>
               <div className="d-flex align-items-center justify-content-center py-2">
@@ -654,13 +692,30 @@ export const BankActionModal: React.FC<Props> = ({
               {isSubmitting ? 'Crediting Account...' : `Credit ${numCredit > 0 ? formatINR(numCredit) : ''} to ${targetCreditAccount?.bankName}`}
             </button>
           </form>
+          )
         )}
 
         {/* ============================================================== */}
         {/* TAB 3: RECONCILE / BALANCE ADJUSTMENT                          */}
         {/* ============================================================== */}
         {activeTab === 'reconcile' && (
-          <form onSubmit={handleReconcileSubmit}>
+          accounts.length === 0 ? (
+            <div className="glass-card p-4 text-center my-3">
+              <Sliders size={36} className="text-dim opacity-50 mb-2 mx-auto" />
+              <h6 className="fw-bold text-white mb-1">No Accounts to Reconcile</h6>
+              <p className="text-dim fs-8 mb-3">
+                Please add a bank account or cash wallet first to verify and reconcile statement balances.
+              </p>
+              <button
+                type="button"
+                className="btn btn-success btn-sm px-3 py-2 rounded-3 fw-bold d-inline-flex align-items-center gap-1.5"
+                onClick={() => setActiveTab('add')}
+              >
+                <Plus size={15} /> Add Bank Account
+              </button>
+            </div>
+          ) : (
+          <form onSubmit={handleReconcileSubmit} className="d-flex flex-column" style={{ minHeight: 0 }}>
             <div className="glass-card p-3 mb-3">
               <div className="d-flex align-items-center gap-2 mb-2">
                 <Sliders size={16} className="text-warning" />
@@ -780,13 +835,14 @@ export const BankActionModal: React.FC<Props> = ({
               {isSubmitting ? 'Reconciling Ledger...' : 'Reconcile Balance & Sync Ledger'}
             </button>
           </form>
+          )
         )}
 
         {/* ============================================================== */}
         {/* TAB 4: ADD & MANAGE BANK ACCOUNTS / CASH WALLETS              */}
         {/* ============================================================== */}
         {activeTab === 'add' && (
-          <form onSubmit={handleCreateAccountSubmit}>
+          <form onSubmit={handleCreateAccountSubmit} className="d-flex flex-column" style={{ minHeight: 0 }}>
             <div className="glass-card p-3 mb-3">
               <div className="d-flex align-items-center gap-2 mb-2">
                 <Building2 size={16} className="text-emerald" />

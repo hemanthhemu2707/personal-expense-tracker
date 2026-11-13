@@ -142,9 +142,33 @@ BEGIN
     );
 END;
 
+IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'UserDocuments')
+BEGIN
+    CREATE TABLE UserDocuments (
+        Id INT IDENTITY(1,1) PRIMARY KEY,
+        UserId INT NOT NULL FOREIGN KEY REFERENCES Users(Id) ON DELETE CASCADE,
+        Title NVARCHAR(200) NOT NULL,
+        OriginalFileName NVARCHAR(255) NOT NULL,
+        FileType NVARCHAR(100) NOT NULL,
+        FileSize INT NOT NULL,
+        FileData NVARCHAR(MAX) NOT NULL,
+        FolderName NVARCHAR(100) NOT NULL DEFAULT 'General',
+        Category NVARCHAR(100) NOT NULL DEFAULT 'Other',
+        Notes NVARCHAR(MAX) NULL,
+        Tags NVARCHAR(255) NULL,
+        CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+        UpdatedAt DATETIME2 NULL
+    );
+END;
+
 -- ============================================================================
 -- PERFORMANCE INDEXES
 -- ============================================================================
+
+IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = 'IX_UserDocuments_UserId' AND object_id = OBJECT_ID('UserDocuments'))
+BEGIN
+    CREATE INDEX IX_UserDocuments_UserId ON UserDocuments(UserId, FolderName, CreatedAt DESC);
+END;
 
 IF NOT EXISTS (SELECT * FROM sys.indexes WHERE name = 'IX_Expenses_UserId_ExpenseDate' AND object_id = OBJECT_ID('Expenses'))
 BEGIN

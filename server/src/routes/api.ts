@@ -47,6 +47,14 @@ import {
   getTemplatePreviewHandler,
   triggerDailyDigestHandler
 } from '../controllers/notificationController';
+import {
+  getDocuments,
+  getDocumentById,
+  createDocument,
+  updateDocument,
+  deleteDocument,
+  getDocumentFolders
+} from '../controllers/documentController';
 import { authMiddleware } from '../middleware/authMiddleware';
 import { getDbStatus } from '../config/db';
 
@@ -126,5 +134,13 @@ router.post('/notifications/test', authMiddleware, sendTestNotification);
 router.get('/notifications/logs', authMiddleware, getEmailLogsHandler);
 router.get('/notifications/preview/:type', authMiddleware, getTemplatePreviewHandler);
 router.post('/notifications/trigger-digest', authMiddleware, triggerDailyDigestHandler);
+
+// My Documents & File Vault
+router.get('/documents', authMiddleware, getDocuments);
+router.get('/documents/folders', authMiddleware, getDocumentFolders);
+router.get('/documents/:id', authMiddleware, getDocumentById);
+router.post('/documents', authMiddleware, createDocument);
+router.put('/documents/:id', authMiddleware, updateDocument);
+router.delete('/documents/:id', authMiddleware, deleteDocument);
 
 export default router;

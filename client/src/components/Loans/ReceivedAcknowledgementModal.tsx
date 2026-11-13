@@ -75,7 +75,8 @@ export const ReceivedAcknowledgementModal: React.FC<Props> = ({
         onClick={e => e.stopPropagation()}
         style={{
           maxWidth: '540px',
-          maxHeight: '92vh',
+          maxHeight: 'min(90vh, 740px)',
+          height: 'auto',
           display: 'flex',
           flexDirection: 'column'
         }}
@@ -183,8 +184,8 @@ export const ReceivedAcknowledgementModal: React.FC<Props> = ({
           </div>
         ) : (
           /* FORM TO LOG RECEIVED REPAYMENT */
-          <form onSubmit={handleSubmit} className="d-flex flex-column flex-grow-1 overflow-hidden">
-            <div className="overflow-y-auto pe-1 flex-grow-1 d-flex flex-column gap-2" style={{ paddingBottom: '12px' }}>
+          <form onSubmit={handleSubmit} className="d-flex flex-column flex-grow-1 overflow-hidden" style={{ minHeight: 0 }}>
+            <div className="overflow-y-auto pe-1 flex-grow-1 d-flex flex-column gap-2" style={{ minHeight: 0, paddingBottom: '16px' }}>
               {/* Lending Summary Card */}
               <div className="ios-section-card">
                 <div className="d-flex justify-content-between align-items-center mb-1">

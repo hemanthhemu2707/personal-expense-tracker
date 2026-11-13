@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus, ShieldCheck, Wallet, RefreshCw, WifiOff, User as UserIcon, Tag, Bell } from 'lucide-react';
+import { Plus, ShieldCheck, Wallet, RefreshCw, WifiOff, User as UserIcon, Tag, Bell, FolderLock } from 'lucide-react';
 import { formatINR, User } from '@expense-tracker/shared';
 
 interface Props {
@@ -13,6 +13,7 @@ interface Props {
   onOpenProfile: () => void;
   onOpenCategories: () => void;
   onOpenEmailConfig?: () => void;
+  onOpenDocuments?: () => void;
 }
 
 export const Navbar: React.FC<Props> = ({
@@ -25,7 +26,8 @@ export const Navbar: React.FC<Props> = ({
   offlineCount,
   onOpenProfile,
   onOpenCategories,
-  onOpenEmailConfig
+  onOpenEmailConfig,
+  onOpenDocuments
 }) => {
   return (
     <nav
@@ -87,6 +89,18 @@ export const Navbar: React.FC<Props> = ({
 
         {/* Right Action Controls */}
         <div className="d-flex align-items-center gap-2">
+          {/* Documents Vault shortcut */}
+          {onOpenDocuments && (
+            <button
+              className="btn btn-sm btn-outline-secondary d-none d-sm-flex align-items-center gap-1 rounded-4 px-2 py-1 fs-8"
+              onClick={onOpenDocuments}
+              title="My Documents & Vault"
+            >
+              <FolderLock size={13} className="text-emerald" />
+              <span>Docs</span>
+            </button>
+          )}
+
           {/* Quick Categories shortcut */}
           <button
             className="btn btn-sm btn-outline-secondary d-none d-sm-flex align-items-center gap-1 rounded-4 px-2 py-1 fs-8"

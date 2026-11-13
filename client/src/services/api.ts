@@ -22,7 +22,11 @@ import {
   BankAccount,
   CreditBankDTO,
   TransferBankDTO,
-  ReconcileBankDTO
+  ReconcileBankDTO,
+  UserDocument,
+  CreateDocumentDTO,
+  UpdateDocumentDTO,
+  DocumentFolderSummary
 } from '@expense-tracker/shared';
 import { queueOfflineExpense, flushOfflineQueue, OfflinePendingExpense } from './offlineSync';
 
@@ -338,6 +342,39 @@ export const api = {
     request<{ message: string; log: EmailLogEntry }>('/notifications/trigger-digest', {
       method: 'POST'
     }),
+
+  // My Documents & File Vault
+  getDocuments: (params?: { search?: string; folder?: string; category?: string; fileType?: string; includeData?: boolean }) => {
+    const query = new URLSearchParams();
+    if (params?.search) query.append('search', params.search);
+    if (params?.folder) query.append('folder', params.folder);
+    if (params?.category) query.append('category', params.category);
+    if (params?.fileType) query.append('fileType', params.fileType);
+    if (params?.includeData) query.append('includeData', 'true');
+    const qs = query.toString();
+    return request<UserDocument[]>(`/documents${qs ? '?' + qs : ''}`);
+  },
+
+  getDocumentById: (id: number) => request<UserDocument>(`/documents/${id}`),
+
+  createDocument: (dto: CreateDocumentDTO) =>
+    request<UserDocument>('/documents', {
+      method: 'POST',
+      body: JSON.stringify(dto)
+    }),
+
+  updateDocument: (id: number, dto: UpdateDocumentDTO) =>
+    request<UserDocument>(`/documents/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(dto)
+    }),
+
+  deleteDocument: (id: number) =>
+    request<{ success: boolean; message: string }>(`/documents/${id}`, {
+      method: 'DELETE'
+    }),
+
+  getDocumentFolders: () => request<DocumentFolderSummary[]>('/documents/folders'),
 
   // Offline queue trigger
   flushOffline: () => flushOfflineQueue(items => api.syncOfflineBatch(items))

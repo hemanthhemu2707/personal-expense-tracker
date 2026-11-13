@@ -1292,7 +1292,7 @@ export const LoanListView: React.FC<Props> = ({
           <div
             className="ios-modal-sheet d-flex flex-column"
             onClick={e => e.stopPropagation()}
-            style={{ maxWidth: '540px', maxHeight: '92vh', display: 'flex', flexDirection: 'column' }}
+            style={{ maxWidth: '540px', maxHeight: 'min(90vh, 740px)', height: 'auto', display: 'flex', flexDirection: 'column' }}
           >
             <div className="ios-grab-handle flex-shrink-0" />
             <div className="d-flex justify-content-between align-items-center mb-2 flex-shrink-0">
@@ -1321,8 +1321,8 @@ export const LoanListView: React.FC<Props> = ({
               </button>
             </div>
 
-            <form onSubmit={handleRepaySubmit} className="d-flex flex-column flex-grow-1 overflow-hidden">
-              <div className="overflow-y-auto pe-1 flex-grow-1 d-flex flex-column gap-2.5" style={{ paddingBottom: '12px' }}>
+            <form onSubmit={handleRepaySubmit} className="d-flex flex-column flex-grow-1 overflow-hidden" style={{ minHeight: 0 }}>
+              <div className="overflow-y-auto pe-1 flex-grow-1 d-flex flex-column gap-2.5" style={{ minHeight: 0, paddingBottom: '16px' }}>
                 <div className="ios-section-card">
                   <label className="text-dim fs-8 fw-bold text-uppercase mb-1 d-block">Repayment Type</label>
                   <select
@@ -1515,7 +1515,7 @@ export const LoanListView: React.FC<Props> = ({
           <div
             className="ios-modal-sheet d-flex flex-column"
             onClick={e => e.stopPropagation()}
-            style={{ maxWidth: '480px', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}
+            style={{ maxWidth: '480px', maxHeight: 'min(90vh, 700px)', height: 'auto', display: 'flex', flexDirection: 'column' }}
           >
             <div className="ios-grab-handle flex-shrink-0" />
             <div className="d-flex justify-content-between align-items-center mb-2 flex-shrink-0">
@@ -1531,8 +1531,8 @@ export const LoanListView: React.FC<Props> = ({
               </button>
             </div>
 
-            <form onSubmit={handleAdjustSubmit} className="d-flex flex-column flex-grow-1 overflow-hidden">
-              <div className="overflow-y-auto pe-1 flex-grow-1 d-flex flex-column gap-2" style={{ paddingBottom: '12px' }}>
+            <form onSubmit={handleAdjustSubmit} className="d-flex flex-column flex-grow-1 overflow-hidden" style={{ minHeight: 0 }}>
+              <div className="overflow-y-auto pe-1 flex-grow-1 d-flex flex-column gap-2" style={{ minHeight: 0, paddingBottom: '16px' }}>
                 <div className="ios-section-card">
                   <label className="text-dim fs-8 fw-bold text-uppercase mb-1 d-block">
                     Current Outstanding (₹) *
@@ -1616,7 +1616,7 @@ export const LoanListView: React.FC<Props> = ({
           <div
             className="ios-modal-sheet d-flex flex-column"
             onClick={e => e.stopPropagation()}
-            style={{ maxWidth: '840px', maxHeight: '92vh', display: 'flex', flexDirection: 'column' }}
+            style={{ maxWidth: '840px', maxHeight: 'min(90vh, 760px)', height: 'auto', display: 'flex', flexDirection: 'column' }}
           >
             <div className="ios-grab-handle flex-shrink-0" />
             <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2 mb-2.5 flex-shrink-0">
@@ -1684,7 +1684,7 @@ export const LoanListView: React.FC<Props> = ({
               </button>
             </div>
 
-            <div className="overflow-y-auto pe-1 flex-grow-1" style={{ paddingBottom: '12px' }}>
+            <div className="overflow-y-auto pe-1 flex-grow-1" style={{ minHeight: 0, paddingBottom: '16px' }}>
               {scheduleTab === 'history' ? (
                 <div>
                   {repaymentsHistory.length === 0 ? (
@@ -1894,7 +1894,7 @@ export const LoanListView: React.FC<Props> = ({
           <div
             className="ios-modal-sheet d-flex flex-column"
             onClick={e => e.stopPropagation()}
-            style={{ maxWidth: '520px', maxHeight: '92vh', display: 'flex', flexDirection: 'column' }}
+            style={{ maxWidth: '520px', maxHeight: 'min(90vh, 740px)', height: 'auto', display: 'flex', flexDirection: 'column' }}
           >
             <div className="ios-grab-handle flex-shrink-0" />
             <div className="d-flex justify-content-between align-items-center mb-2 flex-shrink-0">
@@ -1913,8 +1913,8 @@ export const LoanListView: React.FC<Props> = ({
               Update payment amount, date, or bank channel. Loan outstanding and bank balances will automatically reconcile.
             </p>
 
-            <form onSubmit={handleEditRepaymentSubmit} className="d-flex flex-column flex-grow-1 overflow-hidden">
-              <div className="overflow-y-auto pe-1 flex-grow-1 d-flex flex-column gap-2" style={{ paddingBottom: '12px' }}>
+            <form onSubmit={handleEditRepaymentSubmit} className="d-flex flex-column flex-grow-1 overflow-hidden" style={{ minHeight: 0 }}>
+              <div className="overflow-y-auto pe-1 flex-grow-1 d-flex flex-column gap-2" style={{ minHeight: 0, paddingBottom: '16px' }}>
                 <div className="ios-section-card">
                   <label className="text-dim fs-8 fw-bold text-uppercase mb-1 d-block">Repayment Type</label>
                   <select
@@ -2006,7 +2006,7 @@ export const LoanListView: React.FC<Props> = ({
           <div
             className="ios-modal-sheet d-flex flex-column"
             onClick={e => e.stopPropagation()}
-            style={{ maxWidth: '560px', maxHeight: '92vh', display: 'flex', flexDirection: 'column' }}
+            style={{ maxWidth: '560px', maxHeight: 'min(90vh, 740px)', height: 'auto', display: 'flex', flexDirection: 'column' }}
           >
             <div className="ios-grab-handle flex-shrink-0" />
             <div className="d-flex justify-content-between align-items-center mb-2 flex-shrink-0">
@@ -2022,8 +2022,8 @@ export const LoanListView: React.FC<Props> = ({
               </button>
             </div>
 
-            <form onSubmit={handleEditLoanSubmit} className="d-flex flex-column flex-grow-1 overflow-hidden">
-              <div className="overflow-y-auto pe-1 flex-grow-1 d-flex flex-column gap-2" style={{ paddingBottom: '12px' }}>
+            <form onSubmit={handleEditLoanSubmit} className="d-flex flex-column flex-grow-1 overflow-hidden" style={{ minHeight: 0 }}>
+              <div className="overflow-y-auto pe-1 flex-grow-1 d-flex flex-column gap-2" style={{ minHeight: 0, paddingBottom: '16px' }}>
                 <div className="ios-section-card">
                   <label className="text-dim fs-8 fw-bold text-uppercase mb-1 d-block">Loan / Facility Name *</label>
                   <input

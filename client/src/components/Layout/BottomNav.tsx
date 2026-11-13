@@ -1,5 +1,5 @@
 import React from 'react';
-import { LayoutDashboard, ReceiptText, Landmark, BarChart2, Plus } from 'lucide-react';
+import { LayoutDashboard, ReceiptText, Landmark, BarChart2, Plus, FolderLock } from 'lucide-react';
 
 interface Props {
   currentTab: string;
@@ -50,17 +50,26 @@ export const BottomNav: React.FC<Props> = ({
         className={`ios-dock-btn ${currentTab === 'debts' ? 'active' : ''}`}
         onClick={() => onTabChange('debts')}
       >
-        <Landmark size={19} />
+        <Landmark size={18} />
         <span>Debts</span>
       </button>
 
-      {/* 5. Analytics & Reports */}
+      {/* 5. Documents & Vault */}
+      <button
+        className={`ios-dock-btn ${currentTab === 'documents' ? 'active' : ''}`}
+        onClick={() => onTabChange('documents')}
+      >
+        <FolderLock size={18} />
+        <span>Docs</span>
+      </button>
+
+      {/* 6. Analytics & Reports */}
       <button
         className={`ios-dock-btn ${currentTab === 'analytics' ? 'active' : ''}`}
         onClick={() => onTabChange('analytics')}
       >
-        <BarChart2 size={19} />
-        <span>Analytics</span>
+        <BarChart2 size={18} />
+        <span>Charts</span>
       </button>
     </div>
   );

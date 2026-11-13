@@ -283,25 +283,29 @@ body {
 }
 
 /* ============================================================================
-   iOS BOTTOM SHEET MODAL
+   iOS BOTTOM SHEET & DESKTOP MODAL SYSTEM
    ============================================================================ */
 .ios-modal-backdrop {
   position: fixed;
   inset: 0;
-  background: rgba(0, 0, 0, 0.65);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  background: rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   z-index: 1050;
   display: flex;
   align-items: flex-end;
   justify-content: center;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   animation: fadeIn 0.2s ease-out;
+  overscroll-behavior: contain;
+  padding: 0;
 }
 
 @media (min-width: 768px) {
   .ios-modal-backdrop {
-    align-items: center;
-    padding: 20px;
+    align-items: flex-start; /* Never align-items: center alone, which clips top coords when taller than viewport! */
+    padding: 24px 16px;
   }
 }
 
@@ -310,10 +314,10 @@ body {
   backdrop-filter: blur(35px) saturate(190%);
   -webkit-backdrop-filter: blur(35px) saturate(190%);
   border: 1px solid var(--ios-border-highlight);
-  border-radius: 30px 30px 0 0;
+  border-radius: 28px 28px 0 0;
   width: 100%;
   max-width: 580px;
-  max-height: 92vh;
+  max-height: 90vh;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -327,12 +331,39 @@ body {
 
 @media (min-width: 768px) {
   .ios-modal-sheet {
+    margin: auto; /* Flexbox auto-margin centers when small, and starts at top with scroll when large! */
     border-radius: 28px;
-    max-height: min(88vh, 740px);
+    max-height: calc(100vh - 48px);
     box-shadow: 
       inset 0 1px 1px 0 rgba(255, 255, 255, 0.2),
       0 20px 50px rgba(0, 0, 0, 0.6);
   }
+}
+
+/* Custom slim scrollbar for modal scrollable containers */
+.ios-modal-sheet .overflow-y-auto {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+  overscroll-behavior: contain;
+}
+.ios-modal-sheet .overflow-y-auto::-webkit-scrollbar {
+  width: 6px;
+}
+.ios-modal-sheet .overflow-y-auto::-webkit-scrollbar-track {
+  background: transparent;
+}
+.ios-modal-sheet .overflow-y-auto::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.25);
+  border-radius: 9999px;
+}
+.ios-modal-sheet .overflow-y-auto::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.45);
+}
+[data-theme="light"] .ios-modal-sheet .overflow-y-auto {
+  scrollbar-color: rgba(0, 0, 0, 0.2) transparent;
+}
+[data-theme="light"] .ios-modal-sheet .overflow-y-auto::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.25);
 }
 
 /* Lightweight section card for clean modal form grouping */

@@ -190,7 +190,7 @@ export const EmailConfigModal: React.FC<Props> = ({ isOpen, onClose, user }) => 
     <div className="ios-modal-backdrop" onClick={onClose}>
       <div
         className="ios-modal-sheet d-flex flex-column"
-        style={{ maxWidth: '640px', maxHeight: '92vh' }}
+        style={{ maxWidth: '640px', maxHeight: 'min(90vh, 760px)', height: 'auto', display: 'flex', flexDirection: 'column' }}
         onClick={e => e.stopPropagation()}
       >
         <div className="ios-grab-handle flex-shrink-0" />

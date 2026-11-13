@@ -169,7 +169,7 @@ export const CategoryManageModal: React.FC<Props> = ({
     <div className="ios-modal-backdrop" onClick={onClose}>
       <div
         className="ios-modal-sheet d-flex flex-column"
-        style={{ maxHeight: '92vh' }}
+        style={{ maxWidth: '540px', maxHeight: 'min(90vh, 740px)', height: 'auto', display: 'flex', flexDirection: 'column' }}
         onClick={e => e.stopPropagation()}
       >
         <div className="ios-grab-handle flex-shrink-0" />

@@ -88,11 +88,15 @@ export const EmiCommitmentsModal: React.FC<Props> = ({
 
   return (
     <div className="ios-modal-backdrop" onClick={onClose}>
-      <div className="ios-modal-sheet" onClick={e => e.stopPropagation()}>
-        <div className="ios-grab-handle" />
+      <div
+        className="ios-modal-sheet d-flex flex-column"
+        style={{ maxWidth: '540px', maxHeight: 'min(90vh, 740px)', height: 'auto', display: 'flex', flexDirection: 'column' }}
+        onClick={e => e.stopPropagation()}
+      >
+        <div className="ios-grab-handle flex-shrink-0" />
 
         {/* Header */}
-        <div className="d-flex justify-content-between align-items-center mb-3">
+        <div className="d-flex justify-content-between align-items-center mb-3 flex-shrink-0">
           <div className="d-flex align-items-center gap-2">
             <div
               className="d-flex align-items-center justify-content-center text-white fw-bold rounded-4 shadow-sm"
@@ -130,7 +134,7 @@ export const EmiCommitmentsModal: React.FC<Props> = ({
         </div>
 
         {/* Loan Commitments List */}
-        <div className="d-flex flex-column gap-2 mb-3 overflow-y-auto" style={{ maxHeight: '55vh' }}>
+        <div className="d-flex flex-column gap-2 mb-2 overflow-y-auto pe-1 flex-grow-1" style={{ minHeight: 0, paddingBottom: '16px' }}>
           {borrowedLoans.map(loan => {
             const isEditing = editingLoanId === loan.id;
             const isSaving = savingLoanId === loan.id;
