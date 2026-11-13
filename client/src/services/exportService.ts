@@ -1,11 +1,9 @@
 // ============================================================================
 // EXPORT SERVICE
 // Generates CSV, Excel (.xlsx) and printable PDF documents
+// Heavy engines (XLSX, jsPDF) are dynamically loaded on-demand to optimize bundle size!
 // ============================================================================
 
-import * as XLSX from 'xlsx';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
 import { Expense, formatINR, formatDateIndian } from '@expense-tracker/shared';
 
 export function exportToCSV(expenses: Expense[], filename = 'Expenses_Ledger.csv') {
@@ -27,7 +25,8 @@ export function exportToCSV(expenses: Expense[], filename = 'Expenses_Ledger.csv
   link.click();
 }
 
-export function exportToExcel(expenses: Expense[], filename = 'Expenses_Ledger.xlsx') {
+export async function exportToExcel(expenses: Expense[], filename = 'Expenses_Ledger.xlsx') {
+  const XLSX = await import('xlsx');
   const data = expenses.map(e => ({
     'Date': e.expenseDate,
     'Category': e.categoryName || 'Other',
@@ -42,7 +41,12 @@ export function exportToExcel(expenses: Expense[], filename = 'Expenses_Ledger.x
   XLSX.writeFile(workbook, filename);
 }
 
-export function exportToPDF(expenses: Expense[], filename = 'Expenses_Ledger.pdf') {
+export async function exportToPDF(expenses: Expense[], filename = 'Expenses_Ledger.pdf') {
+  const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable')
+  ]);
+
   const doc = new jsPDF();
 
   // Header Title
