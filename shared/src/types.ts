@@ -262,6 +262,7 @@ export interface DashboardPayload {
   user: User;
   metrics: TargetMetrics;
   recentExpenses: Expense[];
+  allExpenses?: Expense[];
   categories: ExpenseCategory[];
   paymentMethods: PaymentMethod[];
   loans: Loan[];

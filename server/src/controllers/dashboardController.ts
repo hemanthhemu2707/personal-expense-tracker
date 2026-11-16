@@ -304,6 +304,7 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
     },
     metrics,
     recentExpenses: expenses.slice(0, 15),
+    allExpenses: expenses,
     categories,
     loanCategories: loanCategories.length > 0 ? loanCategories : [
       { id: 1, name: 'Bank Loan', icon: '🏦', direction: 'BORROWED', isActive: true },

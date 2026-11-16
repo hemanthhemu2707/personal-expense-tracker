@@ -109,7 +109,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
 
   // UI View toggles
   const [viewMode, setViewMode] = useState<'hybrid' | 'charts' | 'ledger'>('hybrid');
-  const [groupByDate, setGroupByDate] = useState<boolean>(false);
+  const [groupByDate, setGroupByDate] = useState<boolean>(true);
 
   // Quick Preset Handlers
   const applyPreset = (preset: 'all' | 'today' | '7days' | 'thisMonth' | 'highTicket') => {
@@ -1230,54 +1230,120 @@ export const TransactionHistoryView: React.FC<Props> = ({
               </thead>
               <tbody>
                 {filteredExpenses.length > 0 ? (
-                  filteredExpenses.map(exp => (
-                    <tr key={exp.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                      <td className="mono-font fs-8 text-light">{formatDateIndian(exp.expenseDate)}</td>
-                      <td>
-                        <span className="badge-soft badge-soft-info">
-                          {exp.categoryIcon || '📦'} {exp.categoryName || 'Other'}
-                        </span>
-                      </td>
-                      <td>
-                        <div className="d-flex align-items-center gap-1.5">
-                          <span className="badge-soft badge-soft-light text-dim fs-8">
-                            {exp.paymentMethodName || 'UPI'}
+                  groupByDate ? (
+                    groupedExpenses.map(grp => (
+                      <React.Fragment key={grp.date}>
+                        <tr style={{ background: 'rgba(16, 185, 129, 0.08)', borderTop: '2px solid rgba(16, 185, 129, 0.25)' }}>
+                          <td colSpan={4} className="py-2 px-3 fw-bold text-white fs-8">
+                            <span className="text-emerald me-1.5">📅</span> {formatDateIndian(grp.date)}
+                          </td>
+                          <td className="text-end py-2 mono-font fw-bold text-emerald fs-7">
+                            {formatINR(grp.total)}
+                          </td>
+                          <td className="text-center py-2 text-dim fs-9">
+                            {grp.items.length} txns
+                          </td>
+                        </tr>
+                        {grp.items.map(exp => (
+                          <tr key={exp.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                            <td className="mono-font fs-8 text-light ps-4">{formatDateIndian(exp.expenseDate)}</td>
+                            <td>
+                              <span className="badge-soft badge-soft-info">
+                                {exp.categoryIcon || '📦'} {exp.categoryName || 'Other'}
+                              </span>
+                            </td>
+                            <td>
+                              <div className="d-flex align-items-center gap-1.5">
+                                <span className="badge-soft badge-soft-light text-dim fs-8">
+                                  {exp.paymentMethodName || 'UPI'}
+                                </span>
+                                {exp.bankName && (
+                                  <span className="badge-soft badge-soft-light text-info fs-8">
+                                    {exp.bankName}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                            <td className="text-light fs-8">{exp.description || '—'}</td>
+                            <td className="text-end mono-font fw-bold fs-7 text-white">
+                              {formatINR(exp.amount)}
+                            </td>
+                            <td className="text-center">
+                              <div className="d-flex align-items-center justify-content-center gap-1">
+                                {onEdit && (
+                                  <button
+                                    type="button"
+                                    className="btn btn-sm btn-link text-dim text-hover-info p-1"
+                                    onClick={() => onEdit(exp)}
+                                    title="Edit expense"
+                                  >
+                                    <Pencil size={15} />
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-link text-dim text-hover-danger p-1"
+                                  onClick={() => onDelete(exp.id)}
+                                  title="Delete expense"
+                                >
+                                  <Trash2 size={15} />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        ))}
+                      </React.Fragment>
+                    ))
+                  ) : (
+                    filteredExpenses.map(exp => (
+                      <tr key={exp.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                        <td className="mono-font fs-8 text-light">{formatDateIndian(exp.expenseDate)}</td>
+                        <td>
+                          <span className="badge-soft badge-soft-info">
+                            {exp.categoryIcon || '📦'} {exp.categoryName || 'Other'}
                           </span>
-                          {exp.bankName && (
-                            <span className="badge-soft badge-soft-light text-info fs-8">
-                              {exp.bankName}
+                        </td>
+                        <td>
+                          <div className="d-flex align-items-center gap-1.5">
+                            <span className="badge-soft badge-soft-light text-dim fs-8">
+                              {exp.paymentMethodName || 'UPI'}
                             </span>
-                          )}
-                        </div>
-                      </td>
-                      <td className="text-light fs-8">{exp.description || '—'}</td>
-                      <td className="text-end mono-font fw-bold fs-7 text-white">
-                        {formatINR(exp.amount)}
-                      </td>
-                      <td className="text-center">
-                        <div className="d-flex align-items-center justify-content-center gap-1">
-                          {onEdit && (
+                            {exp.bankName && (
+                              <span className="badge-soft badge-soft-light text-info fs-8">
+                                {exp.bankName}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="text-light fs-8">{exp.description || '—'}</td>
+                        <td className="text-end mono-font fw-bold fs-7 text-white">
+                          {formatINR(exp.amount)}
+                        </td>
+                        <td className="text-center">
+                          <div className="d-flex align-items-center justify-content-center gap-1">
+                            {onEdit && (
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-link text-dim text-hover-info p-1"
+                                onClick={() => onEdit(exp)}
+                                title="Edit expense"
+                              >
+                                <Pencil size={15} />
+                              </button>
+                            )}
                             <button
                               type="button"
-                              className="btn btn-sm btn-link text-dim text-hover-info p-1"
-                              onClick={() => onEdit(exp)}
-                              title="Edit expense"
+                              className="btn btn-sm btn-link text-dim text-hover-danger p-1"
+                              onClick={() => onDelete(exp.id)}
+                              title="Delete expense"
                             >
-                              <Pencil size={15} />
+                              <Trash2 size={15} />
                             </button>
-                          )}
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-link text-dim text-hover-danger p-1"
-                            onClick={() => onDelete(exp.id)}
-                            title="Delete expense"
-                          >
-                            <Trash2 size={15} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )
                 ) : (
                   <tr>
                     <td colSpan={6} className="text-center py-5 text-dim">

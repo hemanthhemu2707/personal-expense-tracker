@@ -96,6 +96,7 @@ export const App: React.FC = () => {
   const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<'dashboard' | 'expenses' | 'debts' | 'analytics' | 'documents'>('dashboard');
+  const [showAllDashboardExpenses, setShowAllDashboardExpenses] = useState(false);
 
   // Modals state
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
@@ -475,161 +476,178 @@ export const App: React.FC = () => {
 
             {/* Recent Expenses List with Quick Edit / Delete */}
             <div className="glass-card p-3 p-md-4 mb-5">
-              <div className="d-flex justify-content-between align-items-center mb-3">
-                <div className="d-flex align-items-center gap-2">
-                  <h6 className="text-white fw-bold mb-0">Recent Expenses</h6>
-                  <span className="badge-soft badge-soft-info py-0 px-2 fw-semibold fs-8">
-                    {data.recentExpenses.length} transactions
-                  </span>
-                </div>
-                <button
-                  className="btn btn-sm btn-link text-dim text-hover-white p-0 fs-8 d-flex align-items-center gap-1"
-                  onClick={() => setActiveTab('expenses')}
-                >
-                  View All <ArrowRight size={14} />
-                </button>
-              </div>
-
-              {/* Mobile Card List View */}
-              <div className="d-md-none d-flex flex-column gap-2">
-                {data.recentExpenses && data.recentExpenses.length > 0 ? (
-                  data.recentExpenses.map(exp => (
-                    <div
-                      key={exp.id}
-                      className="p-2.5 rounded-3 d-flex align-items-center justify-content-between"
-                      style={{
-                        background: 'rgba(255, 255, 255, 0.03)',
-                        border: '1px solid rgba(255, 255, 255, 0.06)'
-                      }}
-                    >
-                      <div className="d-flex align-items-center gap-2.5 min-w-0">
-                        <div
-                          className="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
-                          style={{
-                            width: '38px',
-                            height: '38px',
-                            background: 'rgba(255, 255, 255, 0.06)',
-                            fontSize: '18px'
-                          }}
-                        >
-                          {exp.categoryIcon || '📦'}
-                        </div>
-                        <div className="min-w-0">
-                          <span className="text-white fw-semibold fs-7 d-block text-truncate">
-                            {exp.description || exp.categoryName || 'Expense'}
-                          </span>
-                          <div className="d-flex align-items-center gap-1.5 flex-wrap text-dim fs-8">
-                            <span>{formatDateIndian(exp.expenseDate)}</span>
-                            <span>•</span>
-                            <span>{exp.paymentMethodName || 'UPI'}</span>
-                            {exp.bankName && (
-                              <>
-                                <span>•</span>
-                                <span className="text-info">{exp.bankName}</span>
-                              </>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="d-flex align-items-center gap-2 flex-shrink-0 ms-2">
-                        <span className="mono-font fw-bold text-white fs-7">
-                          {formatINR(exp.amount)}
+              {(() => {
+                const allLedger = data.allExpenses || data.recentExpenses || [];
+                const displayedExpenses = showAllDashboardExpenses ? allLedger : (data.recentExpenses || []);
+                return (
+                  <>
+                    <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+                      <div className="d-flex align-items-center gap-2 flex-wrap">
+                        <h6 className="text-white fw-bold mb-0">Expense Ledger</h6>
+                        <span className="badge-soft badge-soft-info py-0 px-2 fw-semibold fs-8">
+                          {displayedExpenses.length} of {allLedger.length} records
                         </span>
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-link text-dim text-hover-info p-1"
-                          onClick={() => {
-                            setEditingExpense(exp);
-                            setIsQuickAddOpen(true);
-                          }}
-                          title="Edit"
-                        >
-                          <Pencil size={14} />
-                        </button>
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-link text-dim text-hover-danger p-1"
-                          onClick={() => handleDeleteExpense(exp.id)}
-                          title="Delete"
-                        >
-                          <Trash2 size={14} />
-                        </button>
+                        {allLedger.length > 15 && (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-secondary py-0.5 px-2 fs-9 rounded-pill text-light"
+                            onClick={() => setShowAllDashboardExpenses(!showAllDashboardExpenses)}
+                          >
+                            {showAllDashboardExpenses ? 'Show Top 15' : `Show All (${allLedger.length})`}
+                          </button>
+                        )}
                       </div>
+                      <button
+                        className="btn btn-sm btn-link text-dim text-hover-white p-0 fs-8 d-flex align-items-center gap-1"
+                        onClick={() => setActiveTab('expenses')}
+                      >
+                        Full Ledger & Analytics ({allLedger.length}) <ArrowRight size={14} />
+                      </button>
                     </div>
-                  ))
-                ) : (
-                  <div className="text-center py-4 text-dim fs-8">
-                    No expenses logged yet. Tap '+' to record your first transaction!
-                  </div>
-                )}
-              </div>
 
-              {/* Desktop Table View */}
-              <div className="table-responsive d-none d-md-block">
-                <table className="table table-dark table-hover align-middle mb-0" style={{ background: 'transparent' }}>
-                  <thead>
-                    <tr className="text-dim fs-8 text-uppercase">
-                      <th>Date</th>
-                      <th>Category</th>
-                      <th>Payment Mode</th>
-                      <th>Account</th>
-                      <th>Description</th>
-                      <th className="text-end">Amount</th>
-                      <th className="text-center">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {data.recentExpenses && data.recentExpenses.length > 0 ? (
-                      data.recentExpenses.map(exp => (
-                        <tr key={exp.id}>
-                          <td className="mono-font fs-8 text-light">{formatDateIndian(exp.expenseDate)}</td>
-                          <td>
-                            <span className="badge-soft badge-soft-info">
-                              {exp.categoryIcon || '📦'} {exp.categoryName || 'Other'}
-                            </span>
-                          </td>
-                          <td className="text-dim fs-8">{exp.paymentMethodName || 'UPI'}</td>
-                          <td className="text-dim fs-8">{exp.bankName || '—'}</td>
-                          <td className="text-light fs-8">{exp.description || '—'}</td>
-                          <td className="text-end mono-font fw-bold fs-7 text-white">
-                            {formatINR(exp.amount)}
-                          </td>
-                          <td className="text-center">
-                            <div className="d-flex align-items-center justify-content-center gap-1">
+                    {/* Mobile Card List View */}
+                    <div className="d-md-none d-flex flex-column gap-2">
+                      {displayedExpenses.length > 0 ? (
+                        displayedExpenses.map(exp => (
+                          <div
+                            key={exp.id}
+                            className="p-2.5 rounded-3 d-flex align-items-center justify-content-between"
+                            style={{
+                              background: 'rgba(255, 255, 255, 0.03)',
+                              border: '1px solid rgba(255, 255, 255, 0.06)'
+                            }}
+                          >
+                            <div className="d-flex align-items-center gap-2.5 min-w-0">
+                              <div
+                                className="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
+                                style={{
+                                  width: '38px',
+                                  height: '38px',
+                                  background: 'rgba(255, 255, 255, 0.06)',
+                                  fontSize: '18px'
+                                }}
+                              >
+                                {exp.categoryIcon || '📦'}
+                              </div>
+                              <div className="min-w-0">
+                                <span className="text-white fw-semibold fs-7 d-block text-truncate">
+                                  {exp.description || exp.categoryName || 'Expense'}
+                                </span>
+                                <div className="d-flex align-items-center gap-1.5 flex-wrap text-dim fs-8">
+                                  <span>{formatDateIndian(exp.expenseDate)}</span>
+                                  <span>•</span>
+                                  <span>{exp.paymentMethodName || 'UPI'}</span>
+                                  {exp.bankName && (
+                                    <>
+                                      <span>•</span>
+                                      <span className="text-info">{exp.bankName}</span>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="d-flex align-items-center gap-2 flex-shrink-0 ms-2">
+                              <span className="mono-font fw-bold text-white fs-7">
+                                {formatINR(exp.amount)}
+                              </span>
                               <button
                                 type="button"
-                                className="btn btn-sm btn-link text-dim text-hover-info p-0"
+                                className="btn btn-sm btn-link text-dim text-hover-info p-1"
                                 onClick={() => {
                                   setEditingExpense(exp);
                                   setIsQuickAddOpen(true);
                                 }}
                                 title="Edit"
                               >
-                                <Pencil size={15} />
+                                <Pencil size={14} />
                               </button>
                               <button
                                 type="button"
-                                className="btn btn-sm btn-link text-dim text-hover-danger p-0"
+                                className="btn btn-sm btn-link text-dim text-hover-danger p-1"
                                 onClick={() => handleDeleteExpense(exp.id)}
                                 title="Delete"
                               >
-                                <Trash2 size={15} />
+                                <Trash2 size={14} />
                               </button>
                             </div>
-                          </td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td colSpan={7} className="text-center py-4 text-dim">
+                          </div>
+                        ))
+                      ) : (
+                        <div className="text-center py-4 text-dim fs-8">
                           No expenses logged yet. Tap '+' to record your first transaction!
-                        </td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-              </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Desktop Table View */}
+                    <div className="table-responsive d-none d-md-block">
+                      <table className="table table-dark table-hover align-middle mb-0" style={{ background: 'transparent' }}>
+                        <thead>
+                          <tr className="text-dim fs-8 text-uppercase">
+                            <th>Date</th>
+                            <th>Category</th>
+                            <th>Payment Mode</th>
+                            <th>Account</th>
+                            <th>Description</th>
+                            <th className="text-end">Amount</th>
+                            <th className="text-center">Action</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {displayedExpenses.length > 0 ? (
+                            displayedExpenses.map(exp => (
+                              <tr key={exp.id}>
+                                <td className="mono-font fs-8 text-light">{formatDateIndian(exp.expenseDate)}</td>
+                                <td>
+                                  <span className="badge-soft badge-soft-info">
+                                    {exp.categoryIcon || '📦'} {exp.categoryName || 'Other'}
+                                  </span>
+                                </td>
+                                <td className="text-dim fs-8">{exp.paymentMethodName || 'UPI'}</td>
+                                <td className="text-dim fs-8">{exp.bankName || '—'}</td>
+                                <td className="text-light fs-8">{exp.description || '—'}</td>
+                                <td className="text-end mono-font fw-bold fs-7 text-white">
+                                  {formatINR(exp.amount)}
+                                </td>
+                                <td className="text-center">
+                                  <div className="d-flex align-items-center justify-content-center gap-1">
+                                    <button
+                                      type="button"
+                                      className="btn btn-sm btn-link text-dim text-hover-info p-0"
+                                      onClick={() => {
+                                        setEditingExpense(exp);
+                                        setIsQuickAddOpen(true);
+                                      }}
+                                      title="Edit"
+                                    >
+                                      <Pencil size={15} />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className="btn btn-sm btn-link text-dim text-hover-danger p-0"
+                                      onClick={() => handleDeleteExpense(exp.id)}
+                                      title="Delete"
+                                    >
+                                      <Trash2 size={15} />
+                                    </button>
+                                  </div>
+                                </td>
+                              </tr>
+                            ))
+                          ) : (
+                            <tr>
+                              <td colSpan={7} className="text-center py-4 text-dim">
+                                No expenses logged yet. Tap '+' to record your first transaction!
+                              </td>
+                            </tr>
+                          )}
+                        </tbody>
+                      </table>
+                    </div>
+                  </>
+                );
+              })()}
             </div>
           </div>
         )}
@@ -639,7 +657,7 @@ export const App: React.FC = () => {
           <ErrorBoundary fallbackTitle="Could not load transaction history">
             <Suspense fallback={<TabLoadingFallback />}>
               <TransactionHistoryView
-                expenses={data.recentExpenses || []}
+                expenses={data.allExpenses || data.recentExpenses || []}
                 categories={data.categories || []}
                 paymentMethods={data.paymentMethods || []}
                 bankAccounts={data.bankAccounts || []}
