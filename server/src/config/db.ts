@@ -296,6 +296,22 @@ export const fallbackStore: FallbackStore = {
       isEmiActive: false,
       startDate: '2026-08-01',
       isActive: true
+    },
+    {
+      id: 7,
+      userId: 1,
+      loanName: 'Taken amount from Sinchu',
+      loanType: 'Informal Borrowing',
+      direction: 'BORROWED',
+      originalPrincipal: 10000.0,
+      currentOutstanding: 10000.0,
+      interestRateAnnual: 0.0,
+      monthlyEMI: 0.0,
+      tenureMonths: 12,
+      borrowerName: 'Sinchu',
+      isEmiActive: false,
+      startDate: '2026-11-16',
+      isActive: true
     }
   ],
   loanRepayments: [],
@@ -384,6 +400,11 @@ async function runSchemaMigrations() {
                 UpdatedAt DATETIME2 NULL
             );
             CREATE INDEX IX_UserDocuments_UserId ON UserDocuments(UserId, FolderName, CreatedAt DESC);
+        END;
+
+        IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('Loans') AND name = 'DueDate')
+        BEGIN
+            ALTER TABLE Loans ADD DueDate DATE NULL;
         END;
       `);
     } catch (e) {

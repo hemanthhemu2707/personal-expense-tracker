@@ -123,22 +123,29 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
                 l.UserId AS userId,
                 l.LoanName AS loanName,
                 l.LoanType AS loanType,
+                ISNULL(l.Direction, 'BORROWED') AS direction,
                 CAST(l.OriginalPrincipal AS FLOAT) AS originalPrincipal,
                 CAST(l.InterestRateAnnual AS FLOAT) AS interestRateAnnual,
                 l.TenureMonths AS tenureMonths,
                 CAST(l.CurrentOutstanding AS FLOAT) AS currentOutstanding,
                 CAST(l.MonthlyEMI AS FLOAT) AS monthlyEMI,
+                ISNULL(l.EmiDayOfMonth, 5) AS emiDayOfMonth,
+                ISNULL(l.IsEmiActive, 1) AS isEmiActive,
+                l.BorrowerName AS borrowerName,
+                l.BorrowerContact AS borrowerContact,
                 CONVERT(VARCHAR(10), l.StartDate, 120) AS startDate,
                 CONVERT(VARCHAR(10), l.MaturityDate, 120) AS maturityDate,
+                CONVERT(VARCHAR(10), l.DueDate, 120) AS dueDate,
                 l.IsActive AS isActive,
                 ISNULL(SUM(CAST(r.TotalPaid AS FLOAT)), 0) AS totalPaidSoFar
               FROM Loans l
               LEFT JOIN LoanRepayments r ON l.Id = r.LoanId
               WHERE l.UserId = @UserId AND l.IsActive = 1
               GROUP BY 
-                l.Id, l.UserId, l.LoanName, l.LoanType, l.OriginalPrincipal, 
+                l.Id, l.UserId, l.LoanName, l.LoanType, l.Direction, l.OriginalPrincipal, 
                 l.InterestRateAnnual, l.TenureMonths, l.CurrentOutstanding, 
-                l.MonthlyEMI, l.StartDate, l.MaturityDate, l.IsActive
+                l.MonthlyEMI, l.EmiDayOfMonth, l.IsEmiActive, l.BorrowerName, l.BorrowerContact,
+                l.StartDate, l.MaturityDate, l.DueDate, l.IsActive
             `).catch(() => ({ recordset: [] })),
           pool.request()
             .input('UserId', sql.Int, userId)
@@ -194,10 +201,21 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
           const orig = loan.originalPrincipal || 0;
           const curr = loan.currentOutstanding || 0;
           const repaid = Math.max(0, orig - curr);
+          const todayStr = new Date().toISOString().split('T')[0];
+          const isOverdue = Boolean(loan.dueDate && loan.dueDate < todayStr && curr > 0);
+          const daysUntilDue = loan.dueDate
+            ? Math.round((new Date(loan.dueDate).getTime() - new Date(todayStr).getTime()) / 86400000)
+            : undefined;
+
           return {
             ...loan,
+            direction: loan.direction || (loan.loanType === 'Personal Lending (Given)' ? 'LENT' : 'BORROWED'),
+            emiDayOfMonth: loan.emiDayOfMonth || 5,
+            isEmiActive: loan.isEmiActive !== false,
             totalPaidSoFar: loan.totalPaidSoFar || repaid,
-            progressPercent: orig > 0 ? Math.min(100, Math.round((repaid / orig) * 100)) : 0
+            progressPercent: orig > 0 ? Math.min(100, Math.round((repaid / orig) * 100)) : 0,
+            isOverdue,
+            daysUntilDue
           };
         });
       }
