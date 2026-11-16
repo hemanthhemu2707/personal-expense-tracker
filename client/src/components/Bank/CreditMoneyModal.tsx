@@ -45,12 +45,16 @@ export const CreditMoneyModal: React.FC<Props> = ({
   // Strictly dynamic accounts from database
   const accounts = bankAccounts || [];
 
+  const wasOpenRef = useRef(false);
+
   useEffect(() => {
-    if (isOpen) {
+    const isOpening = isOpen && !wasOpenRef.current;
+    if (isOpening) {
       if (defaultBankId) setSelectedBankId(defaultBankId);
       setTimeout(() => amountInputRef.current?.focus(), 120);
       setSuccessData(null);
     }
+    wasOpenRef.current = isOpen;
   }, [isOpen, defaultBankId]);
 
   if (!isOpen) return null;

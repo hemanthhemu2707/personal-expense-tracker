@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useCallback, useRef, Suspense, lazy } from 'react';
 import {
   DashboardPayload,
   CreateExpenseDTO,
@@ -89,6 +89,9 @@ export const App: React.FC = () => {
   
   // Instant SWR state initialization from local cache: 0ms first render!
   const [data, setData] = useState<DashboardPayload | null>(() => getCachedDashboard());
+  const dataRef = useRef<DashboardPayload | null>(data);
+  dataRef.current = data;
+
   const [loading, setLoading] = useState<boolean>(() => !getCachedDashboard() && Boolean(localStorage.getItem('token')));
   const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -124,7 +127,7 @@ export const App: React.FC = () => {
   // Fetch all dashboard data
   const loadData = useCallback(async (isInitial = false) => {
     // Only show full-screen skeleton if there is NO cached data at all!
-    if (isInitial && !data) {
+    if (isInitial && !dataRef.current) {
       setLoading(true);
     } else {
       setRefreshing(true);
@@ -157,14 +160,14 @@ export const App: React.FC = () => {
         localStorage.removeItem('token');
         setIsAuthOpen(true);
       }
-      if (!data) {
+      if (!dataRef.current) {
         setErrorMessage(err.message || 'Could not connect to API server.');
       }
     } finally {
       setLoading(false);
       setRefreshing(false);
     }
-  }, [data]);
+  }, []);
 
   useEffect(() => {
     const handleUnauthorized = () => {
@@ -177,7 +180,7 @@ export const App: React.FC = () => {
     const storedToken = localStorage.getItem('token');
     if (storedToken) {
       setToken(storedToken);
-      loadData(!data);
+      loadData(!dataRef.current);
     } else {
       setLoading(false);
       setIsAuthOpen(true);
@@ -201,7 +204,7 @@ export const App: React.FC = () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
-  }, [loadData, data]);
+  }, [loadData]);
 
   // Handle Quick Add Expense
   const handleQuickAdd = async (dto: CreateExpenseDTO): Promise<boolean> => {

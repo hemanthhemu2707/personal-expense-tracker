@@ -94,8 +94,11 @@ export const BankActionModal: React.FC<Props> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [resultMessage, setResultMessage] = useState<string | null>(null);
 
+  const wasOpenRef = useRef(false);
+
   useEffect(() => {
-    if (isOpen) {
+    const isOpening = isOpen && !wasOpenRef.current;
+    if (isOpening) {
       if (bankAccounts.length === 0) {
         setActiveTab('add');
       } else if (initialTab) {
@@ -121,7 +124,8 @@ export const BankActionModal: React.FC<Props> = ({
       setNewIsSalary(bankAccounts.length === 0);
       setResultMessage(null);
     }
-  }, [isOpen, initialTab, defaultBankId, bankAccounts]);
+    wasOpenRef.current = isOpen;
+  }, [isOpen, initialTab, defaultBankId]);
 
   useEffect(() => {
     if (isOpen && activeTab === 'history') {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { User, TargetMetrics, formatINR } from '@expense-tracker/shared';
 import { X, Calendar, Sliders, Shield, Zap, Check, AlertCircle } from 'lucide-react';
 import confetti from 'canvas-confetti';
@@ -42,8 +42,11 @@ export const BudgetConfigModal: React.FC<Props> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successMsg, setSuccessMsg] = useState(false);
 
+  const wasOpenRef = useRef(false);
+
   useEffect(() => {
-    if (isOpen) {
+    const isOpening = isOpen && !wasOpenRef.current;
+    if (isOpening) {
       setSalaryDay(user.salaryDay || metrics.salaryDay || 1);
       setDailyBudgetMode(user.dailyBudgetMode || metrics.dailyBudgetMode || 'dynamic');
       setCustomDailyTarget((user.customDailyTarget || metrics.customDailyTarget || 0).toString());
@@ -51,7 +54,8 @@ export const BudgetConfigModal: React.FC<Props> = ({
       setMonthlyIncome((user.monthlyIncome || metrics.monthlyIncome || 0).toString());
       setSuccessMsg(false);
     }
-  }, [isOpen, user, metrics]);
+    wasOpenRef.current = isOpen;
+  }, [isOpen]);
 
   if (!isOpen) return null;
 

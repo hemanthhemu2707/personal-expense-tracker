@@ -72,9 +72,15 @@ export const QuickExpenseModal: React.FC<Props> = ({
     { label: '🏠 Grocery ₹500', amount: 500, cat: 'Home Expenses', desc: 'Grocery essentials' }
   ];
 
-  // Prefill or reset state on open/mode switch
+  const wasOpenRef = useRef(false);
+  const prevExpenseIdRef = useRef<number | undefined>(undefined);
+
+  // Prefill or reset state only on initial modal open or switching edit expense
   useEffect(() => {
-    if (isOpen) {
+    const isOpening = isOpen && !wasOpenRef.current;
+    const isSwitchingExpense = isOpen && expenseToEdit?.id !== prevExpenseIdRef.current;
+
+    if (isOpening || isSwitchingExpense) {
       if (expenseToEdit) {
         setAmount(expenseToEdit.amount.toString());
         setSelectedCategoryId(expenseToEdit.categoryId);
@@ -91,7 +97,7 @@ export const QuickExpenseModal: React.FC<Props> = ({
         // Auto-select primary salary account
         const primaryAcc = bankAccounts.find(b => b.isPrimarySalary) || bankAccounts[0];
         if (primaryAcc) setSelectedBankId(primaryAcc.id);
-        const upiPm = paymentMethods.find(p => p.name?.toLowerCase() === 'upi');
+        const upiPm = paymentMethods.find(p => p.name?.toLowerCase() === 'upi') || paymentMethods[0];
         if (upiPm) setSelectedPaymentMethodId(upiPm.id);
       }
 
@@ -99,7 +105,10 @@ export const QuickExpenseModal: React.FC<Props> = ({
         amountInputRef.current?.focus();
       }, 100);
     }
-  }, [isOpen, expenseToEdit, bankAccounts, paymentMethods]);
+
+    wasOpenRef.current = isOpen;
+    prevExpenseIdRef.current = expenseToEdit?.id;
+  }, [isOpen, expenseToEdit]);
 
   if (!isOpen) return null;
 
