@@ -49,6 +49,11 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   });
 
   if (!response.ok) {
+    if (response.status === 401) {
+      localStorage.removeItem('token');
+      window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+      throw new Error('Your session has expired. Please sign in again.');
+    }
     if (response.status === 413) {
       throw new Error('File payload exceeds cloud server limit (HTTP 413). Please choose a smaller file or compressed PDF (max ~3.5 MB).');
     }
@@ -127,23 +132,29 @@ export const api = {
         body: JSON.stringify(dto)
       });
       return { data, offline: false };
-    } catch (err) {
-      console.warn('Network error while posting expense, queueing offline:', err);
-      const queued = queueOfflineExpense(dto);
-      return {
-        data: {
-          id: Date.now(),
-          userId: 1,
-          amount: dto.amount,
-          categoryId: dto.categoryId,
-          paymentMethodId: dto.paymentMethodId,
-          expenseDate: dto.expenseDate,
-          description: dto.description || '',
-          createdAt: new Date().toISOString(),
-          isActive: true
-        },
-        offline: true
-      };
+    } catch (err: any) {
+      // ONLY queue offline if network failed completely (e.g. offline or failed to connect)
+      // If the server answered with an error (401, 400, 500), we MUST throw it to alert the user/session!
+      const isNetworkError = !navigator.onLine || (err instanceof TypeError && err.message?.toLowerCase().includes('fetch'));
+      if (isNetworkError) {
+        console.warn('Network unreachable while posting expense, queueing offline:', err);
+        const queued = queueOfflineExpense(dto);
+        return {
+          data: {
+            id: Date.now(),
+            userId: 1,
+            amount: dto.amount,
+            categoryId: dto.categoryId,
+            paymentMethodId: dto.paymentMethodId,
+            expenseDate: dto.expenseDate,
+            description: dto.description || '',
+            createdAt: new Date().toISOString(),
+            isActive: true
+          },
+          offline: true
+        };
+      }
+      throw err;
     }
   },
 

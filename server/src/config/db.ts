@@ -340,6 +340,10 @@ export async function initializeDatabase(): Promise<boolean> {
   console.log(`🔌 Attempting connection to MSSQL Server: ${ENV.DB_SERVER}...`);
   try {
     pool = await new sql.ConnectionPool(dbConfig).connect();
+    pool.on('error', (poolErr: any) => {
+      console.warn('MSSQL Pool error event:', poolErr?.message || poolErr);
+      isConnected = false;
+    });
     isConnected = true;
     connectionError = null;
     console.log(`✅ Connected successfully to Microsoft SQL Server: ${ENV.DB_SERVER}/${ENV.DB_NAME}`);

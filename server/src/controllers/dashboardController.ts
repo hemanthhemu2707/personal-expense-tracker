@@ -89,7 +89,7 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
                 CAST(ISNULL(TargetSavings, 0) AS FLOAT) AS TargetSavings
               FROM UserSettings 
               WHERE UserId = @UserId
-            `),
+            `).catch(() => ({ recordset: [] })),
           pool.request()
             .input('UserId', sql.Int, userId)
             .query(`
@@ -114,7 +114,7 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
               LEFT JOIN BankAccounts b ON e.BankAccountId = b.Id
               WHERE e.UserId = @UserId AND e.IsActive = 1
               ORDER BY e.ExpenseDate DESC, e.CreatedAt DESC
-            `),
+            `).catch(() => ({ recordset: [] })),
           pool.request()
             .input('UserId', sql.Int, userId)
             .query(`
@@ -139,7 +139,7 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
                 l.Id, l.UserId, l.LoanName, l.LoanType, l.OriginalPrincipal, 
                 l.InterestRateAnnual, l.TenureMonths, l.CurrentOutstanding, 
                 l.MonthlyEMI, l.StartDate, l.MaturityDate, l.IsActive
-            `),
+            `).catch(() => ({ recordset: [] })),
           pool.request()
             .input('UserId', sql.Int, userId)
             .query(`

@@ -517,6 +517,7 @@ export async function syncOfflineExpenses(req: AuthenticatedRequest, res: Respon
 
     const catId = parseInt(item.categoryId, 10) || 1;
     const pmId = parseInt(item.paymentMethodId, 10) || 1;
+    const targetBankId = item.bankAccountId ? parseInt(item.bankAccountId, 10) : undefined;
     const dateVal = item.expenseDate || new Date().toISOString().split('T')[0];
     const desc = (item.description || '').trim();
 
@@ -524,22 +525,60 @@ export async function syncOfflineExpenses(req: AuthenticatedRequest, res: Respon
       try {
         const pool = getPool();
         if (pool) {
+          // Deduct from bank account if specified
+          if (targetBankId) {
+            try {
+              const accRes = await pool.request()
+                .input('Id', sql.Int, targetBankId)
+                .input('UserId', sql.Int, userId)
+                .query('SELECT Id, BankName, CurrentBalance FROM BankAccounts WHERE Id = @Id AND UserId = @UserId');
+              if (accRes.recordset.length > 0) {
+                const acc = accRes.recordset[0];
+                const newBal = Math.round((Number(acc.CurrentBalance) - numAmount) * 100) / 100;
+                await pool.request()
+                  .input('Id', sql.Int, targetBankId)
+                  .input('NewBalance', sql.Decimal(18, 2), newBal)
+                  .input('LastUpdated', sql.Date, dateVal)
+                  .query('UPDATE BankAccounts SET CurrentBalance = @NewBalance, LastUpdated = @LastUpdated WHERE Id = @Id');
+
+                await pool.request()
+                  .input('UserId', sql.Int, userId)
+                  .input('BankAccountId', sql.Int, targetBankId)
+                  .input('Amount', sql.Decimal(18, 2), numAmount)
+                  .input('Source', sql.NVarChar(150), desc || 'Synced Expense')
+                  .input('Category', sql.NVarChar(50), 'Expense')
+                  .input('TxDate', sql.Date, dateVal)
+                  .input('Notes', sql.NVarChar(255), `Offline synced expense: ${desc}`)
+                  .input('BalanceAfter', sql.Decimal(18, 2), newBal)
+                  .query(`
+                    INSERT INTO BankTransactions (UserId, BankAccountId, TransactionType, Amount, SourceOrRecipient, Category, TransactionDate, Notes, BalanceAfter)
+                    VALUES (@UserId, @BankAccountId, 'DEBIT', @Amount, @Source, @Category, @TxDate, @Notes, @BalanceAfter)
+                  `);
+              }
+            } catch (bErr) {
+              console.warn('Sync offline bank deduction warning:', bErr);
+            }
+          }
+
           const insertRes = await pool.request()
             .input('UserId', sql.Int, userId)
             .input('Amount', sql.Decimal(18, 2), numAmount)
             .input('CategoryId', sql.Int, catId)
             .input('PaymentMethodId', sql.Int, pmId)
+            .input('BankAccountId', sql.Int, targetBankId || null)
             .input('ExpenseDate', sql.Date, dateVal)
             .input('Description', sql.NVarChar(255), desc)
             .query(`
-              INSERT INTO Expenses (UserId, Amount, CategoryId, PaymentMethodId, ExpenseDate, Description)
+              INSERT INTO Expenses (UserId, Amount, CategoryId, PaymentMethodId, BankAccountId, ExpenseDate, Description)
               OUTPUT INSERTED.Id
-              VALUES (@UserId, @Amount, @CategoryId, @PaymentMethodId, @ExpenseDate, @Description)
+              VALUES (@UserId, @Amount, @CategoryId, @PaymentMethodId, @BankAccountId, @ExpenseDate, @Description)
             `);
           syncedResults.push({ localId: item.localId, serverId: insertRes.recordset[0]?.Id });
           continue;
         }
-      } catch (e) {}
+      } catch (e) {
+        console.error('syncOfflineExpenses DB error:', e);
+      }
     }
 
     const fallbackId = Date.now() + Math.floor(Math.random() * 1000);

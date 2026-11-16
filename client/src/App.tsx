@@ -151,6 +151,12 @@ export const App: React.FC = () => {
       setOfflineCount(getOfflineQueue().length);
     } catch (err: any) {
       console.error('Failed to load dashboard data:', err);
+      const isAuthErr = err.message?.includes('expired') || err.message?.includes('sign in') || err.message?.includes('401') || err.message?.includes('Authentication');
+      if (isAuthErr) {
+        setToken(null);
+        localStorage.removeItem('token');
+        setIsAuthOpen(true);
+      }
       if (!data) {
         setErrorMessage(err.message || 'Could not connect to API server.');
       }
@@ -161,6 +167,13 @@ export const App: React.FC = () => {
   }, [data]);
 
   useEffect(() => {
+    const handleUnauthorized = () => {
+      setToken(null);
+      localStorage.removeItem('token');
+      setIsAuthOpen(true);
+    };
+    window.addEventListener('auth:unauthorized', handleUnauthorized);
+
     const storedToken = localStorage.getItem('token');
     if (storedToken) {
       setToken(storedToken);
@@ -184,6 +197,7 @@ export const App: React.FC = () => {
     window.addEventListener('offline', handleOffline);
 
     return () => {
+      window.removeEventListener('auth:unauthorized', handleUnauthorized);
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
     };
@@ -192,7 +206,10 @@ export const App: React.FC = () => {
   // Handle Quick Add Expense
   const handleQuickAdd = async (dto: CreateExpenseDTO): Promise<boolean> => {
     try {
-      await api.createExpense(dto);
+      const result = await api.createExpense(dto);
+      if (result.offline) {
+        alert('You are offline. Your expense has been saved locally and will sync when internet is connected.');
+      }
       await loadData(false);
       setOfflineCount(getOfflineQueue().length);
       return true;
