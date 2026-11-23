@@ -21,6 +21,7 @@ import {
   Pencil,
   Search,
   ChevronDown,
+  ChevronUp,
   Mic,
   MicOff,
   ListPlus,
@@ -109,16 +110,19 @@ export const QuickExpenseModal: React.FC<Props> = ({
 
   // Close dropdown on click outside
   useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
+    const handleClickOutside = (e: MouseEvent | TouchEvent) => {
       if (catDropdownRef.current && !catDropdownRef.current.contains(e.target as Node)) {
         setIsCatDropdownOpen(false);
       }
     };
     if (isCatDropdownOpen) {
       document.addEventListener('mousedown', handleClickOutside);
-      setTimeout(() => catSearchInputRef.current?.focus(), 50);
+      document.addEventListener('touchstart', handleClickOutside);
     }
-    return () => document.removeEventListener('mousedown', handleClickOutside);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
+    };
   }, [isCatDropdownOpen]);
 
   const startVoiceRecognition = () => {
@@ -778,8 +782,8 @@ export const QuickExpenseModal: React.FC<Props> = ({
                 </div>
               </div>
 
-              {/* Searchable Category Dropdown (Compact, Non-scrollable) */}
-              <div className="glass-card p-2 mb-2 position-relative" ref={catDropdownRef}>
+              {/* Searchable Category Dropdown Only */}
+              <div className="glass-card p-2 mb-2" ref={catDropdownRef}>
                 <div className="d-flex justify-content-between align-items-center mb-1">
                   <span className="text-dim fs-8 fw-bold text-uppercase">Category</span>
                   <button
@@ -790,79 +794,89 @@ export const QuickExpenseModal: React.FC<Props> = ({
                       onOpenCategoryManager();
                     }}
                   >
-                    <Settings2 size={12} /> Edit
+                    <Settings2 size={12} /> Manage
                   </button>
                 </div>
 
-                {/* Dropdown Trigger */}
-                <div
-                  className="d-flex align-items-center justify-content-between p-2 rounded-3 bg-white bg-opacity-5 border border-white border-opacity-10 cursor-pointer"
-                  style={{ cursor: 'pointer' }}
-                  onClick={() => { setIsCatDropdownOpen(!isCatDropdownOpen); haptics.light(); }}
-                >
-                  <div className="d-flex align-items-center gap-2">
-                    <span className="fs-6">{selectedCategory?.icon || '📁'}</span>
-                    <span className="text-white fw-bold fs-7">{selectedCategory?.name || 'Select Category'}</span>
-                  </div>
-                  <div className="d-flex align-items-center gap-1 text-dim fs-8">
-                    <span>Search</span>
-                    <ChevronDown size={14} style={{ transform: isCatDropdownOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s' }} />
-                  </div>
-                </div>
-
-                {/* Popover Dropdown with Search */}
-                {isCatDropdownOpen && (
+                {!isCatDropdownOpen ? (
+                  /* Collapsed Searchable Dropdown Trigger */
                   <div
-                    className="position-absolute start-0 end-0 mt-1 p-2 rounded-3 shadow-lg"
-                    style={{
-                      zIndex: 1060,
-                      background: '#0d1322',
-                      border: '1px solid rgba(255, 255, 255, 0.18)',
-                      backdropFilter: 'blur(20px)',
-                      boxShadow: '0 10px 30px rgba(0, 0, 0, 0.85)'
+                    className="d-flex align-items-center justify-content-between p-2 rounded-3 bg-white bg-opacity-5 border border-white border-opacity-10 cursor-pointer"
+                    style={{ cursor: 'pointer', minHeight: '38px' }}
+                    onClick={() => {
+                      setIsCatDropdownOpen(true);
+                      haptics.light();
                     }}
                   >
-                    <div className="d-flex align-items-center gap-2 px-2 py-1 mb-1.5 rounded-2 bg-black bg-opacity-40 border border-white border-opacity-10">
-                      <Search size={13} className="text-emerald flex-shrink-0" />
+                    <div className="d-flex align-items-center gap-2 text-truncate">
+                      <span className="fs-6">{selectedCategory?.icon || '📁'}</span>
+                      <span className="text-white fw-semibold fs-7 text-truncate">
+                        {selectedCategory?.name || 'Select Category'}
+                      </span>
+                    </div>
+                    <div className="d-flex align-items-center gap-1.5 text-dim fs-8 flex-shrink-0">
+                      <Search size={13} className="text-emerald" />
+                      <ChevronDown size={14} />
+                    </div>
+                  </div>
+                ) : (
+                  /* Expanded Searchable Dropdown (Inline in document flow - never overlaps or hides behind below fields!) */
+                  <div className="d-flex flex-column gap-2 p-2 rounded-3 bg-black bg-opacity-40 border border-emerald border-opacity-35 animate-fadeIn">
+                    {/* Live Search Input Bar */}
+                    <div className="d-flex align-items-center gap-2 px-2.5 py-1.5 rounded-2 bg-white bg-opacity-10 border border-white border-opacity-15">
+                      <Search size={14} className="text-emerald flex-shrink-0" />
                       <input
                         ref={catSearchInputRef}
                         type="text"
-                        className="border-0 bg-transparent text-white fs-8 w-100 outline-none"
+                        className="border-0 bg-transparent text-white fs-8 w-100"
                         style={{ outline: 'none', boxShadow: 'none' }}
-                        placeholder="Type to filter categories..."
+                        placeholder="Type to filter categories (e.g. food, tea, fuel)..."
                         value={catSearch}
                         onChange={e => setCatSearch(e.target.value)}
-                        onClick={e => e.stopPropagation()}
+                        autoFocus
                       />
                       {catSearch && (
                         <button
                           type="button"
                           className="btn btn-sm btn-link text-dim p-0"
-                          onClick={e => {
-                            e.stopPropagation();
-                            setCatSearch('');
-                          }}
+                          onClick={() => setCatSearch('')}
+                          title="Clear search"
                         >
-                          <X size={12} />
+                          <X size={13} />
                         </button>
                       )}
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-link text-dim p-0 ms-1"
+                        onClick={() => {
+                          setIsCatDropdownOpen(false);
+                          setCatSearch('');
+                          haptics.light();
+                        }}
+                        title="Close dropdown"
+                      >
+                        <ChevronUp size={15} />
+                      </button>
                     </div>
 
-                    <div className="d-flex flex-column gap-1 overflow-y-auto no-scrollbar" style={{ maxHeight: '150px' }}>
+                    {/* Filtered Category Scrollable List */}
+                    <div className="d-flex flex-column gap-1 overflow-y-auto no-scrollbar" style={{ maxHeight: '160px' }}>
                       {filteredCategories.length === 0 ? (
-                        <div className="text-dim fs-8 p-2 text-center">No categories matching "{catSearch}"</div>
+                        <div className="text-dim fs-8 p-3 text-center">
+                          No categories matching "{catSearch}"
+                        </div>
                       ) : (
                         filteredCategories.map(cat => {
                           const isSelected = selectedCategoryId === cat.id;
                           return (
                             <div
                               key={cat.id}
-                              className={`d-flex align-items-center justify-content-between px-2.5 py-1.5 rounded-2 fs-8 cursor-pointer transition-all ${
+                              className={`d-flex align-items-center justify-content-between px-2.5 py-2 rounded-2 fs-8 cursor-pointer transition-all ${
                                 isSelected ? 'text-white fw-bold' : 'text-light'
                               }`}
                               style={{
                                 cursor: 'pointer',
-                                background: isSelected ? 'rgba(16, 185, 129, 0.22)' : 'transparent'
+                                background: isSelected ? 'rgba(16, 185, 129, 0.22)' : 'rgba(255, 255, 255, 0.03)'
                               }}
                               onClick={() => {
                                 setSelectedCategoryId(cat.id);
@@ -873,35 +887,15 @@ export const QuickExpenseModal: React.FC<Props> = ({
                               }}
                             >
                               <div className="d-flex align-items-center gap-2">
-                                <span>{cat.icon}</span>
+                                <span className="fs-6">{cat.icon}</span>
                                 <span>{cat.name}</span>
                               </div>
-                              {isSelected && <Check size={14} className="text-emerald" />}
+                              {isSelected && <Check size={14} className="text-emerald flex-shrink-0" />}
                             </div>
                           );
                         })
                       )}
                     </div>
-                  </div>
-                )}
-
-                {/* Quick Frequent Category Chips */}
-                {!isCatDropdownOpen && (
-                  <div className="d-flex gap-1 overflow-x-auto no-scrollbar mt-1.5 pt-0.5">
-                    {activeCategories.slice(0, 5).map(cat => (
-                      <button
-                        key={cat.id}
-                        type="button"
-                        className={`ios-chip py-0.5 px-2 fs-8 text-nowrap ${selectedCategoryId === cat.id ? 'active' : ''}`}
-                        onClick={() => {
-                          setSelectedCategoryId(cat.id);
-                          setAutoDetectedCat(null);
-                          haptics.light();
-                        }}
-                      >
-                        <span>{cat.icon}</span> <span>{cat.name}</span>
-                      </button>
-                    ))}
                   </div>
                 )}
               </div>
