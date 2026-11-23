@@ -33,10 +33,6 @@ export const Navbar: React.FC<Props> = ({
     <nav
       className="ios-navbar mb-3 border-bottom border-white border-opacity-10"
       style={{
-        paddingTop: 'max(14px, env(safe-area-inset-top, 14px))',
-        paddingBottom: '12px',
-        paddingLeft: 'max(16px, env(safe-area-inset-left, 16px))',
-        paddingRight: 'max(16px, env(safe-area-inset-right, 16px))',
         background: 'var(--ios-glass-nav, rgba(7, 10, 19, 0.92))',
         backdropFilter: 'blur(25px) saturate(180%)',
         WebkitBackdropFilter: 'blur(25px) saturate(180%)',
@@ -135,12 +131,12 @@ export const Navbar: React.FC<Props> = ({
             <button
               type="button"
               className="btn btn-sm btn-outline-secondary d-flex align-items-center justify-content-center rounded-circle"
-              style={{ width: '38px', height: '38px', minWidth: '38px', minHeight: '38px', touchAction: 'manipulation' }}
+              style={{ width: '40px', height: '40px', minWidth: '40px', minHeight: '40px', touchAction: 'manipulation' }}
               onClick={onOpenEmailConfig}
               title="Automated Email Alerts & Triggers"
               aria-label="Email Notifications"
             >
-              <Bell size={15} className="text-warning" />
+              <Bell size={16} className="text-warning" />
             </button>
           )}
 
@@ -148,13 +144,13 @@ export const Navbar: React.FC<Props> = ({
           <button
             type="button"
             className="btn btn-sm btn-outline-secondary d-flex align-items-center justify-content-center rounded-circle"
-            style={{ width: '38px', height: '38px', minWidth: '38px', minHeight: '38px', touchAction: 'manipulation' }}
+            style={{ width: '40px', height: '40px', minWidth: '40px', minHeight: '40px', touchAction: 'manipulation' }}
             onClick={onRefresh}
             disabled={isRefreshing}
             title="Refresh"
             aria-label="Refresh Data"
           >
-            <RefreshCw size={15} className={isRefreshing ? 'spin-animation' : ''} />
+            <RefreshCw size={16} className={isRefreshing ? 'spin-animation' : ''} />
           </button>
 
           {/* Profile / Account Button */}
@@ -162,15 +158,15 @@ export const Navbar: React.FC<Props> = ({
             type="button"
             className="btn btn-sm btn-outline-light rounded-4 px-2.5 py-1.5 fs-8 d-flex align-items-center gap-1.5"
             style={{
-              minHeight: '38px',
-              minWidth: '38px',
+              minHeight: '40px',
+              minWidth: '40px',
               cursor: 'pointer',
               touchAction: 'manipulation'
             }}
             onClick={onOpenProfile}
             aria-label="Open Profile Settings"
           >
-            <UserIcon size={15} />
+            <UserIcon size={16} />
             <span className="d-none d-md-inline text-truncate fw-semibold" style={{ maxWidth: '110px' }}>
               {user.name || user.email.split('@')[0]}
             </span>

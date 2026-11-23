@@ -260,10 +260,11 @@ body {
 }
 
 /* ============================================================================
-   iOS TOP NAVIGATION BAR & SAFE AREA INSETS
+   iOS TOP NAVIGATION BAR & SAFE AREA INSETS (iPhone 15 / Dynamic Island Optimized)
    ============================================================================ */
 .ios-navbar {
-  padding-top: max(14px, env(safe-area-inset-top, 14px)) !important;
+  /* On iPhone 15 / mobile, ensure safe clearance below Dynamic Island and status bar */
+  padding-top: max(56px, calc(env(safe-area-inset-top, 0px) + 12px)) !important;
   padding-bottom: 12px !important;
   padding-left: max(16px, env(safe-area-inset-left, 16px)) !important;
   padding-right: max(16px, env(safe-area-inset-right, 16px)) !important;
@@ -275,8 +276,20 @@ body {
   -webkit-backdrop-filter: blur(25px) saturate(180%);
 }
 
+@media (min-width: 769px) {
+  .ios-navbar {
+    padding-top: max(14px, env(safe-area-inset-top, 14px)) !important;
+  }
+}
+
 .pt-safe {
-  padding-top: max(14px, env(safe-area-inset-top, 14px)) !important;
+  padding-top: max(56px, calc(env(safe-area-inset-top, 0px) + 12px)) !important;
+}
+
+@media (min-width: 769px) {
+  .pt-safe {
+    padding-top: max(14px, env(safe-area-inset-top, 14px)) !important;
+  }
 }
 
 .touch-manipulation {
