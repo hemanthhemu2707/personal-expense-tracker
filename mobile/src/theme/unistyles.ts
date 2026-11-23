@@ -1,4 +1,4 @@
-import { StyleSheet } from 'react-native-unistyles';
+import { UnistylesRegistry } from 'react-native-unistyles';
 import { lightTheme, darkTheme } from './semantic';
 
 export const breakpoints = {
@@ -7,16 +7,15 @@ export const breakpoints = {
   md: 768,
 } as const;
 
-StyleSheet.configure({
-  themes: {
+UnistylesRegistry
+  .addBreakpoints(breakpoints)
+  .addThemes({
     light: lightTheme,
     dark: darkTheme,
-  },
-  breakpoints,
-  settings: {
+  })
+  .addConfig({
     adaptiveThemes: true,
-  },
-});
+  });
 
 type AppBreakpoints = typeof breakpoints;
 type AppThemes = {
