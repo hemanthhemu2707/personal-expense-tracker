@@ -25,14 +25,19 @@ import {
   Mic,
   MicOff,
   ListPlus,
-  Sparkles
+  Sparkles,
+  Camera,
+  Smartphone
 } from 'lucide-react';
+import { api } from '../../services/api';
 import confetti from 'canvas-confetti';
 import { haptics } from '../../utils/haptics';
 import {
   predictCategory,
   parseBulkExpenseText,
-  ParsedBulkExpense
+  parseBankSmsNotification,
+  ParsedBulkExpense,
+  ParsedSmsExpense
 } from '../../services/smartCategorizer';
 
 interface Props {
@@ -73,7 +78,14 @@ export const QuickExpenseModal: React.FC<Props> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Mode: 'single' | 'bulk'
-  const [modalMode, setModalMode] = useState<'single' | 'bulk'>('single');
+  const [modalMode, setModalMode] = useState<'single' | 'bulk' | 'sms'>('single');
+  const [smsText, setSmsText] = useState('');
+  const [parsedSms, setParsedSms] = useState<ParsedSmsExpense | null>(null);
+  const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
+  const [receiptFileName, setReceiptFileName] = useState<string>('');
+  const [receiptFileSize, setReceiptFileSize] = useState<number>(0);
+  const [receiptFileType, setReceiptFileType] = useState<string>('image/jpeg');
+  const receiptFileInputRef = useRef<HTMLInputElement>(null);
   const [bulkText, setBulkText] = useState('');
   const [parsedBulkItems, setParsedBulkItems] = useState<ParsedBulkExpense[]>([]);
 
@@ -107,6 +119,38 @@ export const QuickExpenseModal: React.FC<Props> = ({
       setParsedBulkItems([]);
     }
   }, [bulkText, activeCategories]);
+
+  // Parse Bank SMS / UPI notification in real-time
+  useEffect(() => {
+    if (smsText.trim()) {
+      const parsed = parseBankSmsNotification(smsText, activeCategories, bankAccounts, selectedCategoryId);
+      setParsedSms(parsed);
+    } else {
+      setParsedSms(null);
+    }
+  }, [smsText, activeCategories, bankAccounts, selectedCategoryId]);
+
+  const handleReceiptChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setReceiptFileName(file.name);
+    setReceiptFileSize(file.size);
+    setReceiptFileType(file.type || 'image/jpeg');
+    const reader = new FileReader();
+    reader.onload = () => {
+      setReceiptPreview(reader.result as string);
+      haptics.light();
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const removeReceipt = () => {
+    setReceiptPreview(null);
+    setReceiptFileName('');
+    setReceiptFileSize(0);
+    if (receiptFileInputRef.current) receiptFileInputRef.current.value = '';
+    haptics.light();
+  };
 
   // Close dropdown on click outside
   useEffect(() => {
@@ -348,6 +392,23 @@ export const QuickExpenseModal: React.FC<Props> = ({
     setIsSubmitting(false);
 
     if (success) {
+      if (receiptPreview) {
+        try {
+          await api.createDocument({
+            title: `Bill Receipt: ₹${numAmount} - ${description.trim() || selectedCategory.name}`,
+            originalFileName: receiptFileName || 'receipt.jpg',
+            fileType: receiptFileType || 'image/jpeg',
+            fileSize: receiptFileSize || 50000,
+            fileData: receiptPreview,
+            folderName: 'Receipts',
+            category: 'Shopping',
+            notes: `Auto-attached receipt from expense of ₹${numAmount} logged on ${expenseDate}`
+          });
+        } catch (docErr) {
+          console.warn('Notice uploading receipt to vault:', docErr);
+        }
+      }
+
       if (!isEditMode && dailyTarget > 0 && spentToday + numAmount <= dailyTarget) {
         try {
           confetti({
@@ -359,6 +420,8 @@ export const QuickExpenseModal: React.FC<Props> = ({
       }
       setAmount('');
       setDescription('');
+      setReceiptPreview(null);
+      setReceiptFileName('');
       onClose();
     }
   };
@@ -395,6 +458,41 @@ export const QuickExpenseModal: React.FC<Props> = ({
       setParsedBulkItems([]);
       onClose();
     }
+  };
+
+    const handleSmsSubmit = async () => {
+    if (!parsedSms || parsedSms.amount <= 0) return;
+    setIsSubmitting(true);
+    haptics.medium();
+    const success = await onSubmit({
+      amount: parsedSms.amount,
+      categoryId: parsedSms.categoryId,
+      paymentMethodId: selectedPaymentMethodId,
+      bankAccountId: parsedSms.bankAccountId || selectedBankId,
+      expenseDate: parsedSms.date || expenseDate,
+      description: parsedSms.description
+    });
+    setIsSubmitting(false);
+    if (success) {
+      haptics.success();
+      try {
+        confetti({ particleCount: 35, spread: 70, origin: { y: 0.6 } });
+      } catch (err) {}
+      setSmsText('');
+      setParsedSms(null);
+      onClose();
+    }
+  };
+
+  const handleSmsTransferToSingle = () => {
+    if (!parsedSms) return;
+    setAmount(parsedSms.amount.toString());
+    setDescription(parsedSms.description);
+    setSelectedCategoryId(parsedSms.categoryId);
+    if (parsedSms.bankAccountId) setSelectedBankId(parsedSms.bankAccountId);
+    if (parsedSms.date) setExpenseDate(parsedSms.date);
+    setModalMode('single');
+    haptics.light();
   };
 
   return (
@@ -482,7 +580,19 @@ export const QuickExpenseModal: React.FC<Props> = ({
                 haptics.light();
               }}
             >
-              <ListPlus size={13} className="me-1 text-info" /> 📋 Quick Paste (Bulk)
+              <ListPlus size={13} className="me-1 text-info" /> Bulk
+            </button>
+            <button
+              type="button"
+              className={`btn btn-sm flex-fill rounded-2 fw-bold fs-8 py-1 ${
+                modalMode === 'sms' ? 'btn-light text-dark shadow-sm' : 'text-dim'
+              }`}
+              onClick={() => {
+                setModalMode('sms');
+                haptics.light();
+              }}
+            >
+              <Smartphone size={13} className="me-1 text-warning" /> 📲 Bank SMS
             </button>
           </div>
         )}
@@ -898,6 +1008,58 @@ export const QuickExpenseModal: React.FC<Props> = ({
                     </div>
                   </div>
                 )}
+              </div>
+
+              {/* Receipt / Bill Photo Attachment (Instant Vault Sync) */}
+              <div className="glass-card p-2 mb-2">
+                <input
+                  ref={receiptFileInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="d-none"
+                  onChange={handleReceiptChange}
+                />
+                <div className="d-flex justify-content-between align-items-center">
+                  <div className="d-flex align-items-center gap-1.5 text-truncate" style={{ maxWidth: '72%' }}>
+                    <Camera size={14} className={receiptPreview ? 'text-emerald flex-shrink-0' : 'text-dim flex-shrink-0'} />
+                    {receiptPreview ? (
+                      <span className="text-emerald fs-8 fw-semibold text-truncate d-flex align-items-center gap-1">
+                        <Check size={12} /> {receiptFileName || 'Bill photo attached'}
+                      </span>
+                    ) : (
+                      <span className="text-dim fs-8">Bill Receipt / Photo (Optional)</span>
+                    )}
+                  </div>
+
+                  {receiptPreview ? (
+                    <div className="d-flex align-items-center gap-1.5 flex-shrink-0">
+                      <img
+                        src={receiptPreview}
+                        alt="Receipt"
+                        className="rounded-2 border border-white border-opacity-20"
+                        style={{ width: '28px', height: '28px', objectFit: 'cover' }}
+                      />
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-link text-danger p-0"
+                        onClick={removeReceipt}
+                        title="Remove photo"
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-secondary py-0.5 px-2 rounded-3 fs-8 text-light d-flex align-items-center gap-1 flex-shrink-0"
+                      onClick={() => receiptFileInputRef.current?.click()}
+                    >
+                      <Camera size={12} />
+                      <span>Attach</span>
+                    </button>
+                  )}
+                </div>
               </div>
 
               {/* Consolidated Account & Payment Mode Section */}

@@ -44,6 +44,15 @@ export const DebtPrepaymentSimulator: React.FC<Props> = ({ loans }) => {
   const acceleratedTotalInterest = Math.max(0, (acceleratedMonths * (totalBaseEmi + extraPayment)) - totalOutstanding);
   const interestSaved = Math.max(0, originalTotalInterest - acceleratedTotalInterest);
 
+  const getPayoffDateStr = (monthsFromNow: number) => {
+    const d = new Date();
+    d.setMonth(d.getMonth() + monthsFromNow);
+    return d.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' });
+  };
+
+  const originalPayoffDate = getPayoffDateStr(originalMonths);
+  const acceleratedPayoffDate = getPayoffDateStr(acceleratedMonths);
+
   if (activeLoans.length === 0 || totalOutstanding <= 0) return null;
 
   return (
@@ -169,6 +178,34 @@ export const DebtPrepaymentSimulator: React.FC<Props> = ({ loans }) => {
                   Base EMI: {formatINR(totalBaseEmi)} + {formatINR(extraPayment)}
                 </span>
               </div>
+            </div>
+          </div>
+
+          {/* Debt Freedom Target Countdown Banner */}
+          <div
+            className="p-3 mt-3 rounded-3 d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2"
+            style={{
+              background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.22) 0%, rgba(5, 150, 105, 0.25) 100%)',
+              border: '1px solid rgba(52, 211, 153, 0.4)'
+            }}
+          >
+            <div className="d-flex align-items-center gap-2">
+              <Calendar size={18} className="text-emerald flex-shrink-0" />
+              <div>
+                <span className="text-dim fs-8 d-block text-uppercase fw-bold">Projected Debt-Free Milestone</span>
+                <strong className="text-white fs-6">
+                  {acceleratedPayoffDate}{' '}
+                  {monthsSaved > 0 && (
+                    <span className="badge-soft badge-soft-success py-0 px-1.5 fs-8 ms-1">
+                      {monthsSaved} mos earlier!
+                    </span>
+                  )}
+                </strong>
+              </div>
+            </div>
+            <div className="text-sm-end text-dim fs-8">
+              <span>Standard Pace: </span>
+              <strong className="text-light">{originalPayoffDate}</strong>
             </div>
           </div>
         </div>

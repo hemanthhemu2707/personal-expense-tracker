@@ -32,6 +32,7 @@ interface Props {
   onOpenBudgetConfig?: () => void;
   onOpenCreditMoney?: (bankId?: number) => void;
   onOpenBankAction?: (tab?: 'transfer' | 'credit' | 'reconcile' | 'history' | 'add', bankId?: number) => void;
+  onOpenPaydayAllocation?: () => void;
 }
 
 export const getOrdinalSuffix = (day: number) => {
@@ -50,7 +51,8 @@ export const MetricsGrid: React.FC<Props> = ({
   onUpdateIncome,
   onOpenBudgetConfig,
   onOpenCreditMoney,
-  onOpenBankAction
+  onOpenBankAction,
+  onOpenPaydayAllocation
 }) => {
   const [isEditingIncome, setIsEditingIncome] = useState(false);
   const [tempIncome, setTempIncome] = useState(metrics.monthlyIncome.toString());
@@ -113,6 +115,18 @@ export const MetricsGrid: React.FC<Props> = ({
               <Sliders size={13} className="flex-shrink-0" />
               <span>Config</span>
               <span className="d-none d-sm-inline ms-1">Budget</span>
+            </button>
+          )}
+          {onOpenPaydayAllocation && (
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-success rounded-4 px-2.5 py-1 fs-8 d-flex align-items-center gap-1 text-nowrap flex-shrink-0"
+              onClick={onOpenPaydayAllocation}
+              title="Open Payday Auto-Allocation Wizard"
+            >
+              <Sparkles size={13} className="text-emerald" />
+              <span>Payday</span>
+              <span className="d-none d-sm-inline ms-1">Split</span>
             </button>
           )}
         </div>

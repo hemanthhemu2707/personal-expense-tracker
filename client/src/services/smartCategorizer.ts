@@ -152,6 +152,141 @@ export interface ParsedBulkExpense {
   rawText: string;
 }
 
+export interface ParsedSmsExpense {
+  amount: number;
+  description: string;
+  bankAccountId?: number;
+  bankName?: string;
+  categoryId: number;
+  categoryName: string;
+  categoryIcon: string;
+  date: string;
+  confidence: number;
+  rawSms: string;
+}
+
+/**
+ * Intelligent Indian Bank SMS & UPI Push Notification Parser
+ * Supports HDFC, Canara, SBI, ICICI, Axis, Kotak, PhonePe, GPay, Paytm, etc.
+ */
+export function parseBankSmsNotification(
+  smsText: string,
+  categories: ExpenseCategory[],
+  bankAccounts: any[] = [],
+  defaultCategoryId: number = 1
+): ParsedSmsExpense | null {
+  if (!smsText || !smsText.trim()) return null;
+  const raw = smsText.trim();
+
+  // 1. Extract Amount
+  let amount = 0;
+  // Match "Rs. 250", "INR 250.00", "₹710", "debited by 140", "paid Rs 15"
+  const amountRegex = /(?:rs\.?|inr|₹)\s*([\d,]+(?:\.\d{1,2})?)/i;
+  const debitedRegex = /(?:debited\s+(?:by\s+)?|paid\s+|spent\s+)(?:rs\.?|inr|₹)?\s*([\d,]+(?:\.\d{1,2})?)/i;
+  
+  const m1 = raw.match(amountRegex);
+  const m2 = raw.match(debitedRegex);
+
+  if (m1 && m1[1]) {
+    amount = parseFloat(m1[1].replace(/,/g, ''));
+  } else if (m2 && m2[1]) {
+    amount = parseFloat(m2[1].replace(/,/g, ''));
+  } else {
+    // Fallback: look for standard currency numbers
+    const fallbackNum = raw.match(/\b\d+(?:\.\d{1,2})?\b/);
+    if (fallbackNum) amount = parseFloat(fallbackNum[0]);
+  }
+
+  if (!amount || isNaN(amount) || amount <= 0) return null;
+
+  // 2. Extract Merchant / Recipient / Description
+  let description = '';
+  const toMerchantRegex = /(?:to|at|towards|for|vpa)\s+([A-Za-z0-9\s&'-]{2,30}?)(?:\s+(?:via|on|using|ref|bal|avail|avl|acct|a\/c|upi|netbanking|\.|\n|,|$))/i;
+  const mMerchant = raw.match(toMerchantRegex);
+
+  if (mMerchant && mMerchant[1]) {
+    description = mMerchant[1].replace(/(?:upi|ref|txn|a\/c|card|ending|\d+)/gi, '').trim();
+  }
+
+  // If description still empty, clean up common words
+  if (!description || description.length < 2) {
+    // Check known brands in the text
+    const brands = ['swiggy', 'zomato', 'spotify', 'amazon', 'flipkart', 'uber', 'ola', 'rapido', 'netflix', 'jio', 'airtel', 'petrol', 'rice', 'tea', 'curd', 'juice', 'coconut water'];
+    for (const b of brands) {
+      if (raw.toLowerCase().includes(b)) {
+        description = b.toUpperCase();
+        break;
+      }
+    }
+  }
+
+  if (!description) {
+    description = 'UPI Transaction';
+  } else {
+    description = description.charAt(0).toUpperCase() + description.slice(1);
+  }
+
+  // 3. Match Bank Account
+  let matchedBankId: number | undefined;
+  let matchedBankName: string | undefined;
+
+  for (const acc of bankAccounts) {
+    const bName = (acc.bankName || '').toLowerCase();
+    const rawLower = raw.toLowerCase();
+    if (rawLower.includes(bName)) {
+      matchedBankId = acc.id;
+      matchedBankName = acc.bankName;
+      break;
+    }
+    // Also check account number last 4 digits
+    if (acc.accountNumberMasked) {
+      const lastDigits = acc.accountNumberMasked.replace(/\D/g, '');
+      if (lastDigits && raw.includes(lastDigits)) {
+        matchedBankId = acc.id;
+        matchedBankName = acc.bankName;
+        break;
+      }
+    }
+  }
+
+  // Fallback to default bank or primary salary bank if not found
+  if (!matchedBankId && bankAccounts.length > 0) {
+    const primary = bankAccounts.find(b => b.isPrimarySalary) || bankAccounts[0];
+    matchedBankId = primary.id;
+    matchedBankName = primary.bankName;
+  }
+
+  // 4. Auto-Detect Category
+  const defaultCat = categories.find(c => c.id === defaultCategoryId) || categories[0];
+  const prediction = predictCategory(description, categories);
+  const chosenCat = prediction ? prediction.category : defaultCat;
+
+  // 5. Date Extraction (fallback to today)
+  let date = new Date().toISOString().split('T')[0];
+  const dateMatch = raw.match(/(\d{1,2})[-/.](\d{1,2}|[a-zA-Z]{3})[-/.](\d{2,4})/);
+  if (dateMatch) {
+    try {
+      const parsed = new Date(dateMatch[0]);
+      if (!isNaN(parsed.getTime()) && parsed <= new Date()) {
+        date = parsed.toISOString().split('T')[0];
+      }
+    } catch (e) {}
+  }
+
+  return {
+    amount,
+    description,
+    bankAccountId: matchedBankId,
+    bankName: matchedBankName,
+    categoryId: chosenCat.id,
+    categoryName: chosenCat.name,
+    categoryIcon: chosenCat.icon,
+    date,
+    confidence: prediction ? prediction.confidence : 50,
+    rawSms: raw
+  };
+}
+
 export function parseBulkExpenseText(
   text: string,
   categories: ExpenseCategory[],

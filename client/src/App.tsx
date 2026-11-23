@@ -15,6 +15,8 @@ import { EmotionalVibeBanner } from './components/Dashboard/EmotionalVibeBanner'
 import { MetricsGrid } from './components/Dashboard/MetricsGrid';
 import { SpendingCharts } from './components/Dashboard/SpendingCharts';
 import { LoanRemindersCard } from './components/Dashboard/LoanRemindersCard';
+import { SpendLeakageInsights } from './components/Dashboard/SpendLeakageInsights';
+import { PaydayAllocationModal } from './components/Dashboard/PaydayAllocationModal';
 import { DashboardSkeleton } from './components/Dashboard/DashboardSkeleton';
 import { ErrorBoundary } from './components/Common/ErrorBoundary';
 import {
@@ -111,6 +113,31 @@ export const App: React.FC = () => {
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isCategoriesOpen, setIsCategoriesOpen] = useState(false);
   const [isBudgetConfigOpen, setIsBudgetConfigOpen] = useState(false);
+  const [isPaydayModalOpen, setIsPaydayModalOpen] = useState(false);
+
+  // Consecutive Daily Logging Streak
+  const loggingStreak = React.useMemo(() => {
+    const all = data?.allExpenses || data?.recentExpenses || [];
+    if (!all || all.length === 0) return 0;
+    const datesSet = new Set(all.map(e => e.expenseDate));
+    let streak = 0;
+    const curr = new Date();
+    const todayStr = curr.toISOString().split('T')[0];
+    const yestDate = new Date(Date.now() - 86400000);
+    const yestStr = yestDate.toISOString().split('T')[0];
+
+    let checkDate = datesSet.has(todayStr) ? curr : (datesSet.has(yestStr) ? yestDate : null);
+    while (checkDate) {
+      const dateStr = checkDate.toISOString().split('T')[0];
+      if (datesSet.has(dateStr)) {
+        streak++;
+        checkDate = new Date(checkDate.getTime() - 86400000);
+      } else {
+        break;
+      }
+    }
+    return streak;
+  }, [data?.allExpenses, data?.recentExpenses]);
   const [isEmailConfigOpen, setIsEmailConfigOpen] = useState(false);
   const [isCreditMoneyOpen, setIsCreditMoneyOpen] = useState(false);
   const [creditBankId, setCreditBankId] = useState<number | undefined>(undefined);
@@ -500,6 +527,66 @@ export const App: React.FC = () => {
               <EmotionalVibeBanner metrics={data.metrics} />
             </ErrorBoundary>
 
+            {/* Evening 9 PM Review Banner & Streak */}
+            {new Date().getHours() >= 20 && (
+              <div
+                className="p-2.5 mb-3 rounded-4 d-flex flex-wrap align-items-center justify-content-between gap-2 shadow-sm animate-fadeIn"
+                style={{
+                  background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.16) 0%, rgba(15, 23, 42, 0.8) 100%)',
+                  border: '1px solid rgba(129, 140, 248, 0.35)'
+                }}
+              >
+                <div className="d-flex align-items-center gap-2">
+                  <span className="fs-5">🌙</span>
+                  <div>
+                    <div className="d-flex align-items-center gap-1.5 flex-wrap">
+                      <span className="text-white fw-bold fs-8">Evening 9 PM Daily Check-in</span>
+                      {loggingStreak > 0 && (
+                        <span className="badge-soft badge-soft-warning py-0 px-1.5 fs-8 fw-bold">
+                          🔥 {loggingStreak} Day Streak
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-dim fs-9">
+                      Today's Spend: <strong className="text-white">{formatINR(data.metrics.spentToday)}</strong> / {formatINR(data.metrics.dailyTarget)}. All expenses recorded for today?
+                    </span>
+                  </div>
+                </div>
+
+                <div className="d-flex align-items-center gap-1.5 flex-shrink-0">
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-success py-1 px-2.5 fs-8 rounded-3 d-flex align-items-center gap-1"
+                    onClick={() => {
+                      const todayStr = new Date().toISOString().split('T')[0];
+                      const todaySpends = (data.allExpenses || data.recentExpenses || []).filter(e => e.expenseDate === todayStr);
+                      shareDailySummaryToWhatsApp(todaySpends, data.metrics, (data.bankAccounts || []).reduce((s, a) => s + Number(a.currentBalance || 0), 0));
+                    }}
+                    title="Share daily digest to WhatsApp"
+                  >
+                    <Share2 size={12} />
+                    <span>WhatsApp</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-primary py-1 px-2.5 fs-8 rounded-3 fw-bold d-flex align-items-center gap-1"
+                    onClick={() => setIsQuickAddOpen(true)}
+                  >
+                    <Plus size={12} />
+                    <span>+ Log Spend</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Smart Spend Leakage & Micro-Habit Detector */}
+            <ErrorBoundary fallbackTitle="Could not load spend insights">
+              <SpendLeakageInsights
+                expenses={data.allExpenses || data.recentExpenses || []}
+                metrics={data.metrics}
+              />
+            </ErrorBoundary>
+
             {/* Core Metric Grid */}
             <ErrorBoundary fallbackTitle="Could not load metrics grid">
               <MetricsGrid
@@ -507,6 +594,7 @@ export const App: React.FC = () => {
                 bankAccounts={data.bankAccounts}
                 onUpdateIncome={handleUpdateIncome}
                 onOpenBudgetConfig={() => setIsBudgetConfigOpen(true)}
+                onOpenPaydayAllocation={() => setIsPaydayModalOpen(true)}
                 onOpenCreditMoney={(bankId) => {
                   setBankActionTab('credit');
                   setBankActionBankId(bankId);
@@ -937,6 +1025,16 @@ export const App: React.FC = () => {
             dismissible={Boolean(token)}
           />
         </Suspense>
+      )}
+
+      {isPaydayModalOpen && (
+        <PaydayAllocationModal
+          isOpen={isPaydayModalOpen}
+          onClose={() => setIsPaydayModalOpen(false)}
+          metrics={data.metrics}
+          bankAccounts={data.bankAccounts || []}
+          onSuccess={async () => { await loadData(false); }}
+        />
       )}
 
       {/* iOS Floating Dock (Bottom Nav) with Central Hero '+' button */}
