@@ -28,7 +28,9 @@ import {
   Sparkles,
   Camera,
   Smartphone,
-  ClipboardPaste
+  ClipboardPaste,
+  Users,
+  Repeat
 } from 'lucide-react';
 import { api } from '../../services/api';
 import confetti from 'canvas-confetti';
@@ -53,6 +55,8 @@ interface Props {
   dailyTarget?: number;
   spentToday?: number;
   onOpenCategoryManager: () => void;
+  onOpenSplitBill?: (amount?: number) => void;
+  onOpenSubscriptions?: () => void;
 }
 
 export const QuickExpenseModal: React.FC<Props> = ({
@@ -66,7 +70,9 @@ export const QuickExpenseModal: React.FC<Props> = ({
   expenseToEdit,
   dailyTarget = 0,
   spentToday = 0,
-  onOpenCategoryManager
+  onOpenCategoryManager,
+  onOpenSplitBill,
+  onOpenSubscriptions
 }) => {
   const isEditMode = Boolean(expenseToEdit);
 
@@ -77,6 +83,7 @@ export const QuickExpenseModal: React.FC<Props> = ({
   const [description, setDescription] = useState('');
   const [expenseDate, setExpenseDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isRecurringSubscription, setIsRecurringSubscription] = useState(false);
 
   // Mode: 'single' | 'bulk'
   const [modalMode, setModalMode] = useState<'single' | 'bulk' | 'sms'>('single');
@@ -407,6 +414,28 @@ export const QuickExpenseModal: React.FC<Props> = ({
           });
         } catch (docErr) {
           console.warn('Notice uploading receipt to vault:', docErr);
+        }
+      }
+
+      if (isRecurringSubscription && numAmount > 0) {
+        try {
+          const savedSubs = localStorage.getItem('finTracker_subscriptions_v1');
+          const subs = savedSubs ? JSON.parse(savedSubs) : [];
+          const renewalDay = new Date(expenseDate).getDate() || 1;
+          const newSub = {
+            id: Date.now().toString(),
+            name: description.trim() || selectedCategory.name,
+            amount: numAmount,
+            renewalDay,
+            category: selectedCategory.name,
+            icon: selectedCategory.icon || '🔁',
+            bankAccountId: selectedBankId,
+            lastPaidMonthYear: expenseDate.slice(0, 7)
+          };
+          subs.push(newSub);
+          localStorage.setItem('finTracker_subscriptions_v1', JSON.stringify(subs));
+        } catch (e) {
+          console.warn('Could not save recurring subscription', e);
         }
       }
 
@@ -995,7 +1024,7 @@ export const QuickExpenseModal: React.FC<Props> = ({
                 </div>
 
                 {/* Quick Increment Pills */}
-                <div className="d-flex justify-content-center gap-1.5 mt-1">
+                <div className="d-flex justify-content-center align-items-center gap-1.5 mt-1 flex-wrap">
                   <button type="button" className="ios-chip py-0.5 px-2 fs-8" onClick={() => { addAmount(50); haptics.light(); }}>
                     +₹50
                   </button>
@@ -1005,6 +1034,20 @@ export const QuickExpenseModal: React.FC<Props> = ({
                   <button type="button" className="ios-chip py-0.5 px-2 fs-8" onClick={() => { addAmount(500); haptics.light(); }}>
                     +₹500
                   </button>
+                  {numAmount > 0 && onOpenSplitBill && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-info py-0.5 px-2 rounded-pill fs-8 fw-semibold d-inline-flex align-items-center gap-1 animate-fadeIn shadow-sm"
+                      onClick={() => {
+                        onClose();
+                        onOpenSplitBill(numAmount);
+                        haptics.light();
+                      }}
+                      title="Split this bill with friends / roommates"
+                    >
+                      <Users size={11} /> Split Bill
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -1296,6 +1339,34 @@ export const QuickExpenseModal: React.FC<Props> = ({
                   </span>
                 )}
               </div>
+
+              {/* Optional: Recurring Monthly Bill Toggle */}
+              {!isEditMode && (
+                <div className="glass-card p-2 mb-2 d-flex align-items-center justify-content-between">
+                  <div className="d-flex align-items-center gap-1.5">
+                    <Repeat size={14} className={isRecurringSubscription ? 'text-emerald' : 'text-dim'} />
+                    <div>
+                      <span className="fs-8 fw-bold text-white d-block">Monthly Recurring Bill</span>
+                      <span className="fs-9 text-dim">
+                        Auto-sync to Subscriptions (Day {new Date(expenseDate).getDate() || 1} monthly)
+                      </span>
+                    </div>
+                  </div>
+                  <div className="form-check form-switch m-0 p-0" style={{ minHeight: 'auto' }}>
+                    <input
+                      className="form-check-input ms-0"
+                      type="checkbox"
+                      role="switch"
+                      checked={isRecurringSubscription}
+                      onChange={e => {
+                        setIsRecurringSubscription(e.target.checked);
+                        haptics.light();
+                      }}
+                      style={{ cursor: 'pointer', width: '2.4em', height: '1.25em' }}
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Sticky Bottom Action Footer */}

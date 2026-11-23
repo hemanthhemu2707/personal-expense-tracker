@@ -11,6 +11,7 @@ interface Props {
   bankAccounts?: BankAccount[];
   categories?: ExpenseCategory[];
   onLogExpense: (expense: { amount: number; description: string; categoryId: number; bankAccountId?: number; expenseDate: string }) => Promise<boolean>;
+  initialAmount?: number;
 }
 
 export const SplitBillModal: React.FC<Props> = ({
@@ -18,9 +19,10 @@ export const SplitBillModal: React.FC<Props> = ({
   onClose,
   bankAccounts = [],
   categories = [],
-  onLogExpense
+  onLogExpense,
+  initialAmount
 }) => {
-  const [totalAmount, setTotalAmount] = useState('');
+  const [totalAmount, setTotalAmount] = useState(initialAmount ? initialAmount.toString() : '');
   const [description, setDescription] = useState('Dinner / Food Split');
   const [personCount, setPersonCount] = useState('3');
   const [upiId, setUpiId] = useState(() => localStorage.getItem('finTracker_my_upi') || 'hemanth@okhdfcbank');
@@ -33,6 +35,12 @@ export const SplitBillModal: React.FC<Props> = ({
   useEffect(() => {
     localStorage.setItem('finTracker_my_upi', upiId);
   }, [upiId]);
+
+  useEffect(() => {
+    if (initialAmount && initialAmount > 0) {
+      setTotalAmount(initialAmount.toString());
+    }
+  }, [initialAmount]);
 
   const numTotal = parseFloat(totalAmount) || 0;
   const numPersons = Math.max(1, parseInt(personCount) || 1);

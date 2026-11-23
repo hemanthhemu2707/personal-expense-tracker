@@ -13,9 +13,13 @@ import {
   Sliders,
   Bell,
   Palette,
-  CheckCircle2
+  CheckCircle2,
+  Lock,
+  Unlock,
+  Shield
 } from 'lucide-react';
 import { AppTheme, THEME_OPTIONS, getSavedTheme, applyTheme } from '../../services/theme';
+import { haptics } from '../../utils/haptics';
 
 interface Props {
   isOpen: boolean;
@@ -54,6 +58,47 @@ export const ProfileModal: React.FC<Props> = ({
   const [selectedTheme, setSelectedTheme] = useState<AppTheme>(() => getSavedTheme());
   const [isSaving, setIsSaving] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState(false);
+
+  const [isPinEnabled, setIsPinEnabled] = useState(() => {
+    return localStorage.getItem('finTracker_app_lock_enabled') === 'true';
+  });
+  const [pinValue, setPinValue] = useState(() => {
+    return localStorage.getItem('finTracker_app_lock_pin') || '';
+  });
+  const [isEditingPin, setIsEditingPin] = useState(false);
+  const [pinInput, setPinInput] = useState('');
+  const [pinFeedback, setPinFeedback] = useState('');
+
+  const handleTogglePinLock = () => {
+    haptics.light();
+    if (!pinValue) {
+      setIsEditingPin(true);
+      return;
+    }
+    const nextState = !isPinEnabled;
+    setIsPinEnabled(nextState);
+    localStorage.setItem('finTracker_app_lock_enabled', nextState ? 'true' : 'false');
+    setPinFeedback(nextState ? 'PIN Lock Enabled' : 'PIN Lock Disabled');
+    setTimeout(() => setPinFeedback(''), 2500);
+  };
+
+  const handleSavePin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (pinInput.length !== 4 || !/^\d{4}$/.test(pinInput)) {
+      setPinFeedback('PIN must be exactly 4 digits');
+      haptics.warning();
+      return;
+    }
+    localStorage.setItem('finTracker_app_lock_pin', pinInput);
+    localStorage.setItem('finTracker_app_lock_enabled', 'true');
+    setPinValue(pinInput);
+    setIsPinEnabled(true);
+    setIsEditingPin(false);
+    setPinInput('');
+    setPinFeedback('New 4-Digit PIN Saved!');
+    haptics.success();
+    setTimeout(() => setPinFeedback(''), 2500);
+  };
 
   if (!isOpen) return null;
 
@@ -301,7 +346,100 @@ export const ProfileModal: React.FC<Props> = ({
           </div>
         </div>
 
-        {/* 3. Account Meta & Sign Out */}
+        {/* 4. Privacy & App PIN Lock */}
+        <div className="glass-card p-3 mb-3">
+          <div className="d-flex align-items-center justify-content-between mb-2">
+            <div className="d-flex align-items-center gap-2">
+              <Shield size={16} className="text-warning" />
+              <span className="fs-8 fw-bold text-uppercase text-dim">Privacy & App Lock</span>
+            </div>
+            {pinFeedback ? (
+              <span className="badge-soft badge-soft-success py-0 px-2 fs-8 fw-semibold animate-fadeIn">
+                {pinFeedback}
+              </span>
+            ) : isPinEnabled ? (
+              <span className="badge-soft badge-soft-success py-0 px-2 fs-8 fw-semibold d-flex align-items-center gap-1">
+                <Lock size={10} /> Active
+              </span>
+            ) : (
+              <span className="badge-soft badge-soft-secondary py-0 px-2 fs-8">
+                Disabled
+              </span>
+            )}
+          </div>
+
+          <div className="d-flex align-items-center justify-content-between p-2 rounded-3 bg-white bg-opacity-5 mb-2">
+            <div>
+              <div className="fs-7 fw-bold text-white d-flex align-items-center gap-1.5">
+                <KeyRound size={14} className="text-emerald" />
+                <span>4-Digit Privacy PIN</span>
+              </div>
+              <div className="fs-9 text-dim">
+                {pinValue ? 'PIN protection active • Tap switch to enable/disable' : 'No PIN configured yet'}
+              </div>
+            </div>
+            <div className="d-flex align-items-center gap-2">
+              {pinValue && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-secondary py-0.5 px-2 fs-9 rounded-pill text-light"
+                  onClick={() => {
+                    setIsEditingPin(true);
+                    haptics.light();
+                  }}
+                >
+                  Change
+                </button>
+              )}
+              <div className="form-check form-switch m-0 p-0" style={{ minHeight: 'auto' }}>
+                <input
+                  className="form-check-input ms-0"
+                  type="checkbox"
+                  role="switch"
+                  checked={isPinEnabled}
+                  onChange={handleTogglePinLock}
+                  style={{ cursor: 'pointer', width: '2.5em', height: '1.3em' }}
+                />
+              </div>
+            </div>
+          </div>
+
+          {isEditingPin && (
+            <form onSubmit={handleSavePin} className="p-2.5 rounded-3 bg-black bg-opacity-30 border border-white border-opacity-10 animate-fadeIn">
+              <div className="d-flex justify-content-between align-items-center mb-1.5">
+                <span className="fs-8 fw-bold text-white">Enter New 4-Digit PIN</span>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-link text-dim p-0 fs-8"
+                  onClick={() => setIsEditingPin(false)}
+                >
+                  Cancel
+                </button>
+              </div>
+              <div className="d-flex gap-2">
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={4}
+                  placeholder="••••"
+                  className="ios-input mono-font fs-6 fw-bold text-center letter-spacing-lg flex-grow-1"
+                  value={pinInput}
+                  onChange={e => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  autoFocus
+                />
+                <button
+                  type="submit"
+                  className="btn btn-success fw-bold px-3 rounded-3 fs-8"
+                  disabled={pinInput.length !== 4}
+                >
+                  Save PIN
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+
+        {/* 5. Account Meta & Sign Out */}
         <div className="glass-card p-3 mb-3">
           <div className="d-flex justify-content-between align-items-center text-dim fs-8 mb-2">
             <span>Account Created</span>

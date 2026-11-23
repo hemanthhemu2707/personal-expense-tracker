@@ -121,6 +121,7 @@ export const App: React.FC = () => {
   const [isPaydayModalOpen, setIsPaydayModalOpen] = useState(false);
   const [isSubscriptionsOpen, setIsSubscriptionsOpen] = useState(false);
   const [isSplitBillOpen, setIsSplitBillOpen] = useState(false);
+  const [splitBillAmount, setSplitBillAmount] = useState<number | undefined>(undefined);
   const [isAppLocked, setIsAppLocked] = useState(() => {
     if (typeof window === 'undefined') return false;
     const isEnabled = localStorage.getItem('finTracker_app_lock_enabled') === 'true';
@@ -1022,6 +1023,11 @@ export const App: React.FC = () => {
             dailyTarget={data.metrics.dailyTarget}
             spentToday={data.metrics.spentToday}
             onOpenCategoryManager={() => setIsCategoriesOpen(true)}
+            onOpenSplitBill={(amt) => {
+              setSplitBillAmount(amt);
+              setIsSplitBillOpen(true);
+            }}
+            onOpenSubscriptions={() => setIsSubscriptionsOpen(true)}
           />
         </Suspense>
       )}
@@ -1147,7 +1153,11 @@ export const App: React.FC = () => {
         <Suspense fallback={null}>
           <SplitBillModal
             isOpen={isSplitBillOpen}
-            onClose={() => setIsSplitBillOpen(false)}
+            onClose={() => {
+              setIsSplitBillOpen(false);
+              setSplitBillAmount(undefined);
+            }}
+            initialAmount={splitBillAmount}
             bankAccounts={data.bankAccounts || []}
             categories={data.categories || []}
             onLogExpense={async (exp) => {

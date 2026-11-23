@@ -44,6 +44,8 @@ import { EmiCommitmentsModal } from './EmiCommitmentsModal';
 import { ReceivedAcknowledgementModal } from './ReceivedAcknowledgementModal';
 import { AddLoanModal } from './AddLoanModal';
 import { DebtPrepaymentSimulator } from './DebtPrepaymentSimulator';
+import { DeleteConfirmModal } from '../Common/DeleteConfirmModal';
+import { haptics } from '../../utils/haptics';
 
 interface Props {
   loans: Loan[];
@@ -225,15 +227,28 @@ export const LoanListView: React.FC<Props> = ({
     setActiveModal('edit-loan');
   };
 
-  const handleDeleteLoan = async (loan: Loan) => {
-    if (!window.confirm(`Are you sure you want to delete "${loan.loanName}"?\n\nThis will remove it from your active debt records.`)) {
-      return;
-    }
+  const [loanToDelete, setLoanToDelete] = useState<Loan | null>(null);
+  const [repaymentToDelete, setRepaymentToDelete] = useState<LoanRepayment | null>(null);
+  const [isDeletingRecord, setIsDeletingRecord] = useState(false);
+
+  const handleDeleteLoan = (loan: Loan) => {
+    setLoanToDelete(loan);
+    haptics.light();
+  };
+
+  const confirmDeleteLoan = async () => {
+    if (!loanToDelete) return;
+    setIsDeletingRecord(true);
+    haptics.warning();
     try {
-      await api.deleteLoan(loan.id);
+      await api.deleteLoan(loanToDelete.id);
+      haptics.success();
+      setLoanToDelete(null);
       onRefresh();
     } catch (err: any) {
       alert(err.message || 'Failed to delete loan');
+    } finally {
+      setIsDeletingRecord(false);
     }
   };
 
@@ -274,20 +289,20 @@ export const LoanListView: React.FC<Props> = ({
     setActiveModal('edit-repayment');
   };
 
-  const handleDeleteRepayment = async (rep: LoanRepayment) => {
-    const isBorrowed = rep.direction !== 'LENT';
-    const amountDesc = formatINR(rep.totalPaid);
-    const bankDesc = rep.bankName || 'bank/cash account';
-    const confirmMsg = isBorrowed
-      ? `Delete repayment of ${amountDesc} on ${rep.loanName || 'loan'} (${formatDateIndian(rep.paymentDate)})?\n\nThis will restore your loan outstanding and refund ${amountDesc} back to ${bankDesc}.`
-      : `Delete payment recovery of ${amountDesc} from ${rep.loanName || 'contact'} (${formatDateIndian(rep.paymentDate)})?\n\nThis will restore the lent outstanding and deduct ${amountDesc} back from ${bankDesc}.`;
+  const handleDeleteRepayment = (rep: LoanRepayment) => {
+    setRepaymentToDelete(rep);
+    haptics.light();
+  };
 
-    if (!window.confirm(confirmMsg)) return;
+  const confirmDeleteRepayment = async () => {
+    if (!repaymentToDelete) return;
+    setIsDeletingRecord(true);
+    haptics.warning();
 
     try {
-      setIsSubmitting(true);
-      const res = await api.deleteRepayment(rep.id);
-      alert(res.message || 'Payment deleted and balances restored.');
+      await api.deleteRepayment(repaymentToDelete.id);
+      haptics.success();
+      setRepaymentToDelete(null);
       if (selectedLoan) {
         try {
           const data = await api.getLoanById(selectedLoan.id);
@@ -301,7 +316,7 @@ export const LoanListView: React.FC<Props> = ({
     } catch (err: any) {
       alert(err.message || 'Failed to delete payment');
     } finally {
-      setIsSubmitting(false);
+      setIsDeletingRecord(false);
     }
   };
 
@@ -2216,6 +2231,42 @@ export const LoanListView: React.FC<Props> = ({
         loanCategories={loanCategories}
         onOpenCategoryManager={onOpenCategoryManager}
       />
+
+      {/* Delete Loan Confirmation */}
+      {loanToDelete && (
+        <DeleteConfirmModal
+          isOpen={Boolean(loanToDelete)}
+          onClose={() => setLoanToDelete(null)}
+          onConfirm={confirmDeleteLoan}
+          title={`Delete ${loanToDelete.direction === 'LENT' ? 'Lent Record' : 'Loan'}`}
+          description={`Permanently remove "${loanToDelete.loanName}" from your records? This will delete the loan and associated repayment history.`}
+          details={[
+            { label: 'Name', value: loanToDelete.loanName },
+            { label: 'Outstanding', value: formatINR(loanToDelete.currentOutstanding), isAmount: true },
+            { label: 'Original Principal', value: formatINR(loanToDelete.originalPrincipal) },
+            { label: 'Type', value: loanToDelete.loanType || 'Loan' }
+          ]}
+          isDeleting={isDeletingRecord}
+        />
+      )}
+
+      {/* Delete Repayment Confirmation */}
+      {repaymentToDelete && (
+        <DeleteConfirmModal
+          isOpen={Boolean(repaymentToDelete)}
+          onClose={() => setRepaymentToDelete(null)}
+          onConfirm={confirmDeleteRepayment}
+          title="Delete Payment Record"
+          description={`Delete this payment of ${formatINR(repaymentToDelete.totalPaid)}? This will restore the loan outstanding balance and reverse account entries.`}
+          details={[
+            { label: 'Loan', value: repaymentToDelete.loanName || 'Loan' },
+            { label: 'Amount Paid', value: formatINR(repaymentToDelete.totalPaid), isAmount: true },
+            { label: 'Payment Date', value: formatDateIndian(repaymentToDelete.paymentDate) },
+            { label: 'Account', value: repaymentToDelete.bankName || 'Bank/Cash' }
+          ]}
+          isDeleting={isDeletingRecord}
+        />
+      )}
     </div>
   );
 };
