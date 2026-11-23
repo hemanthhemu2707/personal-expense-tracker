@@ -79,7 +79,7 @@ export const EmotionalVibeBanner: React.FC<Props> = ({ metrics }) => {
 
   return (
     <div
-      className={`vibe-banner glass-card p-3 p-md-3.5 ${style.bannerClass} mb-3 mb-md-4 overflow-hidden shadow-lg`}
+      className={`vibe-banner glass-card p-3 p-md-3.5 ${style.bannerClass} mb-3 mb-md-4 overflow-hidden shadow-lg animate-slideUpSpring`}
       style={{ background: vibe.bgGradient }}
     >
       <div className="d-flex flex-column flex-md-row align-items-stretch align-items-md-center justify-content-between gap-3">
@@ -102,10 +102,11 @@ export const EmotionalVibeBanner: React.FC<Props> = ({ metrics }) => {
             </p>
             <div className="d-flex align-items-center gap-1.5 mt-2 flex-wrap">
               <span className="badge-soft badge-soft-info fs-8 py-0.5 px-2 mono-font">
-                Safe Runway: {formatINR(metrics?.dailySalaryRunway || 0)}/day ({metrics?.salaryCycle?.remainingDaysToSalary || 0}d left)
+                Runway: {formatINR(metrics?.dailySalaryRunway || 0)}/d ({metrics?.salaryCycle?.remainingDaysToSalary || 0}d left)
               </span>
               <span className="badge-soft badge-soft-primary fs-8 py-0.5 px-2 mono-font">
-                Week Cap: {formatINR(metrics?.weeklyTargetFixed || metrics?.weeklyTarget || 4900)} (Can Spend: {formatINR(metrics?.maxCanSpendThisWeek ?? 0)})
+                Week Cap: {formatINR(metrics?.weeklyTargetFixed || metrics?.weeklyTarget || 4900)}
+                <span className="opacity-75 ms-1">({formatINR(metrics?.maxCanSpendThisWeek ?? 0)} left)</span>
               </span>
             </div>
           </div>

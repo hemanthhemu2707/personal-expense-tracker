@@ -528,15 +528,15 @@ export const QuickExpenseModal: React.FC<Props> = ({
   return (
     <div className="ios-modal-backdrop" onClick={onClose}>
       <div
-        className="ios-modal-sheet d-flex flex-column"
+        className="ios-modal-sheet d-flex flex-column animate-slideUpSpring"
         onClick={e => e.stopPropagation()}
         style={{
           maxWidth: '460px',
-          maxHeight: 'min(94vh, 600px)',
+          maxHeight: 'min(94vh, 700px)',
           height: 'auto',
           display: 'flex',
           flexDirection: 'column',
-          padding: '12px 16px 14px'
+          padding: '12px 14px max(16px, env(safe-area-inset-bottom, 16px))'
         }}
       >
         <div className="ios-grab-handle flex-shrink-0" />
@@ -1398,7 +1398,7 @@ export const QuickExpenseModal: React.FC<Props> = ({
                     : isEditMode
                     ? `Save Changes (${formatINR(numAmount)})`
                     : numAmount > 0
-                    ? `Deduct ${formatINR(numAmount)} from ${selectedAccount ? selectedAccount.bankName : pmName}`
+                    ? `Log ${formatINR(numAmount)} • ${selectedAccount ? selectedAccount.bankName : pmName}`
                     : 'Enter Amount'}
                 </span>
               </button>

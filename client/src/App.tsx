@@ -767,11 +767,12 @@ export const App: React.FC = () => {
                         )}
                       </div>
 
-                      <div className="d-flex align-items-center gap-2 flex-wrap">
+                      {/* Action Pill Strip (Smooth Horizontal Swipe on Mobile) */}
+                      <div className="mobile-action-strip d-flex align-items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar pb-1">
                         {/* 1-Click WhatsApp Daily Digest */}
                         <button
                           type="button"
-                          className="btn btn-sm btn-outline-success rounded-4 px-2.5 py-1 fs-8 fw-semibold d-flex align-items-center gap-1.5"
+                          className="btn btn-sm btn-outline-success rounded-4 px-2.5 py-1 fs-8 fw-semibold d-flex align-items-center gap-1.5 text-nowrap flex-shrink-0"
                           onClick={() => {
                             const todayStr = new Date().toISOString().split('T')[0];
                             const todayExpenses = (allLedger || []).filter(e => e.expenseDate === todayStr);
@@ -781,14 +782,14 @@ export const App: React.FC = () => {
                           }}
                           title="Share today's spending summary directly to WhatsApp"
                         >
-                          <Share2 size={13} className="text-emerald" />
-                          <span>WhatsApp Daily</span>
+                          <Share2 size={13} className="text-emerald flex-shrink-0" />
+                          <span>WhatsApp</span>
                         </button>
 
                         {/* 1-Click Executive Monthly Financial Statement PDF */}
                         <button
                           type="button"
-                          className="btn btn-sm btn-outline-info rounded-4 px-2.5 py-1 fs-8 fw-semibold d-flex align-items-center gap-1.5"
+                          className="btn btn-sm btn-outline-info rounded-4 px-2.5 py-1 fs-8 fw-semibold d-flex align-items-center gap-1.5 text-nowrap flex-shrink-0"
                           onClick={async () => {
                             haptics.light();
                             try {
@@ -807,14 +808,14 @@ export const App: React.FC = () => {
                           }}
                           title="Download executive monthly financial statement PDF"
                         >
-                          <FileText size={13} className="text-info" />
-                          <span>Monthly PDF</span>
+                          <FileText size={13} className="text-info flex-shrink-0" />
+                          <span>PDF Digest</span>
                         </button>
 
                         {/* 1-Click Complete JSON Backup */}
                         <button
                           type="button"
-                          className="btn btn-sm btn-outline-secondary rounded-4 px-2.5 py-1 fs-8 d-flex align-items-center gap-1 text-light"
+                          className="btn btn-sm btn-outline-secondary rounded-4 px-2.5 py-1 fs-8 d-flex align-items-center gap-1 text-light text-nowrap flex-shrink-0"
                           onClick={() => {
                             downloadJsonBackup({
                               user: data.user,
@@ -827,29 +828,30 @@ export const App: React.FC = () => {
                           }}
                           title="Download complete JSON data backup"
                         >
-                          <Download size={13} />
-                          <span className="d-none d-sm-inline">Backup</span>
+                          <Download size={13} className="flex-shrink-0" />
+                          <span>Backup</span>
                         </button>
 
                         <button
-                          className="btn btn-sm btn-link text-dim text-hover-white p-0 fs-8 d-flex align-items-center gap-1"
+                          type="button"
+                          className="btn btn-sm btn-link text-dim text-hover-white p-0 fs-8 d-flex align-items-center gap-1 text-nowrap flex-shrink-0 ms-1"
                           onClick={() => setActiveTab('expenses')}
                         >
-                          Full Ledger ({allLedger.length}) <ArrowRight size={14} />
+                          Full Ledger ({allLedger.length}) <ArrowRight size={13} className="flex-shrink-0" />
                         </button>
                       </div>
                     </div>
 
-                    {/* Mobile Card List View */}
+                    {/* Mobile Card List View with Interactive Tap Polish */}
                     <div className="d-md-none d-flex flex-column gap-2">
                       {displayedExpenses.length > 0 ? (
                         displayedExpenses.map(exp => (
                           <div
                             key={exp.id}
-                            className="p-2.5 rounded-3 d-flex align-items-center justify-content-between"
+                            className="p-2.5 rounded-3 d-flex align-items-center justify-content-between glass-card-interactive"
                             style={{
-                              background: 'rgba(255, 255, 255, 0.03)',
-                              border: '1px solid rgba(255, 255, 255, 0.06)'
+                              background: 'rgba(255, 255, 255, 0.035)',
+                              border: '1px solid rgba(255, 255, 255, 0.08)'
                             }}
                           >
                             <div className="d-flex align-items-center gap-2.5 min-w-0">

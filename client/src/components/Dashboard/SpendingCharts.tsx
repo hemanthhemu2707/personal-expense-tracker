@@ -122,16 +122,19 @@ export const SpendingCharts: React.FC<Props> = ({
     ]
   };
 
+  const isMobileScreen = typeof window !== 'undefined' && window.innerWidth < 768;
+
   const doughnutOptions: any = {
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
       legend: {
-        position: 'right' as const,
+        position: isMobileScreen ? ('bottom' as const) : ('right' as const),
         labels: {
           color: '#94a3b8',
-          boxWidth: 12,
-          font: { family: 'Plus Jakarta Sans', size: 11 }
+          boxWidth: 10,
+          padding: 8,
+          font: { family: 'Plus Jakarta Sans', size: 10 }
         }
       },
       tooltip: {
@@ -180,7 +183,7 @@ export const SpendingCharts: React.FC<Props> = ({
             </div>
             <span className="badge-soft badge-soft-primary mono-font">Variable Spends</span>
           </div>
-          <div style={{ height: '260px', position: 'relative' }}>
+          <div style={{ height: isMobileScreen ? '290px' : '260px', position: 'relative' }}>
             {dist.length > 0 ? (
               <Doughnut data={doughnutData} options={doughnutOptions} />
             ) : (

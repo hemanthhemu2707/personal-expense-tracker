@@ -158,12 +158,12 @@ export const Navbar: React.FC<Props> = ({
             </button>
           )}
 
-          {/* Lock App shortcut */}
+          {/* Lock App shortcut (Visible on tablet/desktop) */}
           {onLockApp && (
             <button
               type="button"
-              className="btn btn-sm btn-outline-secondary d-flex align-items-center justify-content-center rounded-circle"
-              style={{ width: '40px', height: '40px', minWidth: '40px', minHeight: '40px', touchAction: 'manipulation' }}
+              className="btn btn-sm btn-outline-secondary d-none d-sm-flex align-items-center justify-content-center rounded-circle"
+              style={{ width: '38px', height: '38px', minWidth: '38px', minHeight: '38px', touchAction: 'manipulation' }}
               onClick={onLockApp}
               title="Lock App"
               aria-label="Lock App"
@@ -177,7 +177,7 @@ export const Navbar: React.FC<Props> = ({
             <button
               type="button"
               className="btn btn-sm btn-outline-secondary d-flex align-items-center justify-content-center rounded-circle"
-              style={{ width: '40px', height: '40px', minWidth: '40px', minHeight: '40px', touchAction: 'manipulation' }}
+              style={{ width: '38px', height: '38px', minWidth: '38px', minHeight: '38px', touchAction: 'manipulation' }}
               onClick={onOpenEmailConfig}
               title="Automated Email Alerts & Triggers"
               aria-label="Email Notifications"
@@ -186,26 +186,25 @@ export const Navbar: React.FC<Props> = ({
             </button>
           )}
 
-          {/* Refresh Button */}
+          {/* Refresh Button with Smooth Spring Animation */}
           <button
             type="button"
             className="btn btn-sm btn-outline-secondary d-flex align-items-center justify-content-center rounded-circle"
-            style={{ width: '40px', height: '40px', minWidth: '40px', minHeight: '40px', touchAction: 'manipulation' }}
+            style={{ width: '38px', height: '38px', minWidth: '38px', minHeight: '38px', touchAction: 'manipulation' }}
             onClick={onRefresh}
             disabled={isRefreshing}
             title="Refresh"
             aria-label="Refresh Data"
           >
-            <RefreshCw size={16} className={isRefreshing ? 'spin-animation' : ''} />
+            <RefreshCw size={16} className={isRefreshing ? 'spin-animation text-emerald' : 'text-dim'} />
           </button>
 
-          {/* Profile / Account Button */}
+          {/* Profile / Account Button (Desktop & Tablet) */}
           <button
             type="button"
-            className="btn btn-sm btn-outline-light rounded-4 px-2.5 py-1.5 fs-8 d-flex align-items-center gap-1.5"
+            className="btn btn-sm btn-outline-light rounded-4 px-2.5 py-1.5 fs-8 d-none d-sm-flex align-items-center gap-1.5"
             style={{
-              minHeight: '40px',
-              minWidth: '40px',
+              minHeight: '38px',
               cursor: 'pointer',
               touchAction: 'manipulation'
             }}

@@ -1374,28 +1374,28 @@ export const TransactionHistoryView: React.FC<Props> = ({
                     {grp.items.map(exp => (
                       <div
                         key={exp.id}
-                        className="p-3 rounded-3 position-relative"
+                        className="p-3 rounded-3 position-relative glass-card-interactive"
                         style={{
-                          background: 'rgba(255, 255, 255, 0.03)',
+                          background: 'rgba(255, 255, 255, 0.035)',
                           border: '1px solid rgba(255, 255, 255, 0.08)',
                           borderLeft: '4px solid #10b981'
                         }}
                       >
-                        <div className="d-flex align-items-center justify-content-between mb-2">
-                          <div className="d-flex align-items-center gap-2">
-                            <span className="badge-soft badge-soft-info fs-8">
+                        <div className="d-flex align-items-center justify-content-between mb-2 gap-2">
+                          <div className="d-flex align-items-center gap-1.5 flex-wrap min-w-0 flex-grow-1">
+                            <span className="badge-soft badge-soft-info fs-8 flex-shrink-0">
                               {exp.categoryIcon || '📦'} {exp.categoryName || 'Other'}
                             </span>
-                            <span className="badge-soft badge-soft-light text-dim fs-9">
+                            <span className="badge-soft badge-soft-light text-dim fs-9 flex-shrink-0">
                               {exp.paymentMethodName || 'UPI'}
                             </span>
                             {exp.bankName && (
-                              <span className="badge-soft badge-soft-light text-info fs-9">
+                              <span className="badge-soft badge-soft-light text-info fs-9 flex-shrink-0">
                                 {exp.bankName}
                               </span>
                             )}
                           </div>
-                          <div className="mono-font fw-bold fs-7 text-white">
+                          <div className="mono-font fw-bold fs-7 text-white flex-shrink-0 ms-1">
                             {formatINR(exp.amount)}
                           </div>
                         </div>
@@ -1439,28 +1439,28 @@ export const TransactionHistoryView: React.FC<Props> = ({
                 filteredExpenses.map(exp => (
                   <div
                     key={exp.id}
-                    className="p-3 rounded-3 position-relative"
+                    className="p-3 rounded-3 position-relative glass-card-interactive"
                     style={{
-                      background: 'rgba(255, 255, 255, 0.03)',
+                      background: 'rgba(255, 255, 255, 0.035)',
                       border: '1px solid rgba(255, 255, 255, 0.08)',
                       borderLeft: '4px solid #10b981'
                     }}
                   >
-                    <div className="d-flex align-items-center justify-content-between mb-2">
-                      <div className="d-flex align-items-center gap-2">
-                        <span className="badge-soft badge-soft-info fs-8">
+                    <div className="d-flex align-items-center justify-content-between mb-2 gap-2">
+                      <div className="d-flex align-items-center gap-1.5 flex-wrap min-w-0 flex-grow-1">
+                        <span className="badge-soft badge-soft-info fs-8 flex-shrink-0">
                           {exp.categoryIcon || '📦'} {exp.categoryName || 'Other'}
                         </span>
-                        <span className="badge-soft badge-soft-light text-dim fs-9">
+                        <span className="badge-soft badge-soft-light text-dim fs-9 flex-shrink-0">
                           {exp.paymentMethodName || 'UPI'}
                         </span>
                         {exp.bankName && (
-                          <span className="badge-soft badge-soft-light text-info fs-9">
+                          <span className="badge-soft badge-soft-light text-info fs-9 flex-shrink-0">
                             {exp.bankName}
                           </span>
                         )}
                       </div>
-                      <div className="mono-font fw-bold fs-7 text-white">
+                      <div className="mono-font fw-bold fs-7 text-white flex-shrink-0 ms-1">
                         {formatINR(exp.amount)}
                       </div>
                     </div>

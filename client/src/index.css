@@ -572,31 +572,34 @@ body {
   font-size: 10px;
   font-weight: 700;
   letter-spacing: -0.01em;
-  padding: 6px 10px;
-  border-radius: 20px;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  padding: 6px 8px;
+  border-radius: 16px;
+  transition: all 0.22s cubic-bezier(0.34, 1.56, 0.64, 1);
   cursor: pointer;
   position: relative;
   -webkit-tap-highlight-color: transparent;
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 .ios-dock-btn:active {
-  transform: scale(0.92);
+  transform: scale(0.88);
 }
 
 .ios-dock-btn.active {
   color: var(--ios-green);
+  background: rgba(48, 209, 88, 0.12);
 }
 
 .ios-dock-btn.active::after {
   content: '';
   position: absolute;
-  bottom: 1px;
-  width: 4px;
-  height: 4px;
+  bottom: 2px;
+  width: 14px;
+  height: 2.5px;
   background: var(--ios-green);
-  border-radius: 50%;
-  box-shadow: 0 0 8px var(--ios-green);
+  border-radius: 9999px;
+  box-shadow: 0 0 10px var(--ios-green);
 }
 
 /* Central Hero FAB inside Bottom Nav */
@@ -945,6 +948,189 @@ body {
 .animate-shake {
   animation: shake 0.4s ease-in-out;
 }
+
+/* ============================================================================
+   ADVANCED FINTECH UI ANIMATIONS & SPRING INTERACTIONS
+   ============================================================================ */
+@keyframes slideUpSpring {
+  0% {
+    opacity: 0;
+    transform: translateY(24px) scale(0.98);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.005);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes pulseGlowEmerald {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(48, 209, 88, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 16px 4px rgba(48, 209, 88, 0.2);
+  }
+}
+
+@keyframes pulseGlowAmber {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 16px 4px rgba(245, 158, 11, 0.2);
+  }
+}
+
+@keyframes floatSoft {
+  0%, 100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes spinSmooth {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.spin-animation {
+  animation: spinSmooth 0.8s linear infinite;
+}
+
+.animate-slideUpSpring {
+  animation: slideUpSpring 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-pulse-glow {
+  animation: pulseGlowEmerald 2.5s ease-in-out infinite;
+}
+
+.animate-pulse-amber {
+  animation: pulseGlowAmber 2.5s ease-in-out infinite;
+}
+
+.animate-float {
+  animation: floatSoft 3s ease-in-out infinite;
+}
+
+/* Staggered entrance delays for dashboard cards */
+.animate-stagger-1 {
+  animation: slideUpSpring 0.35s cubic-bezier(0.16, 1, 0.3, 1) 0.04s both;
+}
+.animate-stagger-2 {
+  animation: slideUpSpring 0.35s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both;
+}
+.animate-stagger-3 {
+  animation: slideUpSpring 0.35s cubic-bezier(0.16, 1, 0.3, 1) 0.12s both;
+}
+.animate-stagger-4 {
+  animation: slideUpSpring 0.35s cubic-bezier(0.16, 1, 0.3, 1) 0.16s both;
+}
+
+/* Interactive Card Tap Physics */
+.glass-card-interactive {
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.2s ease, border-color 0.2s ease;
+  cursor: pointer;
+}
+.glass-card-interactive:hover {
+  transform: translateY(-2px);
+  border-color: var(--ios-border-highlight);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+.glass-card-interactive:active {
+  transform: scale(0.975);
+}
+
+/* Modern Tabular Figures for Financial Numbers */
+.mono-font,
+.tabular-nums {
+  font-feature-settings: 'tnum' on, 'zero' on;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Horizontal Swipable Action Strip for Mobile Viewports */
+.mobile-action-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 2px;
+  width: 100%;
+}
+.mobile-action-strip::-webkit-scrollbar {
+  display: none;
+}
+.mobile-action-strip > * {
+  flex-shrink: 0;
+}
+
+/* Mobile-First Screen Boundaries (Zero Spill on 320px - 428px Devices) */
+@media (max-width: 576px) {
+  /* Prevent horizontal blowout */
+  .container,
+  .container-fluid,
+  .glass-card,
+  .app-content-body {
+    max-width: 100vw !important;
+    overflow-x: clip !important;
+  }
+
+  /* Compact padding for cards on small screens */
+  .glass-card {
+    border-radius: 18px;
+    padding: 12px 14px !important;
+  }
+
+  /* Responsive badges that wrap cleanly if needed */
+  .badge-soft {
+    white-space: normal;
+    text-align: left;
+    word-break: break-word;
+    font-size: 10.5px;
+    line-height: 1.25;
+    padding: 3px 8px;
+  }
+
+  /* Button text wrapping */
+  .btn-sm {
+    font-size: 11px;
+    padding: 5px 9px;
+  }
+
+  /* Ensure floating dock remains perfectly centered with clear margin */
+  .ios-floating-dock {
+    left: 12px;
+    right: 12px;
+    bottom: max(10px, env(safe-area-inset-bottom, 10px));
+    height: 62px;
+    border-radius: 30px;
+    padding: 0 4px;
+  }
+
+  .ios-dock-btn {
+    font-size: 9px;
+    padding: 4px 6px;
+  }
+
+  .ios-dock-center-fab {
+    width: 48px;
+    height: 48px;
+    margin-top: -20px;
+  }
+}
+
 
 
 

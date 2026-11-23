@@ -125,10 +125,17 @@ export const SubscriptionsModal: React.FC<Props> = ({
   return (
     <div className="ios-modal-backdrop" onClick={onClose}>
       <div
-        className="ios-modal-content p-3.5 rounded-4 shadow-2xl animate-scaleUp"
-        style={{ maxWidth: '520px', width: '95%', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}
+        className="ios-modal-sheet animate-slideUpSpring d-flex flex-column"
+        style={{
+          maxWidth: '520px',
+          width: '100%',
+          maxHeight: 'min(94vh, 720px)',
+          padding: '12px 16px max(24px, env(safe-area-inset-bottom, 24px))'
+        }}
         onClick={e => e.stopPropagation()}
       >
+        <div className="ios-grab-handle flex-shrink-0" />
+
         {/* Header */}
         <div className="d-flex align-items-center justify-content-between pb-3 mb-2 border-bottom border-white border-opacity-10">
           <div className="d-flex align-items-center gap-2">

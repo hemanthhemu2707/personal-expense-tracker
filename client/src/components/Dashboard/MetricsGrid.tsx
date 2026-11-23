@@ -349,11 +349,11 @@ export const MetricsGrid: React.FC<Props> = ({
       )}
       </div>
 
-      {/* Primary 4 Metric Highlights */}
-      <div className="row g-3 mb-3">
+      {/* Primary 4 Metric Highlights with Dynamic Spring Entrance & Interaction */}
+      <div className="row g-2.5 g-md-3 mb-3">
         {/* 1. Monthly Inflow */}
-        <div className="col-12 col-sm-6 col-xl-3">
-          <div className="glass-card p-3 p-xl-4 h-100">
+        <div className="col-12 col-sm-6 col-xl-3 animate-stagger-1">
+          <div className="glass-card glass-card-interactive p-3 p-xl-4 h-100">
             <div className="d-flex justify-content-between align-items-center mb-2">
               <span className="text-dim fs-7 text-uppercase fw-bold">Monthly Inflow</span>
               <div className="p-2 rounded-3 bg-primary bg-opacity-10 text-primary">
@@ -413,8 +413,8 @@ export const MetricsGrid: React.FC<Props> = ({
         </div>
 
         {/* 2. Debt & EMI Commitments */}
-        <div className="col-12 col-sm-6 col-xl-3">
-          <div className="glass-card p-3 p-xl-4 h-100">
+        <div className="col-12 col-sm-6 col-xl-3 animate-stagger-2">
+          <div className="glass-card glass-card-interactive p-3 p-xl-4 h-100">
             <div className="d-flex justify-content-between align-items-center mb-2">
               <span className="text-dim fs-7 text-uppercase fw-bold">EMI Commitments</span>
               <div className="p-2 rounded-3 bg-danger bg-opacity-10 text-danger">
@@ -434,8 +434,8 @@ export const MetricsGrid: React.FC<Props> = ({
         </div>
 
         {/* 3. Variable Spend Till Date in Current Salary Cycle */}
-        <div className="col-12 col-sm-6 col-xl-3">
-          <div className="glass-card p-3 p-xl-4 h-100">
+        <div className="col-12 col-sm-6 col-xl-3 animate-stagger-3">
+          <div className="glass-card glass-card-interactive p-3 p-xl-4 h-100">
             <div className="d-flex justify-content-between align-items-center mb-2">
               <span className="text-dim fs-7 text-uppercase fw-bold">Cycle Spend</span>
               <div className="p-2 rounded-3 bg-warning bg-opacity-10 text-warning">
@@ -452,8 +452,8 @@ export const MetricsGrid: React.FC<Props> = ({
         </div>
 
         {/* 4. Safe-to-Spend Balance */}
-        <div className="col-12 col-sm-6 col-xl-3">
-          <div className="glass-card p-3 p-xl-4 h-100">
+        <div className="col-12 col-sm-6 col-xl-3 animate-stagger-4">
+          <div className="glass-card glass-card-interactive p-3 p-xl-4 h-100">
             <div className="d-flex justify-content-between align-items-center mb-2">
               <span className="text-dim fs-7 text-uppercase fw-bold">Safe-to-Spend</span>
               <div className="p-2 rounded-3 bg-success bg-opacity-10 text-success">

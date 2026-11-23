@@ -1,5 +1,6 @@
 import React from 'react';
 import { LayoutDashboard, ReceiptText, Landmark, BarChart2, Plus, FolderLock } from 'lucide-react';
+import { haptics } from '../../utils/haptics';
 
 interface Props {
   currentTab: string;
@@ -12,43 +13,52 @@ interface Props {
 export const BottomNav: React.FC<Props> = ({
   currentTab,
   onTabChange,
-  onOpenQuickAdd,
-  onOpenProfile
+  onOpenQuickAdd
 }) => {
+  const handleTabClick = (tab: string) => {
+    if (tab !== currentTab) {
+      haptics.light();
+    }
+    onTabChange(tab);
+  };
+
   return (
     <div className="ios-floating-dock d-lg-none">
       {/* 1. Today (Dashboard) */}
       <button
         className={`ios-dock-btn ${currentTab === 'dashboard' ? 'active' : ''}`}
-        onClick={() => onTabChange('dashboard')}
+        onClick={() => handleTabClick('dashboard')}
       >
-        <LayoutDashboard size={19} />
+        <LayoutDashboard size={18} />
         <span>Today</span>
       </button>
 
       {/* 2. Ledger (Expenses) */}
       <button
         className={`ios-dock-btn ${currentTab === 'expenses' ? 'active' : ''}`}
-        onClick={() => onTabChange('expenses')}
+        onClick={() => handleTabClick('expenses')}
       >
-        <ReceiptText size={19} />
+        <ReceiptText size={18} />
         <span>Ledger</span>
       </button>
 
-      {/* 3. CENTER HERO ACTION BUTTON (+) */}
+      {/* 3. CENTER HERO ACTION BUTTON (+) with pulse glow */}
       <button
-        className="ios-dock-center-fab"
-        onClick={onOpenQuickAdd}
+        className="ios-dock-center-fab animate-pulse-glow"
+        onClick={() => {
+          haptics.medium();
+          onOpenQuickAdd();
+        }}
         title="Quick Log Daily Expense"
         aria-label="Quick Add Expense"
       >
-        <Plus size={28} strokeWidth={2.8} />
+        <Plus size={26} strokeWidth={3} />
       </button>
 
       {/* 4. Debts */}
       <button
         className={`ios-dock-btn ${currentTab === 'debts' ? 'active' : ''}`}
-        onClick={() => onTabChange('debts')}
+        onClick={() => handleTabClick('debts')}
       >
         <Landmark size={18} />
         <span>Debts</span>
@@ -57,7 +67,7 @@ export const BottomNav: React.FC<Props> = ({
       {/* 5. Documents & Vault */}
       <button
         className={`ios-dock-btn ${currentTab === 'documents' ? 'active' : ''}`}
-        onClick={() => onTabChange('documents')}
+        onClick={() => handleTabClick('documents')}
       >
         <FolderLock size={18} />
         <span>Docs</span>
@@ -66,7 +76,7 @@ export const BottomNav: React.FC<Props> = ({
       {/* 6. Analytics & Reports */}
       <button
         className={`ios-dock-btn ${currentTab === 'analytics' ? 'active' : ''}`}
-        onClick={() => onTabChange('analytics')}
+        onClick={() => handleTabClick('analytics')}
       >
         <BarChart2 size={18} />
         <span>Charts</span>

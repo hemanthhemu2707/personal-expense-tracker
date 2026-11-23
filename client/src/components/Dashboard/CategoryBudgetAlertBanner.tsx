@@ -131,19 +131,19 @@ export const CategoryBudgetAlertBanner: React.FC<Props> = ({
             className="p-2 rounded-3 bg-white bg-opacity-5 border border-white border-opacity-10"
           >
             <div className="d-flex justify-content-between align-items-center mb-1 fs-8">
-              <div className="d-flex align-items-center gap-1.5">
-                <span>{cat.categoryIcon || '📁'}</span>
-                <span className="text-white fw-semibold">{cat.categoryName}</span>
+              <div className="d-flex align-items-center gap-1.5 min-w-0 flex-grow-1 text-truncate">
+                <span className="flex-shrink-0">{cat.categoryIcon || '📁'}</span>
+                <span className="text-white fw-semibold text-truncate">{cat.categoryName}</span>
                 <span
                   className={`badge-soft ${
                     cat.isExceeded ? 'badge-soft-danger' : 'badge-soft-warning'
-                  } py-0 px-1`}
+                  } py-0 px-1 flex-shrink-0`}
                   style={{ fontSize: '9px' }}
                 >
                   {cat.ratio}%
                 </span>
               </div>
-              <div className="mono-font fs-9">
+              <div className="mono-font fs-9 flex-shrink-0 ms-2 text-end">
                 <span className={cat.isExceeded ? 'text-danger fw-bold' : 'text-warning fw-semibold'}>
                   {formatINR(cat.totalAmount)}
                 </span>

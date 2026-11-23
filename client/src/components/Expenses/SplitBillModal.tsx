@@ -107,10 +107,17 @@ export const SplitBillModal: React.FC<Props> = ({
   return (
     <div className="ios-modal-backdrop" onClick={onClose}>
       <div
-        className="ios-modal-content p-3.5 rounded-4 shadow-2xl animate-scaleUp"
-        style={{ maxWidth: '480px', width: '95%', maxHeight: '90vh', overflowY: 'auto' }}
+        className="ios-modal-sheet animate-slideUpSpring d-flex flex-column"
+        style={{
+          maxWidth: '480px',
+          width: '100%',
+          maxHeight: 'min(94vh, 720px)',
+          padding: '12px 16px max(24px, env(safe-area-inset-bottom, 24px))'
+        }}
         onClick={e => e.stopPropagation()}
       >
+        <div className="ios-grab-handle flex-shrink-0" />
+
         {/* Header */}
         <div className="d-flex align-items-center justify-content-between pb-2 mb-2 border-bottom border-white border-opacity-10">
           <div className="d-flex align-items-center gap-2">
@@ -130,7 +137,8 @@ export const SplitBillModal: React.FC<Props> = ({
           </button>
         </div>
 
-        {/* Inputs */}
+        <div className="overflow-y-auto pe-1 flex-grow-1 no-scrollbar" style={{ minHeight: 0 }}>
+          {/* Inputs */}
         <div className="d-flex flex-column gap-2 mb-3">
           <div>
             <label className="text-dim fs-9 fw-bold text-uppercase d-block mb-1">Total Bill Amount (₹)</label>
@@ -240,6 +248,7 @@ export const SplitBillModal: React.FC<Props> = ({
             </div>
           </div>
         )}
+        </div>
       </div>
     </div>
   );
