@@ -79,66 +79,68 @@ export const EmotionalVibeBanner: React.FC<Props> = ({ metrics }) => {
 
   return (
     <div
-      className={`vibe-banner glass-card ${style.bannerClass} mb-4`}
+      className={`vibe-banner glass-card p-3 p-md-3.5 ${style.bannerClass} mb-3 mb-md-4 overflow-hidden shadow-lg`}
       style={{ background: vibe.bgGradient }}
     >
-      <div className="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-3">
-        <div className="d-flex align-items-start gap-3">
-          <div className="p-2 rounded-circle bg-dark bg-opacity-50 border border-white border-opacity-10">
+      <div className="d-flex flex-column flex-md-row align-items-stretch align-items-md-center justify-content-between gap-3">
+        {/* Left Side: Vibe Icon, Status, and Safe Runway Chips */}
+        <div className="d-flex align-items-start gap-2.5 gap-md-3 flex-grow-1 min-w-0">
+          <div className="p-2 rounded-circle bg-dark bg-opacity-60 border border-white border-opacity-15 flex-shrink-0 shadow-sm mt-0.5">
             {style.iconComponent}
           </div>
-          <div>
+          <div className="flex-grow-1 min-w-0">
             <div className="d-flex align-items-center gap-2 mb-1 flex-wrap">
-              <span className="fs-5 fw-bold" style={{ color: style.titleColor }}>
+              <span className="fs-6 fs-md-5 fw-bold" style={{ color: style.titleColor }}>
                 {vibe.title}
               </span>
-              <span className={`badge-soft ${style.badgeClass}`}>
+              <span className={`badge-soft ${style.badgeClass} fs-8 py-0.5 px-2`}>
                 {vibe.icon} {vibe.level?.replace('_', ' ') || 'STATUS'}
               </span>
             </div>
-            <p className="mb-0 text-light fw-medium fs-6" style={{ lineHeight: '1.45' }}>
+            <p className="mb-0 text-light fw-medium fs-7 fs-md-6" style={{ lineHeight: '1.4' }}>
               {vibe.subtitle}
             </p>
-            <div className="d-flex align-items-center gap-2 mt-2 flex-wrap">
-              <span className="badge-soft badge-soft-info fs-8 mono-font">
-                Safe Runway: {formatINR(metrics.dailySalaryRunway || 0)}/day ({metrics.salaryCycle?.remainingDaysToSalary || 0}d to salary)
+            <div className="d-flex align-items-center gap-1.5 mt-2 flex-wrap">
+              <span className="badge-soft badge-soft-info fs-8 py-0.5 px-2 mono-font">
+                Safe Runway: {formatINR(metrics?.dailySalaryRunway || 0)}/day ({metrics?.salaryCycle?.remainingDaysToSalary || 0}d left)
               </span>
-              <span className="badge-soft badge-soft-primary fs-8 mono-font">
-                Week Target: {formatINR(metrics.weeklyTargetFixed || metrics.weeklyTarget || 4900)} (Max Can Spend: {formatINR(metrics.maxCanSpendThisWeek ?? 0)})
+              <span className="badge-soft badge-soft-primary fs-8 py-0.5 px-2 mono-font">
+                Week Cap: {formatINR(metrics?.weeklyTargetFixed || metrics?.weeklyTarget || 4900)} (Can Spend: {formatINR(metrics?.maxCanSpendThisWeek ?? 0)})
               </span>
             </div>
           </div>
         </div>
 
-        {/* Quick Target Burn Gauge */}
+        {/* Right Side / Mobile Bottom: Quick Target Burn Gauge (Cleanly Aligned) */}
         <div
-          className="p-3 rounded-4 bg-dark bg-opacity-60 border border-white border-opacity-10 flex-shrink-0 align-self-stretch align-self-md-auto"
-          style={{ minWidth: '220px' }}
+          className="p-2.5 p-md-3 rounded-3 bg-dark bg-opacity-60 border border-white border-opacity-15 flex-shrink-0 w-100"
+          style={{ maxWidth: '100%', minWidth: 'min(100%, 250px)' }}
         >
           <div className="d-flex justify-content-between align-items-center mb-1">
-            <span className="text-dim fs-7 text-uppercase fw-bold">Today's Allowance</span>
+            <span className="text-dim fs-8 text-uppercase fw-bold">Today's Allowance</span>
             <span className="mono-font fw-bold fs-7 text-light">
               {formatINR(spentToday)} / {formatINR(dailyTarget)}
             </span>
           </div>
 
-          <div className="progress-modern mb-2">
+          <div className="progress-modern mb-1.5" style={{ height: '7px', background: 'rgba(255,255,255,0.08)' }}>
             <div
               className="progress-bar-modern"
               style={{
                 width: `${burnPercent}%`,
                 backgroundColor: style.progressColor,
-                height: '100%'
+                height: '100%',
+                borderRadius: '4px'
               }}
             />
           </div>
 
-          <div className="d-flex justify-content-between align-items-center">
-            <span className="fs-8 text-dim">
-              {burnPercent}% used
+          <div className="d-flex justify-content-between align-items-center fs-8">
+            <span className="text-dim">
+              {burnPercent}% spent
             </span>
             <span
-              className={`fs-8 fw-bold mono-font ${
+              className={`fw-bold mono-font ${
                 remainingToday >= 0 ? 'text-success' : 'text-danger'
               }`}
             >

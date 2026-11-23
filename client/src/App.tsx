@@ -185,6 +185,18 @@ export const App: React.FC = () => {
     }
   }, []);
 
+  // Complete application hard refresh (for Mobile PWA / browser)
+  const handleFullAppRefresh = async () => {
+    haptics.medium();
+    setRefreshing(true);
+    try {
+      if (navigator.onLine) {
+        await api.flushOffline();
+      }
+    } catch (e) {}
+    window.location.reload();
+  };
+
   useEffect(() => {
     const handleUnauthorized = () => {
       setToken(null);
@@ -366,7 +378,7 @@ export const App: React.FC = () => {
         onOpenQuickAdd={() => setIsQuickAddOpen(true)}
         dbStatus={(data as any).dbStatus}
         user={data.user}
-        onRefresh={() => loadData(false)}
+        onRefresh={handleFullAppRefresh}
         isRefreshing={refreshing}
         isOnline={isOnline}
         offlineCount={offlineCount}

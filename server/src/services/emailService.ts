@@ -37,6 +37,66 @@ const DEFAULT_EMAIL_CONFIG: EmailNotificationConfig = {
   senderName: 'FinTracker Alerts'
 };
 
+let emailTablesEnsured = false;
+async function ensureEmailTables(pool: any) {
+  if (emailTablesEnsured || !pool) return;
+  try {
+    await pool.request().query(`
+      IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'EmailNotificationConfigs')
+      BEGIN
+          CREATE TABLE EmailNotificationConfigs (
+              Id INT IDENTITY(1,1) PRIMARY KEY,
+              UserId INT NOT NULL UNIQUE,
+              Enabled BIT NOT NULL DEFAULT 1,
+              RecipientEmail NVARCHAR(150) NOT NULL,
+              DailyDigestEnabled BIT NOT NULL DEFAULT 1,
+              DailyDigestTime NVARCHAR(10) NOT NULL DEFAULT '21:00',
+              BudgetBreachAlert BIT NOT NULL DEFAULT 1,
+              EmiReminders BIT NOT NULL DEFAULT 1,
+              EmiDaysBefore INT NOT NULL DEFAULT 2,
+              LentDueReminders BIT NOT NULL DEFAULT 1,
+              PaymentAcknowledgements BIT NOT NULL DEFAULT 1,
+              SmtpHost NVARCHAR(150) NULL,
+              SmtpPort INT NULL DEFAULT 587,
+              SmtpUser NVARCHAR(150) NULL,
+              SmtpPassword NVARCHAR(255) NULL,
+              SenderName NVARCHAR(100) NULL DEFAULT 'FinTracker Alerts',
+              UpdatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+          );
+      END;
+
+      IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('EmailNotificationConfigs') AND name = 'SmtpHost')
+          ALTER TABLE EmailNotificationConfigs ADD SmtpHost NVARCHAR(150) NULL;
+      IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('EmailNotificationConfigs') AND name = 'SmtpPort')
+          ALTER TABLE EmailNotificationConfigs ADD SmtpPort INT NULL DEFAULT 587;
+      IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('EmailNotificationConfigs') AND name = 'SmtpUser')
+          ALTER TABLE EmailNotificationConfigs ADD SmtpUser NVARCHAR(150) NULL;
+      IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('EmailNotificationConfigs') AND name = 'SmtpPassword')
+          ALTER TABLE EmailNotificationConfigs ADD SmtpPassword NVARCHAR(255) NULL;
+      IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('EmailNotificationConfigs') AND name = 'SenderName')
+          ALTER TABLE EmailNotificationConfigs ADD SenderName NVARCHAR(100) NULL DEFAULT 'FinTracker Alerts';
+
+      IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'EmailNotificationLogs')
+      BEGIN
+          CREATE TABLE EmailNotificationLogs (
+              Id NVARCHAR(60) PRIMARY KEY,
+              UserId INT NOT NULL,
+              TriggerType NVARCHAR(50) NOT NULL,
+              Recipient NVARCHAR(150) NOT NULL,
+              Subject NVARCHAR(255) NOT NULL,
+              SentAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+              Status NVARCHAR(20) NOT NULL,
+              PreviewHtml NVARCHAR(MAX) NULL,
+              ErrorMessage NVARCHAR(MAX) NULL
+          );
+      END;
+    `);
+    emailTablesEnsured = true;
+  } catch (err: any) {
+    console.warn('Notice ensuring email tables:', err.message);
+  }
+}
+
 /**
  * Retrieve user's email configuration
  */
@@ -46,6 +106,7 @@ export async function getUserEmailConfig(userId: number = 1): Promise<EmailNotif
     try {
       const pool = getPool();
       if (pool) {
+        await ensureEmailTables(pool);
         try {
           const uRes = await pool.request()
             .input('UserId', sql.Int, userId)
@@ -140,6 +201,7 @@ export async function saveUserEmailConfig(
     try {
       const pool = getPool();
       if (pool) {
+        await ensureEmailTables(pool);
         await pool.request()
           .input('UserId', sql.Int, userId)
           .input('Enabled', sql.Bit, updated.enabled ? 1 : 0)
@@ -269,6 +331,33 @@ export async function sendEmail(
     previewHtml: html,
     errorMessage
   };
+
+  if (isDbActive()) {
+    try {
+      const pool = getPool();
+      if (pool) {
+        await ensureEmailTables(pool);
+        await pool.request()
+          .input('Id', sql.NVarChar(60), logId)
+          .input('UserId', sql.Int, userId)
+          .input('TriggerType', sql.NVarChar(50), triggerType)
+          .input('Recipient', sql.NVarChar(150), recipient)
+          .input('Subject', sql.NVarChar(255), subject)
+          .input('Status', sql.NVarChar(20), status)
+          .input('PreviewHtml', sql.NVarChar(sql.MAX), html)
+          .input('ErrorMessage', sql.NVarChar(sql.MAX), errorMessage || null)
+          .query(`
+            INSERT INTO EmailNotificationLogs (
+              Id, UserId, TriggerType, Recipient, Subject, SentAt, Status, PreviewHtml, ErrorMessage
+            ) VALUES (
+              @Id, @UserId, @TriggerType, @Recipient, @Subject, SYSUTCDATETIME(), @Status, @PreviewHtml, @ErrorMessage
+            );
+          `);
+      }
+    } catch (e: any) {
+      console.warn('Notice saving email log to DB:', e.message);
+    }
+  }
 
   if (!fallbackStore.emailLogs) {
     fallbackStore.emailLogs = [];
@@ -630,6 +719,37 @@ export async function getTemplatePreview(
  * 7. Retrieve Email Delivery Logs
  */
 export async function getEmailLogs(userId: number = 1): Promise<EmailLogEntry[]> {
+  if (isDbActive()) {
+    try {
+      const pool = getPool();
+      if (pool) {
+        await ensureEmailTables(pool);
+        const res = await pool.request()
+          .input('UserId', sql.Int, userId)
+          .query(`
+            SELECT TOP 50
+              Id AS id,
+              UserId AS userId,
+              TriggerType AS triggerType,
+              Recipient AS recipient,
+              Subject AS subject,
+              CONVERT(VARCHAR(33), SentAt, 126) AS sentAt,
+              Status AS status,
+              PreviewHtml AS previewHtml,
+              ErrorMessage AS errorMessage
+            FROM EmailNotificationLogs
+            WHERE UserId = @UserId
+            ORDER BY SentAt DESC
+          `);
+        if (res.recordset.length > 0) {
+          return res.recordset;
+        }
+      }
+    } catch (e: any) {
+      console.warn('Notice fetching email logs from DB:', e.message);
+    }
+  }
+
   if (!fallbackStore.emailLogs) {
     fallbackStore.emailLogs = [];
   }

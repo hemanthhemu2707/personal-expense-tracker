@@ -320,6 +320,19 @@ body {
   transform: scale(0.985);
 }
 
+.vibe-banner {
+  border-width: 1.5px !important;
+}
+.vibe-under {
+  border-color: rgba(16, 185, 129, 0.45) !important;
+}
+.vibe-near {
+  border-color: rgba(245, 158, 11, 0.45) !important;
+}
+.vibe-breached {
+  border-color: rgba(239, 68, 68, 0.45) !important;
+}
+
 /* ============================================================================
    iOS BOTTOM SHEET & DESKTOP MODAL SYSTEM
    ============================================================================ */

@@ -406,6 +406,58 @@ async function runSchemaMigrations() {
         BEGIN
             ALTER TABLE Loans ADD DueDate DATE NULL;
         END;
+
+        -- Unconditionally ensure EmailNotificationConfigs exists for SMTP & notification alerts
+        IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'EmailNotificationConfigs')
+        BEGIN
+            CREATE TABLE EmailNotificationConfigs (
+                Id INT IDENTITY(1,1) PRIMARY KEY,
+                UserId INT NOT NULL UNIQUE,
+                Enabled BIT NOT NULL DEFAULT 1,
+                RecipientEmail NVARCHAR(150) NOT NULL,
+                DailyDigestEnabled BIT NOT NULL DEFAULT 1,
+                DailyDigestTime NVARCHAR(10) NOT NULL DEFAULT '21:00',
+                BudgetBreachAlert BIT NOT NULL DEFAULT 1,
+                EmiReminders BIT NOT NULL DEFAULT 1,
+                EmiDaysBefore INT NOT NULL DEFAULT 2,
+                LentDueReminders BIT NOT NULL DEFAULT 1,
+                PaymentAcknowledgements BIT NOT NULL DEFAULT 1,
+                SmtpHost NVARCHAR(150) NULL,
+                SmtpPort INT NULL DEFAULT 587,
+                SmtpUser NVARCHAR(150) NULL,
+                SmtpPassword NVARCHAR(255) NULL,
+                SenderName NVARCHAR(100) NULL DEFAULT 'FinTracker Alerts',
+                UpdatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
+            );
+        END;
+
+        IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('EmailNotificationConfigs') AND name = 'SmtpHost')
+            ALTER TABLE EmailNotificationConfigs ADD SmtpHost NVARCHAR(150) NULL;
+        IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('EmailNotificationConfigs') AND name = 'SmtpPort')
+            ALTER TABLE EmailNotificationConfigs ADD SmtpPort INT NULL DEFAULT 587;
+        IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('EmailNotificationConfigs') AND name = 'SmtpUser')
+            ALTER TABLE EmailNotificationConfigs ADD SmtpUser NVARCHAR(150) NULL;
+        IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('EmailNotificationConfigs') AND name = 'SmtpPassword')
+            ALTER TABLE EmailNotificationConfigs ADD SmtpPassword NVARCHAR(255) NULL;
+        IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('EmailNotificationConfigs') AND name = 'SenderName')
+            ALTER TABLE EmailNotificationConfigs ADD SenderName NVARCHAR(100) NULL DEFAULT 'FinTracker Alerts';
+
+        -- Ensure EmailNotificationLogs table exists
+        IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'EmailNotificationLogs')
+        BEGIN
+            CREATE TABLE EmailNotificationLogs (
+                Id NVARCHAR(60) PRIMARY KEY,
+                UserId INT NOT NULL,
+                TriggerType NVARCHAR(50) NOT NULL,
+                Recipient NVARCHAR(150) NOT NULL,
+                Subject NVARCHAR(255) NOT NULL,
+                SentAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
+                Status NVARCHAR(20) NOT NULL,
+                PreviewHtml NVARCHAR(MAX) NULL,
+                ErrorMessage NVARCHAR(MAX) NULL
+            );
+            CREATE INDEX IX_EmailNotificationLogs_UserId ON EmailNotificationLogs(UserId, SentAt DESC);
+        END;
       `);
     } catch (e) {
       console.warn('Notice: UserDocuments table check:', e);
