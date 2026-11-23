@@ -42,6 +42,7 @@ import { api } from '../../services/api';
 import { EmiCommitmentsModal } from './EmiCommitmentsModal';
 import { ReceivedAcknowledgementModal } from './ReceivedAcknowledgementModal';
 import { AddLoanModal } from './AddLoanModal';
+import { DebtPrepaymentSimulator } from './DebtPrepaymentSimulator';
 
 interface Props {
   loans: Loan[];
@@ -1031,6 +1032,9 @@ export const LoanListView: React.FC<Props> = ({
               </div>
             </div>
           </div>
+
+          {/* Interactive Debt Prepayment & Snowball Simulator */}
+          <DebtPrepaymentSimulator loans={borrowedLoans} />
 
           {/* 1. Bank Loans */}
           {bankLoans.length > 0 && (

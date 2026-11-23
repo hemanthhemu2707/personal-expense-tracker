@@ -31,8 +31,14 @@ import {
   RefreshCw,
   Tag,
   FolderLock,
-  User as UserIcon
+  User as UserIcon,
+  Share2,
+  Download,
+  Smartphone,
+  X
 } from 'lucide-react';
+import { shareDailySummaryToWhatsApp, downloadJsonBackup } from './services/shareService';
+import { haptics } from './utils/haptics';
 
 // ============================================================================
 // LAZY-LOADED TABS & MODALS (Reduces initial bundle by ~85% for instant boot!)
@@ -111,6 +117,15 @@ export const App: React.FC = () => {
   const [isBankActionOpen, setIsBankActionOpen] = useState(false);
   const [bankActionTab, setBankActionTab] = useState<'transfer' | 'credit' | 'reconcile' | 'history' | 'add'>('transfer');
   const [bankActionBankId, setBankActionBankId] = useState<number | undefined>(undefined);
+
+  // iOS Add to Home Screen PWA prompt banner state
+  const [showIosPwaBanner, setShowIosPwaBanner] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const isIos = /iphone|ipad|ipod/i.test(window.navigator.userAgent);
+    const isStandalone = (window.navigator as any).standalone || window.matchMedia('(display-mode: standalone)').matches;
+    const isDismissed = localStorage.getItem('fintracker_pwa_dismissed');
+    return isIos && !isStandalone && !isDismissed;
+  });
 
   // Connectivity
   const [isOnline, setIsOnline] = useState(navigator.onLine);
@@ -362,6 +377,44 @@ export const App: React.FC = () => {
       />
 
       <div className="container-fluid px-3 px-md-4 app-content-body">
+        {/* iOS Native App Mode (PWA) Banner */}
+        {showIosPwaBanner && (
+          <div
+            className="glass-card p-2.5 mb-3 rounded-4 d-flex align-items-center justify-content-between gap-2 shadow-lg"
+            style={{
+              background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.22) 0%, rgba(15, 23, 42, 0.95) 100%)',
+              border: '1px solid rgba(56, 189, 248, 0.4)',
+              boxShadow: '0 4px 20px rgba(0, 0, 0, 0.5)'
+            }}
+          >
+            <div className="d-flex align-items-center gap-2">
+              <div
+                className="rounded-3 d-flex align-items-center justify-content-center text-white flex-shrink-0"
+                style={{ width: '32px', height: '32px', background: '#0ea5e9' }}
+              >
+                <Smartphone size={16} />
+              </div>
+              <div>
+                <span className="text-white fw-bold fs-8 d-block">Install FinTracker on iPhone</span>
+                <span className="text-dim fs-8" style={{ fontSize: '11px' }}>
+                  Tap Share <strong className="text-white">⎋</strong> in Safari, then tap <strong className="text-white">'Add to Home Screen'</strong> for a full-screen native experience.
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm btn-link text-dim p-1 flex-shrink-0"
+              onClick={() => {
+                setShowIosPwaBanner(false);
+                localStorage.setItem('fintracker_pwa_dismissed', 'true');
+              }}
+              aria-label="Dismiss banner"
+            >
+              <X size={16} />
+            </button>
+          </div>
+        )}
+
         {/* Desktop Tab Selector Pills */}
         <div className="d-none d-lg-flex align-items-center gap-2 mb-4">
           <button
@@ -497,12 +550,52 @@ export const App: React.FC = () => {
                           </button>
                         )}
                       </div>
-                      <button
-                        className="btn btn-sm btn-link text-dim text-hover-white p-0 fs-8 d-flex align-items-center gap-1"
-                        onClick={() => setActiveTab('expenses')}
-                      >
-                        Full Ledger & Analytics ({allLedger.length}) <ArrowRight size={14} />
-                      </button>
+
+                      <div className="d-flex align-items-center gap-2 flex-wrap">
+                        {/* 1-Click WhatsApp Daily Digest */}
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-success rounded-4 px-2.5 py-1 fs-8 fw-semibold d-flex align-items-center gap-1.5"
+                          onClick={() => {
+                            const todayStr = new Date().toISOString().split('T')[0];
+                            const todayExpenses = (allLedger || []).filter(e => e.expenseDate === todayStr);
+                            const totalLiquid = (data.bankAccounts || []).reduce((s, a) => s + Number(a.currentBalance || 0), 0);
+                            shareDailySummaryToWhatsApp(todayExpenses, data.metrics, totalLiquid);
+                            haptics.light();
+                          }}
+                          title="Share today's spending summary directly to WhatsApp"
+                        >
+                          <Share2 size={13} className="text-emerald" />
+                          <span>WhatsApp Daily</span>
+                        </button>
+
+                        {/* 1-Click Complete JSON Backup */}
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-secondary rounded-4 px-2.5 py-1 fs-8 d-flex align-items-center gap-1 text-light"
+                          onClick={() => {
+                            downloadJsonBackup({
+                              user: data.user,
+                              expenses: allLedger,
+                              categories: data.categories || [],
+                              bankAccounts: data.bankAccounts || [],
+                              loans: data.loans || []
+                            });
+                            haptics.success();
+                          }}
+                          title="Download complete JSON data backup"
+                        >
+                          <Download size={13} />
+                          <span className="d-none d-sm-inline">Backup</span>
+                        </button>
+
+                        <button
+                          className="btn btn-sm btn-link text-dim text-hover-white p-0 fs-8 d-flex align-items-center gap-1"
+                          onClick={() => setActiveTab('expenses')}
+                        >
+                          Full Ledger ({allLedger.length}) <ArrowRight size={14} />
+                        </button>
+                      </div>
                     </div>
 
                     {/* Mobile Card List View */}
