@@ -511,132 +511,68 @@ export const App: React.FC = () => {
   }
 
   return (
-    <div style={{ background: 'var(--ios-bg)', minHeight: '100vh', width: '100%', maxWidth: '100vw', overflowX: 'hidden' }}>
-      {/* iOS Styled Glass Navbar */}
-      <Navbar
-        onOpenQuickAdd={() => setIsQuickAddOpen(true)}
-        dbStatus={(data as any).dbStatus}
-        user={data.user}
-        onRefresh={handleFullAppRefresh}
-        isRefreshing={refreshing}
-        isOnline={isOnline}
-        offlineCount={offlineCount}
-        onOpenProfile={() => setIsProfileOpen(true)}
-        onOpenCategories={() => setIsCategoriesOpen(true)}
-        onOpenEmailConfig={() => setIsEmailConfigOpen(true)}
-        onOpenDocuments={() => setActiveTab('documents')}
-        onOpenSubscriptions={() => setIsSubscriptionsOpen(true)}
-        onOpenSplitBill={() => setIsSplitBillOpen(true)}
-        onLockApp={() => {
-          sessionStorage.removeItem('finTracker_is_unlocked');
-          localStorage.setItem('finTracker_app_lock_enabled', 'true');
-          setIsAppLocked(true);
-        }}
-      />
+    <div className="app-mobile-backdrop">
+      <div className="app-mobile-shell">
+        {/* iOS Styled Glass Navbar */}
+        <Navbar
+          onOpenQuickAdd={() => setIsQuickAddOpen(true)}
+          dbStatus={(data as any).dbStatus}
+          user={data.user}
+          onRefresh={handleFullAppRefresh}
+          isRefreshing={refreshing}
+          isOnline={isOnline}
+          offlineCount={offlineCount}
+          onOpenProfile={() => setIsProfileOpen(true)}
+          onOpenCategories={() => setIsCategoriesOpen(true)}
+          onOpenEmailConfig={() => setIsEmailConfigOpen(true)}
+          onOpenDocuments={() => setActiveTab('documents')}
+          onOpenSubscriptions={() => setIsSubscriptionsOpen(true)}
+          onOpenSplitBill={() => setIsSplitBillOpen(true)}
+          onLockApp={() => {
+            sessionStorage.removeItem('finTracker_is_unlocked');
+            localStorage.setItem('finTracker_app_lock_enabled', 'true');
+            setIsAppLocked(true);
+          }}
+        />
 
-      <div className="container-fluid px-3 px-md-4 app-content-body">
-        {/* iOS Native App Mode (PWA) Banner */}
-        {showIosPwaBanner && (
-          <div
-            className="glass-card p-2.5 mb-3 rounded-4 d-flex align-items-center justify-content-between gap-2 shadow-lg"
-            style={{
-              background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.22) 0%, rgba(15, 23, 42, 0.95) 100%)',
-              border: '1px solid rgba(56, 189, 248, 0.4)',
-              boxShadow: '0 4px 20px rgba(0, 0, 0, 0.5)'
-            }}
-          >
-            <div className="d-flex align-items-center gap-2">
-              <div
-                className="rounded-3 d-flex align-items-center justify-content-center text-white flex-shrink-0"
-                style={{ width: '32px', height: '32px', background: '#0ea5e9' }}
-              >
-                <Smartphone size={16} />
-              </div>
-              <div>
-                <span className="text-white fw-bold fs-8 d-block">Install FinTracker on iPhone</span>
-                <span className="text-dim fs-8" style={{ fontSize: '11px' }}>
-                  Tap Share <strong className="text-white">⎋</strong> in Safari, then tap <strong className="text-white">'Add to Home Screen'</strong> for a full-screen native experience.
-                </span>
-              </div>
-            </div>
-            <button
-              type="button"
-              className="btn btn-sm btn-link text-dim p-1 flex-shrink-0"
-              onClick={() => {
-                setShowIosPwaBanner(false);
-                localStorage.setItem('fintracker_pwa_dismissed', 'true');
+        <div className="px-2 px-sm-3 app-content-body flex-grow-1">
+          {/* iOS Native App Mode (PWA) Banner */}
+          {showIosPwaBanner && (
+            <div
+              className="glass-card p-2.5 mb-3 rounded-4 d-flex align-items-center justify-content-between gap-2 shadow-lg"
+              style={{
+                background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.22) 0%, rgba(15, 23, 42, 0.95) 100%)',
+                border: '1px solid rgba(56, 189, 248, 0.4)',
+                boxShadow: '0 4px 20px rgba(0, 0, 0, 0.5)'
               }}
-              aria-label="Dismiss banner"
             >
-              <X size={16} />
-            </button>
-          </div>
-        )}
-
-        {/* Desktop Tab Selector Pills */}
-        <div className="d-none d-lg-flex align-items-center gap-2 mb-4">
-          <button
-            className={`btn btn-sm ${
-              activeTab === 'dashboard'
-                ? 'btn-success text-white fw-bold'
-                : 'btn-outline-secondary text-light'
-            } px-3 py-2 rounded-4`}
-            style={activeTab === 'dashboard' ? { background: '#30d158', borderColor: '#30d158' } : {}}
-            onClick={() => setActiveTab('dashboard')}
-          >
-            <LayoutDashboard size={16} className="me-1" /> Dashboard
-          </button>
-          <button
-            className={`btn btn-sm ${
-              activeTab === 'expenses'
-                ? 'btn-success text-white fw-bold'
-                : 'btn-outline-secondary text-light'
-            } px-3 py-2 rounded-4`}
-            style={activeTab === 'expenses' ? { background: '#30d158', borderColor: '#30d158' } : {}}
-            onClick={() => setActiveTab('expenses')}
-          >
-            <ReceiptText size={16} className="me-1" /> Expenses & Ledger
-          </button>
-          <button
-            className={`btn btn-sm ${
-              activeTab === 'debts'
-                ? 'btn-success text-white fw-bold'
-                : 'btn-outline-secondary text-light'
-            } px-3 py-2 rounded-4`}
-            style={activeTab === 'debts' ? { background: '#30d158', borderColor: '#30d158' } : {}}
-            onClick={() => setActiveTab('debts')}
-          >
-            <Landmark size={16} className="me-1" /> Debts & Loans ({data.loans.length})
-          </button>
-          <button
-            className={`btn btn-sm ${
-              activeTab === 'documents'
-                ? 'btn-success text-white fw-bold'
-                : 'btn-outline-secondary text-light'
-            } px-3 py-2 rounded-4`}
-            style={activeTab === 'documents' ? { background: '#10b981', borderColor: '#10b981' } : {}}
-            onClick={() => setActiveTab('documents')}
-          >
-            <FolderLock size={16} className="me-1" /> My Documents
-          </button>
-          <button
-            className={`btn btn-sm ${
-              activeTab === 'analytics'
-                ? 'btn-success text-white fw-bold'
-                : 'btn-outline-secondary text-light'
-            } px-3 py-2 rounded-4`}
-            style={activeTab === 'analytics' ? { background: '#30d158', borderColor: '#30d158' } : {}}
-            onClick={() => setActiveTab('analytics')}
-          >
-            <BarChart2 size={16} className="me-1" /> Analytics & Reports
-          </button>
-          <button
-            className="btn btn-sm btn-outline-secondary text-light px-3 py-2 rounded-4 ms-auto d-flex align-items-center gap-1"
-            onClick={() => setIsCategoriesOpen(true)}
-          >
-            <Tag size={16} /> Edit Categories
-          </button>
-        </div>
+              <div className="d-flex align-items-center gap-2">
+                <div
+                  className="rounded-3 d-flex align-items-center justify-content-center text-white flex-shrink-0"
+                  style={{ width: '32px', height: '32px', background: '#0ea5e9' }}
+                >
+                  <Smartphone size={16} />
+                </div>
+                <div>
+                  <span className="text-white fw-bold fs-8 d-block">Install FinTracker on iPhone</span>
+                  <span className="text-dim fs-8" style={{ fontSize: '11px' }}>
+                    Tap Share <strong className="text-white">⎋</strong> in Safari, then tap <strong className="text-white">'Add to Home Screen'</strong> for a full-screen native experience.
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm btn-link text-dim p-1 flex-shrink-0"
+                onClick={() => {
+                  setShowIosPwaBanner(false);
+                  localStorage.setItem('fintracker_pwa_dismissed', 'true');
+                }}
+                aria-label="Dismiss banner"
+              >
+                <X size={16} />
+              </button>
+            </div>
+          )}
 
         {/* TAB 1: DASHBOARD VIEW (Instant Load) */}
         {activeTab === 'dashboard' && (
@@ -881,8 +817,8 @@ export const App: React.FC = () => {
                       </div>
                     </div>
 
-                    {/* Mobile Card List View with Interactive Tap Polish */}
-                    <div className="d-md-none d-flex flex-column gap-2">
+                    {/* Native Mobile Card List View */}
+                    <div className="d-flex flex-column gap-2">
                       {displayedExpenses.length > 0 ? (
                         displayedExpenses.map(exp => (
                           <div
@@ -893,7 +829,7 @@ export const App: React.FC = () => {
                               border: '1px solid rgba(255, 255, 255, 0.08)'
                             }}
                           >
-                            <div className="d-flex align-items-center gap-2.5 min-w-0">
+                            <div className="d-flex align-items-center gap-2.5 min-w-0 flex-grow-1 overflow-hidden">
                               <div
                                 className="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
                                 style={{
@@ -905,7 +841,7 @@ export const App: React.FC = () => {
                               >
                                 {exp.categoryIcon || '📦'}
                               </div>
-                              <div className="min-w-0">
+                              <div className="min-w-0 flex-grow-1 overflow-hidden">
                                 <span className="text-white fw-semibold fs-7 d-block text-truncate">
                                   {exp.description || exp.categoryName || 'Expense'}
                                 </span>
@@ -954,72 +890,6 @@ export const App: React.FC = () => {
                           No expenses logged yet. Tap '+' to record your first transaction!
                         </div>
                       )}
-                    </div>
-
-                    {/* Desktop Table View */}
-                    <div className="table-responsive d-none d-md-block">
-                      <table className="table table-dark table-hover align-middle mb-0" style={{ background: 'transparent' }}>
-                        <thead>
-                          <tr className="text-dim fs-8 text-uppercase">
-                            <th>Date</th>
-                            <th>Category</th>
-                            <th>Payment Mode</th>
-                            <th>Account</th>
-                            <th>Description</th>
-                            <th className="text-end">Amount</th>
-                            <th className="text-center">Action</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {displayedExpenses.length > 0 ? (
-                            displayedExpenses.map(exp => (
-                              <tr key={exp.id}>
-                                <td className="mono-font fs-8 text-light">{formatDateIndian(exp.expenseDate)}</td>
-                                <td>
-                                  <span className="badge-soft badge-soft-info">
-                                    {exp.categoryIcon || '📦'} {exp.categoryName || 'Other'}
-                                  </span>
-                                </td>
-                                <td className="text-dim fs-8">{exp.paymentMethodName || 'UPI'}</td>
-                                <td className="text-dim fs-8">{exp.bankName || '—'}</td>
-                                <td className="text-light fs-8">{exp.description || '—'}</td>
-                                <td className="text-end mono-font fw-bold fs-7 text-white">
-                                  {formatINR(exp.amount)}
-                                </td>
-                                <td className="text-center">
-                                  <div className="d-flex align-items-center justify-content-center gap-1">
-                                    <button
-                                      type="button"
-                                      className="btn btn-sm btn-link text-dim text-hover-info p-0"
-                                      onClick={() => {
-                                        setEditingExpense(exp);
-                                        setIsQuickAddOpen(true);
-                                      }}
-                                      title="Edit"
-                                    >
-                                      <Pencil size={15} />
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className="btn btn-sm btn-link text-dim text-hover-danger p-0"
-                                      onClick={() => handleDeleteExpense(exp.id)}
-                                      title="Delete"
-                                    >
-                                      <Trash2 size={15} />
-                                    </button>
-                                  </div>
-                                </td>
-                              </tr>
-                            ))
-                          ) : (
-                            <tr>
-                              <td colSpan={7} className="text-center py-4 text-dim">
-                                No expenses logged yet. Tap '+' to record your first transaction!
-                              </td>
-                            </tr>
-                          )}
-                        </tbody>
-                      </table>
                     </div>
                   </>
                 );
@@ -1091,18 +961,6 @@ export const App: React.FC = () => {
           </ErrorBoundary>
         )}
       </div>
-
-      {/* Floating Action Button (+) - Desktop only */}
-      <button
-        className="ios-fab d-none d-lg-flex"
-        onClick={() => {
-          setEditingExpense(null);
-          setIsQuickAddOpen(true);
-        }}
-        title="Quick Add Expense (<5-10s)"
-      >
-        <Plus size={30} />
-      </button>
 
       {/* Lazy Modals: Conditionally mounted only when active to save memory & network */}
       {isQuickAddOpen && (
@@ -1309,5 +1167,6 @@ export const App: React.FC = () => {
         onOpenCategories={() => setIsCategoriesOpen(true)}
       />
     </div>
-  );
+  </div>
+);
 };

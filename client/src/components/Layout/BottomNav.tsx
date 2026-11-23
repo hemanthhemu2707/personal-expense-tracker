@@ -23,7 +23,7 @@ export const BottomNav: React.FC<Props> = ({
   };
 
   return (
-    <div className="ios-floating-dock d-lg-none">
+    <div className="ios-floating-dock">
       {/* 1. Today (Dashboard) */}
       <button
         className={`ios-dock-btn ${currentTab === 'dashboard' ? 'active' : ''}`}

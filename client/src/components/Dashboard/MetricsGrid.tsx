@@ -311,33 +311,33 @@ export const MetricsGrid: React.FC<Props> = ({
 
                   {/* Bottom Row: Micro Action Pills Contained Cleanly Inside Card */}
                   {onOpenBankAction && (
-                    <div className="d-flex align-items-center gap-1.5 pt-2 border-top border-white border-opacity-10">
+                    <div className="d-flex align-items-center gap-1 pt-2 border-top border-white border-opacity-10">
                       <button
                         type="button"
-                        className="btn btn-sm btn-outline-info rounded-3 py-1 px-2 fs-8 fw-semibold flex-fill d-flex align-items-center justify-content-center gap-1"
+                        className="btn btn-sm btn-outline-info rounded-3 py-1 px-1.5 fs-9 fw-semibold flex-fill d-flex align-items-center justify-content-center gap-1 min-w-0 overflow-hidden"
                         onClick={() => onOpenBankAction('transfer', acc.id)}
                         title="Transfer from this account"
                       >
                         <ArrowLeftRight size={11} className="flex-shrink-0" />
-                        <span>Transfer</span>
+                        <span className="text-truncate">Transfer</span>
                       </button>
                       <button
                         type="button"
-                        className="btn btn-sm btn-outline-success rounded-3 py-1 px-2 fs-8 fw-semibold flex-fill d-flex align-items-center justify-content-center gap-1"
+                        className="btn btn-sm btn-outline-success rounded-3 py-1 px-1.5 fs-9 fw-semibold flex-fill d-flex align-items-center justify-content-center gap-1 min-w-0 overflow-hidden"
                         onClick={() => onOpenBankAction('credit', acc.id)}
                         title="Credit inflow to this account"
                       >
                         <ArrowDownLeft size={11} className="flex-shrink-0" />
-                        <span>+ Inflow</span>
+                        <span className="text-truncate">+ Inflow</span>
                       </button>
                       <button
                         type="button"
-                        className="btn btn-sm btn-outline-warning rounded-3 py-1 px-2 fs-8 fw-semibold flex-fill d-flex align-items-center justify-content-center gap-1"
+                        className="btn btn-sm btn-outline-warning rounded-3 py-1 px-1.5 fs-9 fw-semibold flex-fill d-flex align-items-center justify-content-center gap-1 min-w-0 overflow-hidden"
                         onClick={() => onOpenBankAction('reconcile', acc.id)}
                         title="Reconcile balance against statement"
                       >
                         <Sliders size={11} className="flex-shrink-0" />
-                        <span>Adjust</span>
+                        <span className="text-truncate">Adjust</span>
                       </button>
                     </div>
                   )}

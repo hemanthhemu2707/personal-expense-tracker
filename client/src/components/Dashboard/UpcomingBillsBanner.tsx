@@ -148,11 +148,11 @@ export const UpcomingBillsBanner: React.FC<Props> = ({
               key={bill.id}
               className="d-flex align-items-center justify-content-between p-2 rounded-3 bg-white bg-opacity-5 border border-white border-opacity-10"
             >
-              <div className="d-flex align-items-center gap-2 min-w-0 flex-grow-1">
+              <div className="d-flex align-items-center gap-2 min-w-0 flex-grow-1 overflow-hidden">
                 <span className="fs-6 flex-shrink-0">{bill.icon || '🔁'}</span>
-                <div className="min-w-0 flex-grow-1 text-truncate">
+                <div className="min-w-0 flex-grow-1 overflow-hidden">
                   <div className="text-white fw-semibold fs-8 text-truncate">{bill.name}</div>
-                  <div className="fs-9 text-dim d-flex align-items-center gap-1 flex-wrap">
+                  <div className="fs-9 text-dim d-flex align-items-center gap-1 flex-wrap text-truncate">
                     <span className={isDueToday ? 'text-warning fw-bold' : isOverdue ? 'text-danger fw-bold' : 'text-emerald'}>
                       {isDueToday ? '⚠️ Due Today' : isOverdue ? `🚨 Overdue (Day ${bill.renewalDay})` : `In ${daysUntil}d`}
                     </span>

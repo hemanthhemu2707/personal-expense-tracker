@@ -100,11 +100,11 @@ export const EmotionalVibeBanner: React.FC<Props> = ({ metrics }) => {
             <p className="mb-0 text-light fw-medium fs-7 fs-md-6" style={{ lineHeight: '1.4' }}>
               {vibe.subtitle}
             </p>
-            <div className="d-flex align-items-center gap-1.5 mt-2 flex-wrap">
-              <span className="badge-soft badge-soft-info fs-8 py-0.5 px-2 mono-font">
+            <div className="d-flex align-items-center gap-1.5 mt-2 flex-wrap min-w-0">
+              <span className="badge-soft badge-soft-info fs-8 py-0.5 px-2 mono-font text-wrap" style={{ wordBreak: 'break-word', maxWidth: '100%' }}>
                 Runway: {formatINR(metrics?.dailySalaryRunway || 0)}/d ({metrics?.salaryCycle?.remainingDaysToSalary || 0}d left)
               </span>
-              <span className="badge-soft badge-soft-primary fs-8 py-0.5 px-2 mono-font">
+              <span className="badge-soft badge-soft-primary fs-8 py-0.5 px-2 mono-font text-wrap" style={{ wordBreak: 'break-word', maxWidth: '100%' }}>
                 Week Cap: {formatINR(metrics?.weeklyTargetFixed || metrics?.weeklyTarget || 4900)}
                 <span className="opacity-75 ms-1">({formatINR(metrics?.maxCanSpendThisWeek ?? 0)} left)</span>
               </span>
@@ -114,8 +114,8 @@ export const EmotionalVibeBanner: React.FC<Props> = ({ metrics }) => {
 
         {/* Right Side / Mobile Bottom: Quick Target Burn Gauge (Cleanly Aligned) */}
         <div
-          className="p-2.5 p-md-3 rounded-3 bg-dark bg-opacity-60 border border-white border-opacity-15 flex-shrink-0 w-100"
-          style={{ maxWidth: '100%', minWidth: 'min(100%, 250px)' }}
+          className="p-2.5 p-md-3 rounded-3 bg-dark bg-opacity-60 border border-white border-opacity-15 flex-shrink-0 w-100 min-w-0"
+          style={{ maxWidth: '100%' }}
         >
           <div className="d-flex justify-content-between align-items-center mb-1">
             <span className="text-dim fs-8 text-uppercase fw-bold">Today's Allowance</span>
