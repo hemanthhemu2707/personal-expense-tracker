@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus, ShieldCheck, Wallet, RefreshCw, WifiOff, User as UserIcon, Tag, Bell, FolderLock } from 'lucide-react';
+import { Plus, ShieldCheck, Wallet, RefreshCw, WifiOff, User as UserIcon, Tag, Bell, FolderLock, Repeat, Users, Lock } from 'lucide-react';
 import { formatINR, User } from '@expense-tracker/shared';
 
 interface Props {
@@ -14,6 +14,9 @@ interface Props {
   onOpenCategories: () => void;
   onOpenEmailConfig?: () => void;
   onOpenDocuments?: () => void;
+  onOpenSubscriptions?: () => void;
+  onOpenSplitBill?: () => void;
+  onLockApp?: () => void;
 }
 
 export const Navbar: React.FC<Props> = ({
@@ -27,7 +30,10 @@ export const Navbar: React.FC<Props> = ({
   onOpenProfile,
   onOpenCategories,
   onOpenEmailConfig,
-  onOpenDocuments
+  onOpenDocuments,
+  onOpenSubscriptions,
+  onOpenSplitBill,
+  onLockApp
 }) => {
   return (
     <nav
@@ -125,6 +131,46 @@ export const Navbar: React.FC<Props> = ({
             <Tag size={13} />
             <span>Categories</span>
           </button>
+
+          {/* Subscriptions shortcut */}
+          {onOpenSubscriptions && (
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-secondary d-none d-md-flex align-items-center gap-1 rounded-4 px-2 py-1 fs-8"
+              onClick={onOpenSubscriptions}
+              title="Subscriptions & Recurring Bills"
+            >
+              <Repeat size={13} className="text-info" />
+              <span>Bills</span>
+            </button>
+          )}
+
+          {/* Split Bill shortcut */}
+          {onOpenSplitBill && (
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-secondary d-none d-md-flex align-items-center gap-1 rounded-4 px-2 py-1 fs-8"
+              onClick={onOpenSplitBill}
+              title="Split Bill & UPI QR"
+            >
+              <Users size={13} className="text-emerald" />
+              <span>Split</span>
+            </button>
+          )}
+
+          {/* Lock App shortcut */}
+          {onLockApp && (
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-secondary d-flex align-items-center justify-content-center rounded-circle"
+              style={{ width: '40px', height: '40px', minWidth: '40px', minHeight: '40px', touchAction: 'manipulation' }}
+              onClick={onLockApp}
+              title="Lock App"
+              aria-label="Lock App"
+            >
+              <Lock size={15} className="text-dim" />
+            </button>
+          )}
 
           {/* Email Notifications Button */}
           {onOpenEmailConfig && (

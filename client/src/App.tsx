@@ -17,6 +17,8 @@ import { SpendingCharts } from './components/Dashboard/SpendingCharts';
 import { LoanRemindersCard } from './components/Dashboard/LoanRemindersCard';
 import { SpendLeakageInsights } from './components/Dashboard/SpendLeakageInsights';
 import { PaydayAllocationModal } from './components/Dashboard/PaydayAllocationModal';
+import { FinancialHealthScoreCard } from './components/Dashboard/FinancialHealthScoreCard';
+import { AppLockModal } from './components/Common/AppLockModal';
 import { DashboardSkeleton } from './components/Dashboard/DashboardSkeleton';
 import { ErrorBoundary } from './components/Common/ErrorBoundary';
 import {
@@ -59,6 +61,8 @@ const EmailConfigModal = lazy(() => import('./components/Notifications/EmailConf
 const CreditMoneyModal = lazy(() => import('./components/Bank/CreditMoneyModal').then(m => ({ default: m.CreditMoneyModal })));
 const BankActionModal = lazy(() => import('./components/Bank/BankActionModal').then(m => ({ default: m.BankActionModal })));
 const AuthModal = lazy(() => import('./components/Auth/AuthModal').then(m => ({ default: m.AuthModal })));
+const SubscriptionsModal = lazy(() => import('./components/Subscriptions/SubscriptionsModal').then(m => ({ default: m.SubscriptionsModal })));
+const SplitBillModal = lazy(() => import('./components/Expenses/SplitBillModal').then(m => ({ default: m.SplitBillModal })));
 
 // ============================================================================
 // STALE-WHILE-REVALIDATE LOCAL CACHE (Instant 0ms First Paint on returning visits!)
@@ -114,6 +118,14 @@ export const App: React.FC = () => {
   const [isCategoriesOpen, setIsCategoriesOpen] = useState(false);
   const [isBudgetConfigOpen, setIsBudgetConfigOpen] = useState(false);
   const [isPaydayModalOpen, setIsPaydayModalOpen] = useState(false);
+  const [isSubscriptionsOpen, setIsSubscriptionsOpen] = useState(false);
+  const [isSplitBillOpen, setIsSplitBillOpen] = useState(false);
+  const [isAppLocked, setIsAppLocked] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const isEnabled = localStorage.getItem('finTracker_app_lock_enabled') === 'true';
+    const isUnlocked = sessionStorage.getItem('finTracker_is_unlocked') === 'true';
+    return isEnabled && !isUnlocked;
+  });
 
   // Consecutive Daily Logging Streak
   const loggingStreak = React.useMemo(() => {
@@ -413,6 +425,13 @@ export const App: React.FC = () => {
         onOpenCategories={() => setIsCategoriesOpen(true)}
         onOpenEmailConfig={() => setIsEmailConfigOpen(true)}
         onOpenDocuments={() => setActiveTab('documents')}
+        onOpenSubscriptions={() => setIsSubscriptionsOpen(true)}
+        onOpenSplitBill={() => setIsSplitBillOpen(true)}
+        onLockApp={() => {
+          sessionStorage.removeItem('finTracker_is_unlocked');
+          localStorage.setItem('finTracker_app_lock_enabled', 'true');
+          setIsAppLocked(true);
+        }}
       />
 
       <div className="container-fluid px-3 px-md-4 app-content-body">
@@ -525,6 +544,15 @@ export const App: React.FC = () => {
             {/* Dynamic Emotional Vibe Banner */}
             <ErrorBoundary fallbackTitle="Could not load vibe banner">
               <EmotionalVibeBanner metrics={data.metrics} />
+            </ErrorBoundary>
+
+            {/* Financial Health Score & 4 Pillars */}
+            <ErrorBoundary fallbackTitle="Could not load financial health score">
+              <FinancialHealthScoreCard
+                metrics={data.metrics}
+                loans={data.loans || []}
+                bankAccounts={data.bankAccounts || []}
+              />
             </ErrorBoundary>
 
             {/* Evening 9 PM Review Banner & Streak */}
@@ -892,6 +920,7 @@ export const App: React.FC = () => {
                 bankAccounts={data.bankAccounts}
                 dailySpendingHistory={data.dailySpendingHistory || []}
                 categoryDistribution={data.categoryDistribution || []}
+                allExpenses={data.allExpenses || data.recentExpenses || []}
               />
             </Suspense>
           </ErrorBoundary>
@@ -1034,6 +1063,54 @@ export const App: React.FC = () => {
           metrics={data.metrics}
           bankAccounts={data.bankAccounts || []}
           onSuccess={async () => { await loadData(false); }}
+        />
+      )}
+
+      {isSubscriptionsOpen && (
+        <Suspense fallback={null}>
+          <SubscriptionsModal
+            isOpen={isSubscriptionsOpen}
+            onClose={() => setIsSubscriptionsOpen(false)}
+            bankAccounts={data.bankAccounts || []}
+            categories={data.categories || []}
+            onLogExpense={async (exp) => {
+              return await handleQuickAdd({
+                amount: exp.amount,
+                description: exp.description,
+                categoryId: exp.categoryId,
+                paymentMethodId: 1,
+                bankAccountId: exp.bankAccountId,
+                expenseDate: exp.expenseDate
+              });
+            }}
+          />
+        </Suspense>
+      )}
+
+      {isSplitBillOpen && (
+        <Suspense fallback={null}>
+          <SplitBillModal
+            isOpen={isSplitBillOpen}
+            onClose={() => setIsSplitBillOpen(false)}
+            bankAccounts={data.bankAccounts || []}
+            categories={data.categories || []}
+            onLogExpense={async (exp) => {
+              return await handleQuickAdd({
+                amount: exp.amount,
+                description: exp.description,
+                categoryId: exp.categoryId,
+                paymentMethodId: 1,
+                bankAccountId: exp.bankAccountId,
+                expenseDate: exp.expenseDate
+              });
+            }}
+          />
+        </Suspense>
+      )}
+
+      {isAppLocked && (
+        <AppLockModal
+          onUnlock={() => setIsAppLocked(false)}
         />
       )}
 

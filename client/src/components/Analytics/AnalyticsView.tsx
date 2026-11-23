@@ -5,6 +5,7 @@ import {
   BankAccount,
   DailySpendingPoint,
   CategoryDistribution,
+  Expense,
   formatINR,
   formatDateIndian,
   WeeklyCycleBucket,
@@ -48,6 +49,7 @@ import {
   BarChart3
 } from 'lucide-react';
 import { SpendingCharts } from '../Dashboard/SpendingCharts';
+import { MonthOverMonthVarianceCard } from './MonthOverMonthVarianceCard';
 
 ChartJS.register(
   CategoryScale,
@@ -66,6 +68,7 @@ interface Props {
   bankAccounts?: BankAccount[];
   dailySpendingHistory: DailySpendingPoint[];
   categoryDistribution: CategoryDistribution[];
+  allExpenses?: Expense[];
 }
 
 export const AnalyticsView: React.FC<Props> = ({
@@ -73,7 +76,8 @@ export const AnalyticsView: React.FC<Props> = ({
   loans,
   bankAccounts,
   dailySpendingHistory,
-  categoryDistribution
+  categoryDistribution,
+  allExpenses
 }) => {
   // Strictly dynamic bank accounts from DB
   const accounts = bankAccounts || [];
@@ -941,6 +945,12 @@ export const AnalyticsView: React.FC<Props> = ({
           </div>
         )}
       </div>
+
+      {/* 8.5. MONTH-OVER-MONTH CATEGORY TREND & VARIANCE */}
+      <MonthOverMonthVarianceCard
+        expenses={allExpenses || []}
+        categoryDistribution={categoryDistribution}
+      />
 
       {/* 9. SPENDING CHARTS & CATEGORY DISTRIBUTION */}
       <SpendingCharts

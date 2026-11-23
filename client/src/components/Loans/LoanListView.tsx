@@ -36,7 +36,8 @@ import {
   Search,
   Filter,
   ArrowUpRight,
-  ArrowDownLeft
+  ArrowDownLeft,
+  Share2
 } from 'lucide-react';
 import { api } from '../../services/api';
 import { EmiCommitmentsModal } from './EmiCommitmentsModal';
@@ -482,6 +483,21 @@ export const LoanListView: React.FC<Props> = ({
                 <span>Prepay</span>
               </button>
             </div>
+            {loan.loanType === 'Informal Borrowing' && (
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-success w-100 fw-semibold d-flex align-items-center justify-content-center gap-1.5 py-1 text-nowrap"
+                style={{ borderColor: 'rgba(37, 211, 102, 0.4)', color: '#25D366' }}
+                onClick={() => {
+                  const amountStr = formatINR(loan.currentOutstanding);
+                  const msg = `Hi, updating our ledger: current outstanding balance for "${loan.loanName}" is ${amountStr}.`;
+                  window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank');
+                }}
+              >
+                <Share2 size={13} />
+                <span>Share Balance on WhatsApp</span>
+              </button>
+            )}
             <div className="d-flex align-items-center gap-1.5 w-100">
               <button
                 className="btn btn-sm btn-outline-info py-1 px-2.5 flex-fill d-flex align-items-center justify-content-center gap-1 text-nowrap"
@@ -582,6 +598,21 @@ export const LoanListView: React.FC<Props> = ({
             >
               <CheckCircle2 size={14} className="flex-shrink-0" />
               <span>Acknowledge Repayment</span>
+            </button>
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-success w-100 fw-semibold d-flex align-items-center justify-content-center gap-1.5 py-1 text-nowrap"
+              style={{ borderColor: 'rgba(37, 211, 102, 0.4)', color: '#25D366' }}
+              onClick={() => {
+                const contact = loan.borrowerName || 'Friend';
+                const amountStr = formatINR(loan.currentOutstanding);
+                const upi = localStorage.getItem('finTracker_my_upi') || 'hemanth@okhdfcbank';
+                const msg = `Hi ${contact}, hope you are doing well!\n\nJust a gentle reminder regarding the pending amount of ${amountStr} for "${loan.loanName}".\n\nYou can pay directly via UPI: ${upi}\nOr tap: upi://pay?pa=${upi}&pn=Hemanth&am=${loan.currentOutstanding}&cu=INR\n\nThanks!`;
+                window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank');
+              }}
+            >
+              <Share2 size={13} />
+              <span>WhatsApp Payment Reminder</span>
             </button>
             <div className="d-flex align-items-center gap-1.5 w-100">
               <button
