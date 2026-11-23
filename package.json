@@ -5,12 +5,14 @@
   "workspaces": [
     "shared",
     "server",
-    "client"
+    "client",
+    "mobile"
   ],
   "scripts": {
     "dev": "concurrently \"npm --prefix server run dev\" \"npm --prefix client run dev\"",
     "dev:server": "npm --prefix server run dev",
     "dev:client": "npm --prefix client run dev",
+    "dev:mobile": "npm --prefix mobile start",
     "build": "npm --prefix shared run build && npm --prefix server run build && npm --prefix client run build",
     "start": "npm --prefix server run start",
     "db:init": "sqlcmd -S \"(localdb)\\MSSQLLocalDB\" -d db68614 -i db/schema.sql && sqlcmd -S \"(localdb)\\MSSQLLocalDB\" -d db68614 -i db/seed.sql"

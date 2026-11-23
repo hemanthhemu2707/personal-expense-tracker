@@ -79,7 +79,17 @@ function getCachedDashboard(): DashboardPayload | null {
     const raw = localStorage.getItem(CACHE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    if (parsed && parsed.metrics && parsed.user) return parsed;
+    if (!parsed) return null;
+    const envelope = parsed.payload ? parsed : { payload: parsed, timestamp: 0, dateStr: '' };
+    const now = Date.now();
+    const todayStr = new Date().toISOString().split('T')[0];
+    // Invalidate if from a different day or older than 5 minutes to prevent stale instance data
+    if (envelope.dateStr !== todayStr || (now - (envelope.timestamp || 0)) > 300000) {
+      localStorage.removeItem(CACHE_KEY);
+      return null;
+    }
+    const pl = envelope.payload;
+    if (pl && pl.metrics && pl.user) return pl;
     return null;
   } catch {
     return null;
@@ -88,7 +98,12 @@ function getCachedDashboard(): DashboardPayload | null {
 
 function setCachedDashboard(payload: DashboardPayload) {
   try {
-    localStorage.setItem(CACHE_KEY, JSON.stringify(payload));
+    const envelope = {
+      timestamp: Date.now(),
+      dateStr: new Date().toISOString().split('T')[0],
+      payload
+    };
+    localStorage.setItem(CACHE_KEY, JSON.stringify(envelope));
   } catch {}
 }
 
@@ -272,10 +287,34 @@ export const App: React.FC = () => {
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
 
+    // Auto-refresh when app regains visibility, window focus, or restores from BFCache (prevents stale instance)
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && localStorage.getItem('token')) {
+        loadData(false);
+      }
+    };
+    const handleFocus = () => {
+      if (localStorage.getItem('token')) {
+        loadData(false);
+      }
+    };
+    const handlePageShow = () => {
+      if (localStorage.getItem('token')) {
+        loadData(false);
+      }
+    };
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', handleFocus);
+    window.addEventListener('pageshow', handlePageShow);
+
     return () => {
       window.removeEventListener('auth:unauthorized', handleUnauthorized);
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', handleFocus);
+      window.removeEventListener('pageshow', handlePageShow);
     };
   }, [loadData]);
 

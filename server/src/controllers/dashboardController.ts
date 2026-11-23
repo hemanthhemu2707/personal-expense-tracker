@@ -52,6 +52,11 @@ async function getReferenceData(pool: any): Promise<{ categories: ExpenseCategor
 }
 
 export async function getDashboardData(req: AuthenticatedRequest, res: Response) {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+  res.setHeader('Surrogate-Control', 'no-store');
+
   const userId = req.user?.id || 1;
 
   let monthlyIncome = 0.0;
