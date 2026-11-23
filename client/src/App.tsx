@@ -18,6 +18,8 @@ import { LoanRemindersCard } from './components/Dashboard/LoanRemindersCard';
 import { SpendLeakageInsights } from './components/Dashboard/SpendLeakageInsights';
 import { PaydayAllocationModal } from './components/Dashboard/PaydayAllocationModal';
 import { FinancialHealthScoreCard } from './components/Dashboard/FinancialHealthScoreCard';
+import { UpcomingBillsBanner } from './components/Dashboard/UpcomingBillsBanner';
+import { CategoryBudgetAlertBanner } from './components/Dashboard/CategoryBudgetAlertBanner';
 import { AppLockModal } from './components/Common/AppLockModal';
 import { DeleteConfirmModal } from './components/Common/DeleteConfirmModal';
 import { DashboardSkeleton } from './components/Dashboard/DashboardSkeleton';
@@ -40,9 +42,11 @@ import {
   Share2,
   Download,
   Smartphone,
+  FileText,
   X
 } from 'lucide-react';
 import { shareDailySummaryToWhatsApp, downloadJsonBackup } from './services/shareService';
+import { exportMonthlyFinancialDigestPDF } from './services/exportService';
 import { haptics } from './utils/haptics';
 
 // ============================================================================
@@ -612,6 +616,33 @@ export const App: React.FC = () => {
               />
             </ErrorBoundary>
 
+            {/* Upcoming Fixed Bills & Subscriptions Reminder */}
+            <ErrorBoundary fallbackTitle="Could not load upcoming bills">
+              <UpcomingBillsBanner
+                bankAccounts={data.bankAccounts || []}
+                onOpenSubscriptions={() => setIsSubscriptionsOpen(true)}
+                onLogExpense={async (exp) => {
+                  return await handleQuickAdd({
+                    amount: exp.amount,
+                    description: exp.description,
+                    categoryId: exp.categoryId,
+                    paymentMethodId: 1,
+                    bankAccountId: exp.bankAccountId,
+                    expenseDate: exp.expenseDate
+                  });
+                }}
+              />
+            </ErrorBoundary>
+
+            {/* Category Budget Watch & Warning Banner */}
+            <ErrorBoundary fallbackTitle="Could not load category budget watch">
+              <CategoryBudgetAlertBanner
+                categoryDistribution={data.categoryDistribution || []}
+                categories={data.categories || []}
+                monthlyIncome={data.user.monthlyIncome || data.metrics.monthlyIncome || 0}
+              />
+            </ErrorBoundary>
+
             {/* Evening 9 PM Review Banner & Streak */}
             {new Date().getHours() >= 20 && (
               <div
@@ -752,6 +783,32 @@ export const App: React.FC = () => {
                         >
                           <Share2 size={13} className="text-emerald" />
                           <span>WhatsApp Daily</span>
+                        </button>
+
+                        {/* 1-Click Executive Monthly Financial Statement PDF */}
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-info rounded-4 px-2.5 py-1 fs-8 fw-semibold d-flex align-items-center gap-1.5"
+                          onClick={async () => {
+                            haptics.light();
+                            try {
+                              await exportMonthlyFinancialDigestPDF({
+                                user: data.user,
+                                metrics: data.metrics,
+                                bankAccounts: data.bankAccounts || [],
+                                categoryDistribution: data.categoryDistribution || [],
+                                expenses: allLedger,
+                                loans: data.loans || []
+                              });
+                              haptics.success();
+                            } catch (e) {
+                              alert('Failed to generate PDF digest');
+                            }
+                          }}
+                          title="Download executive monthly financial statement PDF"
+                        >
+                          <FileText size={13} className="text-info" />
+                          <span>Monthly PDF</span>
                         </button>
 
                         {/* 1-Click Complete JSON Backup */}
@@ -978,6 +1035,7 @@ export const App: React.FC = () => {
                 dailySpendingHistory={data.dailySpendingHistory || []}
                 categoryDistribution={data.categoryDistribution || []}
                 allExpenses={data.allExpenses || data.recentExpenses || []}
+                user={data.user}
               />
             </Suspense>
           </ErrorBoundary>

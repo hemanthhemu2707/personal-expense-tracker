@@ -6,6 +6,7 @@ import {
   DailySpendingPoint,
   CategoryDistribution,
   Expense,
+  User,
   formatINR,
   formatDateIndian,
   WeeklyCycleBucket,
@@ -46,10 +47,13 @@ import {
   Compass,
   ArrowUpRight,
   TrendingUp,
-  BarChart3
+  BarChart3,
+  FileText
 } from 'lucide-react';
 import { SpendingCharts } from '../Dashboard/SpendingCharts';
 import { MonthOverMonthVarianceCard } from './MonthOverMonthVarianceCard';
+import { exportMonthlyFinancialDigestPDF } from '../../services/exportService';
+import { haptics } from '../../utils/haptics';
 
 ChartJS.register(
   CategoryScale,
@@ -69,6 +73,7 @@ interface Props {
   dailySpendingHistory: DailySpendingPoint[];
   categoryDistribution: CategoryDistribution[];
   allExpenses?: Expense[];
+  user?: User;
 }
 
 export const AnalyticsView: React.FC<Props> = ({
@@ -77,7 +82,8 @@ export const AnalyticsView: React.FC<Props> = ({
   bankAccounts,
   dailySpendingHistory,
   categoryDistribution,
-  allExpenses
+  allExpenses,
+  user
 }) => {
   // Strictly dynamic bank accounts from DB
   const accounts = bankAccounts || [];
@@ -274,7 +280,33 @@ export const AnalyticsView: React.FC<Props> = ({
               <span className="text-dim fs-8">Complete liquid assets, liabilities, and debt interest breakdown</span>
             </div>
           </div>
-          <span className="badge-soft badge-soft-success fs-8 fw-bold">Live Synced</span>
+          <div className="d-flex align-items-center gap-2">
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-info rounded-4 px-2.5 py-1 fs-8 fw-semibold d-flex align-items-center gap-1.5 shadow-sm"
+              onClick={async () => {
+                haptics.light();
+                try {
+                  await exportMonthlyFinancialDigestPDF({
+                    user: user || ({ id: 1, name: 'Personal User', email: 'user@example.com', monthlyIncome: metrics.monthlyIncome || 0 } as any),
+                    metrics,
+                    bankAccounts: bankAccounts || [],
+                    categoryDistribution,
+                    expenses: allExpenses || [],
+                    loans
+                  });
+                  haptics.success();
+                } catch (e) {
+                  alert('Failed to generate PDF statement');
+                }
+              }}
+              title="Download executive monthly financial statement PDF"
+            >
+              <FileText size={13} className="text-info" />
+              <span>PDF Statement</span>
+            </button>
+            <span className="badge-soft badge-soft-success fs-8 fw-bold">Live Synced</span>
+          </div>
         </div>
 
         <div className="row g-3">
