@@ -319,7 +319,7 @@ export const fallbackStore: FallbackStore = {
   emailConfigs: {
     1: {
       enabled: true,
-      recipientEmail: 'hemanth.g@expensetracker.local',
+      recipientEmail: 'hemanthhemu2707@gmail.com',
       dailyDigestEnabled: true,
       dailyDigestTime: '21:00',
       budgetBreachAlert: true,

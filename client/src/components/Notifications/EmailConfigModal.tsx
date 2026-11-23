@@ -33,10 +33,11 @@ interface Props {
 }
 
 export const EmailConfigModal: React.FC<Props> = ({ isOpen, onClose, user }) => {
+  const accountEmail = (user?.email || '').trim();
   const [activeTab, setActiveTab] = useState<'triggers' | 'smtp' | 'preview' | 'logs'>('triggers');
   const [config, setConfig] = useState<EmailNotificationConfig>({
     enabled: true,
-    recipientEmail: user.email || 'admin@expensetracker.local',
+    recipientEmail: accountEmail || '',
     dailyDigestEnabled: true,
     dailyDigestTime: '21:00',
     budgetBreachAlert: true,
@@ -54,7 +55,7 @@ export const EmailConfigModal: React.FC<Props> = ({ isOpen, onClose, user }) => 
 
   // Test & Preview state
   const [selectedTrigger, setSelectedTrigger] = useState<EmailTriggerType>('DAILY_DIGEST');
-  const [testTargetEmail, setTestTargetEmail] = useState('');
+  const [testTargetEmail, setTestTargetEmail] = useState(accountEmail || '');
   const [isTesting, setIsTesting] = useState(false);
   const [testResult, setTestResult] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
@@ -66,23 +67,57 @@ export const EmailConfigModal: React.FC<Props> = ({ isOpen, onClose, user }) => 
   // Modal for viewing historical log email
   const [activeLogPreview, setActiveLogPreview] = useState<EmailLogEntry | null>(null);
 
+  // Auto-dismiss testResult notification banner after 7 seconds
+  useEffect(() => {
+    if (testResult) {
+      const timer = setTimeout(() => {
+        setTestResult(null);
+      }, 7000);
+      return () => clearTimeout(timer);
+    }
+  }, [testResult]);
+
   // Load config and logs on open
   useEffect(() => {
     if (isOpen) {
       loadConfig();
       loadLogs();
       loadPreview(selectedTrigger);
-      setTestTargetEmail(config.recipientEmail || user.email);
+      const initialEmail = (config.recipientEmail && !config.recipientEmail.includes('.local'))
+        ? config.recipientEmail
+        : (accountEmail || '');
+      setTestTargetEmail(initialEmail);
+      setTestResult(null);
+      setSaveSuccess(false);
     }
   }, [isOpen]);
+
+  // Automatically synchronize accountEmail if config or testTarget is empty or local
+  useEffect(() => {
+    if (accountEmail) {
+      if (!config.recipientEmail || config.recipientEmail.includes('.local')) {
+        setConfig(prev => ({ ...prev, recipientEmail: accountEmail }));
+      }
+      if (!testTargetEmail || testTargetEmail.includes('.local')) {
+        setTestTargetEmail(accountEmail);
+      }
+    }
+  }, [accountEmail]);
 
   const loadConfig = async () => {
     setLoadingConfig(true);
     try {
       const data = await api.getNotificationConfig();
       if (data) {
-        setConfig(data);
-        if (!testTargetEmail) setTestTargetEmail(data.recipientEmail || user.email);
+        let recEmail = (data.recipientEmail || '').trim();
+        if (!recEmail || recEmail.includes('.local')) {
+          recEmail = accountEmail;
+        }
+        setConfig({
+          ...data,
+          recipientEmail: recEmail
+        });
+        setTestTargetEmail(prev => (prev && !prev.includes('.local') ? prev : (recEmail || accountEmail)));
       }
     } catch (err) {
       console.warn('Failed to load email config:', err);
@@ -121,9 +156,21 @@ export const EmailConfigModal: React.FC<Props> = ({ isOpen, onClose, user }) => 
 
   const handleSaveConfig = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    const cleanEmail = (config.recipientEmail || '').trim();
+    if (!cleanEmail) {
+      setActiveTab('triggers');
+      setTestResult({
+        type: 'error',
+        message: 'Email address is mandatory! Please enter your recipient email address before saving.'
+      });
+      return;
+    }
     setIsSaving(true);
     try {
-      const res = await api.updateNotificationConfig(config);
+      const res = await api.updateNotificationConfig({
+        ...config,
+        recipientEmail: cleanEmail
+      });
       if (res && res.config) {
         setConfig(res.config);
       }
@@ -131,7 +178,7 @@ export const EmailConfigModal: React.FC<Props> = ({ isOpen, onClose, user }) => 
       try {
         confetti({ particleCount: 25, spread: 50, origin: { y: 0.6 } });
       } catch (e) {}
-      setTimeout(() => setSaveSuccess(false), 2500);
+      setTimeout(() => setSaveSuccess(false), 3500);
     } catch (err: any) {
       alert('Failed to save notification configuration: ' + err.message);
     } finally {
@@ -140,16 +187,24 @@ export const EmailConfigModal: React.FC<Props> = ({ isOpen, onClose, user }) => 
   };
 
   const handleSendTest = async () => {
+    const cleanTarget = (testTargetEmail || config.recipientEmail || accountEmail || '').trim();
+    if (!cleanTarget) {
+      setTestResult({
+        type: 'error',
+        message: 'Email address is mandatory! Please enter a recipient email address before sending test.'
+      });
+      return;
+    }
     setIsTesting(true);
     setTestResult(null);
     try {
       const res = await api.sendTestNotification({
         triggerType: selectedTrigger,
-        targetEmail: testTargetEmail || config.recipientEmail || user.email
+        targetEmail: cleanTarget
       });
       setTestResult({
         type: 'success',
-        message: res.message || 'Test email triggered successfully!'
+        message: res.message || `Test notification sent successfully to ${cleanTarget}!`
       });
       try {
         confetti({ particleCount: 40, spread: 60, origin: { y: 0.6 } });
@@ -166,12 +221,20 @@ export const EmailConfigModal: React.FC<Props> = ({ isOpen, onClose, user }) => 
   };
 
   const handleTriggerDigestNow = async () => {
+    const cleanTarget = (config.recipientEmail || accountEmail || '').trim();
+    if (!cleanTarget) {
+      setTestResult({
+        type: 'error',
+        message: 'Email address is mandatory! Please enter a recipient email before sending.'
+      });
+      return;
+    }
     setIsTesting(true);
     try {
       const res = await api.triggerDailyDigest();
       setTestResult({
         type: 'success',
-        message: 'Daily Financial Digest dispatched successfully!'
+        message: `Daily Financial Digest dispatched successfully to ${cleanTarget}!`
       });
       loadLogs();
     } catch (err: any) {
@@ -183,6 +246,8 @@ export const EmailConfigModal: React.FC<Props> = ({ isOpen, onClose, user }) => 
       setIsTesting(false);
     }
   };
+
+  const isEmailMissing = !config.recipientEmail?.trim();
 
   if (!isOpen) return null;
 
@@ -304,8 +369,81 @@ export const EmailConfigModal: React.FC<Props> = ({ isOpen, onClose, user }) => 
         </div>
 
         {saveSuccess && (
-          <div className="p-2 mb-3 rounded-4 bg-success bg-opacity-20 border border-success border-opacity-30 d-flex align-items-center gap-2 text-success fs-8 flex-shrink-0">
-            <Check size={16} /> Preferences saved successfully!
+          <div
+            className="p-3 mb-3 rounded-4 d-flex align-items-center justify-content-between gap-3 flex-shrink-0 shadow-lg"
+            style={{
+              background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.22) 0%, rgba(5, 150, 105, 0.28) 100%)',
+              border: '1px solid rgba(52, 211, 153, 0.65)',
+              backdropFilter: 'blur(12px)',
+              boxShadow: '0 4px 20px rgba(16, 185, 129, 0.25)'
+            }}
+          >
+            <div className="d-flex align-items-center gap-2">
+              <div
+                style={{
+                  width: '28px',
+                  height: '28px',
+                  borderRadius: '50%',
+                  background: '#10b981',
+                  color: '#ffffff',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0
+                }}
+              >
+                <Check size={16} strokeWidth={3} />
+              </div>
+              <div>
+                <span className="text-white fw-bold fs-7 d-block">Preferences Saved!</span>
+                <span className="fs-8 fw-semibold" style={{ color: '#ecfdf5' }}>
+                  Email notification settings and triggers have been updated successfully.
+                </span>
+              </div>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm btn-link text-white p-1"
+              style={{ opacity: 0.8 }}
+              onClick={() => setSaveSuccess(false)}
+              title="Dismiss"
+            >
+              <X size={18} />
+            </button>
+          </div>
+        )}
+
+        {isEmailMissing && (
+          <div
+            className="p-3 mb-3 rounded-4 d-flex align-items-center gap-3 flex-shrink-0 shadow-lg"
+            style={{
+              background: 'linear-gradient(135deg, rgba(239, 68, 68, 0.20) 0%, rgba(185, 28, 28, 0.26) 100%)',
+              border: '1px solid rgba(248, 113, 113, 0.65)',
+              backdropFilter: 'blur(12px)',
+              boxShadow: '0 4px 20px rgba(239, 68, 68, 0.22)'
+            }}
+          >
+            <div
+              style={{
+                width: '32px',
+                height: '32px',
+                borderRadius: '50%',
+                background: '#ef4444',
+                color: '#ffffff',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0
+              }}
+            >
+              <AlertCircle size={18} strokeWidth={2.5} />
+            </div>
+            <div className="flex-grow-1">
+              <div className="text-white fw-bold fs-7">Email Address is Mandatory</div>
+              <div className="fs-8 fw-semibold" style={{ color: '#fee2e2' }}>
+                FinTracker requires an email address to dispatch financial digests, debt reminders, and receipts. Please enter your email address below.
+              </div>
+            </div>
           </div>
         )}
 
@@ -316,22 +454,53 @@ export const EmailConfigModal: React.FC<Props> = ({ isOpen, onClose, user }) => 
           <form onSubmit={handleSaveConfig} className="d-flex flex-column gap-3">
             {/* Target Recipient Email Input */}
             <div className="glass-card p-3">
-              <label className="text-dim fs-8 fw-bold text-uppercase d-flex align-items-center gap-1 mb-1">
-                <Mail size={13} className="text-primary" /> Recipient Email Address
-              </label>
-              <div className="ios-input-group d-flex align-items-center">
+              <div className="d-flex justify-content-between align-items-center mb-1">
+                <label className="text-dim fs-8 fw-bold text-uppercase d-flex align-items-center gap-1 mb-0">
+                  <Mail size={13} className="text-primary" /> Recipient Email Address
+                </label>
+                {isEmailMissing ? (
+                  <span className="badge rounded-pill bg-danger px-2 py-1 fs-8 fw-bold">
+                    * Mandatory Required
+                  </span>
+                ) : (
+                  <span
+                    className="badge rounded-pill px-2 py-1 fs-8 fw-semibold"
+                    style={{
+                      background: 'rgba(16, 185, 129, 0.2)',
+                      color: '#34d399',
+                      border: '1px solid rgba(16, 185, 129, 0.35)'
+                    }}
+                  >
+                    ✓ Account Synced
+                  </span>
+                )}
+              </div>
+              <div className="ios-input-group d-flex align-items-center mt-1">
                 <input
                   type="email"
                   className="ios-input fs-7"
-                  placeholder="your.email@gmail.com"
+                  style={isEmailMissing ? { border: '1px solid #ef4444', boxShadow: '0 0 0 2px rgba(239, 68, 68, 0.25)' } : {}}
+                  placeholder="your.email@gmail.com (Mandatory)"
                   value={config.recipientEmail}
-                  onChange={e => setConfig({ ...config, recipientEmail: e.target.value })}
+                  onChange={e => {
+                    const val = e.target.value;
+                    setConfig({ ...config, recipientEmail: val });
+                    if (!testTargetEmail || testTargetEmail === config.recipientEmail) {
+                      setTestTargetEmail(val);
+                    }
+                  }}
                   required
                 />
               </div>
-              <span className="text-dim fs-8 mt-1 d-block">
-                All scheduled summaries, breach notifications, and loan receipts are sent here.
-              </span>
+              {isEmailMissing ? (
+                <span className="text-danger fs-8 mt-1 d-block fw-semibold">
+                  ⚠️ Email address is required. Automated notifications and loan alerts cannot be sent without it.
+                </span>
+              ) : (
+                <span className="text-dim fs-8 mt-1 d-block">
+                  All scheduled summaries, breach notifications, and loan receipts are sent here.
+                </span>
+              )}
             </div>
 
             {/* Trigger 1: Daily Digest */}
@@ -524,16 +693,23 @@ export const EmailConfigModal: React.FC<Props> = ({ isOpen, onClose, user }) => 
                     <input
                       type="email"
                       className="ios-input fs-8 py-1"
-                      placeholder="Recipient Email"
+                      style={!testTargetEmail?.trim() ? { border: '1px solid #ef4444', boxShadow: '0 0 0 1px #ef4444' } : {}}
+                      placeholder="Recipient Email (Mandatory)"
                       value={testTargetEmail}
                       onChange={e => setTestTargetEmail(e.target.value)}
+                      required
                     />
                   </div>
+                  {!testTargetEmail?.trim() && (
+                    <span className="text-danger fs-8 mt-1 d-block fw-semibold" style={{ fontSize: '11px' }}>
+                      * Email address is mandatory to send a test
+                    </span>
+                  )}
                 </div>
                 <div className="col-12 col-sm-5 d-flex gap-2">
                   <button
                     type="button"
-                    className="btn btn-sm btn-success fw-bold w-100 py-2 rounded-3 fs-8 d-flex align-items-center justify-content-center gap-1"
+                    className="btn btn-sm btn-success fw-bold w-100 py-2 rounded-3 fs-8 d-flex align-items-center justify-content-center gap-1 shadow-sm"
                     onClick={handleSendTest}
                     disabled={isTesting}
                   >
@@ -549,14 +725,68 @@ export const EmailConfigModal: React.FC<Props> = ({ isOpen, onClose, user }) => 
 
               {testResult && (
                 <div
-                  className={`p-2 mt-2 rounded-3 fs-8 d-flex align-items-center gap-2 ${
-                    testResult.type === 'success'
-                      ? 'bg-success bg-opacity-20 text-success border border-success border-opacity-30'
-                      : 'bg-danger bg-opacity-20 text-danger border border-danger border-opacity-30'
-                  }`}
+                  className="p-3 mt-3 rounded-3 d-flex align-items-center justify-content-between gap-3 shadow-lg"
+                  style={{
+                    background:
+                      testResult.type === 'success'
+                        ? 'linear-gradient(135deg, rgba(16, 185, 129, 0.22) 0%, rgba(5, 150, 105, 0.28) 100%)'
+                        : 'linear-gradient(135deg, rgba(239, 68, 68, 0.22) 0%, rgba(185, 28, 28, 0.28) 100%)',
+                    border:
+                      testResult.type === 'success'
+                        ? '1px solid rgba(52, 211, 153, 0.65)'
+                        : '1px solid rgba(248, 113, 113, 0.65)',
+                    backdropFilter: 'blur(12px)',
+                    boxShadow:
+                      testResult.type === 'success'
+                        ? '0 4px 20px rgba(16, 185, 129, 0.25)'
+                        : '0 4px 20px rgba(239, 68, 68, 0.25)'
+                  }}
                 >
-                  {testResult.type === 'success' ? <Check size={14} /> : <AlertCircle size={14} />}
-                  <span>{testResult.message}</span>
+                  <div className="d-flex align-items-center gap-2 flex-grow-1">
+                    <div
+                      style={{
+                        width: '28px',
+                        height: '28px',
+                        borderRadius: '50%',
+                        background: testResult.type === 'success' ? '#10b981' : '#ef4444',
+                        color: '#ffffff',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                        boxShadow:
+                          testResult.type === 'success'
+                            ? '0 2px 8px rgba(16, 185, 129, 0.5)'
+                            : '0 2px 8px rgba(239, 68, 68, 0.5)'
+                      }}
+                    >
+                      {testResult.type === 'success' ? (
+                        <Check size={16} strokeWidth={3} />
+                      ) : (
+                        <AlertCircle size={16} strokeWidth={2.5} />
+                      )}
+                    </div>
+                    <div>
+                      <div className="text-white fw-bold fs-7">
+                        {testResult.type === 'success' ? 'Notification Sent Successfully!' : 'Action Notice'}
+                      </div>
+                      <div
+                        className="fs-8 fw-semibold"
+                        style={{ color: testResult.type === 'success' ? '#ecfdf5' : '#fee2e2' }}
+                      >
+                        {testResult.message}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-link text-white p-1"
+                    style={{ opacity: 0.8 }}
+                    onClick={() => setTestResult(null)}
+                    title="Dismiss notification"
+                  >
+                    <X size={18} />
+                  </button>
                 </div>
               )}
             </div>

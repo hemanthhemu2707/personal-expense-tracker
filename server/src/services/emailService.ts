@@ -26,7 +26,7 @@ import {
 // Default configuration for initial user setup
 const DEFAULT_EMAIL_CONFIG: EmailNotificationConfig = {
   enabled: true,
-  recipientEmail: 'admin@expensetracker.local',
+  recipientEmail: 'hemanthhemu2707@gmail.com',
   dailyDigestEnabled: true,
   dailyDigestTime: '21:00',
   budgetBreachAlert: true,
@@ -41,10 +41,26 @@ const DEFAULT_EMAIL_CONFIG: EmailNotificationConfig = {
  * Retrieve user's email configuration
  */
 export async function getUserEmailConfig(userId: number = 1): Promise<EmailNotificationConfig> {
+  let accountEmail = '';
   if (isDbActive()) {
     try {
       const pool = getPool();
       if (pool) {
+        try {
+          const uRes = await pool.request()
+            .input('UserId', sql.Int, userId)
+            .query(`
+              SELECT TOP 1 Email FROM UserSettings WHERE UserId = @UserId
+              UNION ALL
+              SELECT TOP 1 Email FROM Users
+            `);
+          if (uRes.recordset.length > 0 && uRes.recordset[0].Email) {
+            accountEmail = uRes.recordset[0].Email.trim();
+          }
+        } catch (e) {
+          // ignore error fetching account email
+        }
+
         const result = await pool.request()
           .input('UserId', sql.Int, userId)
           .query(`
@@ -67,9 +83,15 @@ export async function getUserEmailConfig(userId: number = 1): Promise<EmailNotif
             WHERE UserId = @UserId
           `);
         if (result.recordset.length > 0) {
+          const row = result.recordset[0];
+          let recipientEmail = (row.recipientEmail || '').trim();
+          if (!recipientEmail || recipientEmail.includes('.local')) {
+            recipientEmail = accountEmail || 'hemanthhemu2707@gmail.com';
+          }
           return {
             ...DEFAULT_EMAIL_CONFIG,
-            ...result.recordset[0]
+            ...row,
+            recipientEmail
           };
         }
       }
@@ -82,12 +104,16 @@ export async function getUserEmailConfig(userId: number = 1): Promise<EmailNotif
   if (!fallbackStore.emailConfigs) {
     fallbackStore.emailConfigs = {};
   }
+  const fbUser = fallbackStore.users.find(u => u.id === userId);
+  const resolvedEmail = accountEmail || fbUser?.email || 'hemanthhemu2707@gmail.com';
+
   if (!fallbackStore.emailConfigs[userId]) {
-    const user = fallbackStore.users.find(u => u.id === userId);
     fallbackStore.emailConfigs[userId] = {
       ...DEFAULT_EMAIL_CONFIG,
-      recipientEmail: user?.email || 'admin@expensetracker.local'
+      recipientEmail: resolvedEmail
     };
+  } else if (!fallbackStore.emailConfigs[userId].recipientEmail || fallbackStore.emailConfigs[userId].recipientEmail.includes('.local')) {
+    fallbackStore.emailConfigs[userId].recipientEmail = resolvedEmail;
   }
   return fallbackStore.emailConfigs[userId];
 }
@@ -100,9 +126,14 @@ export async function saveUserEmailConfig(
   config: Partial<EmailNotificationConfig>
 ): Promise<EmailNotificationConfig> {
   const current = await getUserEmailConfig(userId);
+  const emailToSave = (config.recipientEmail !== undefined ? config.recipientEmail : current.recipientEmail || '').trim();
+  if (!emailToSave) {
+    throw new Error('Email address is mandatory');
+  }
   const updated: EmailNotificationConfig = {
     ...current,
-    ...config
+    ...config,
+    recipientEmail: emailToSave
   };
 
   if (isDbActive()) {
@@ -416,7 +447,14 @@ export async function triggerTestEmail(
 ): Promise<EmailLogEntry> {
   const { user, metrics, loans, expenses } = await getUserMetrics(userId);
   const config = await getUserEmailConfig(userId);
-  const recipient = targetEmail || config.recipientEmail || user.email;
+  let recipient = (targetEmail || config.recipientEmail || user.email || '').trim();
+  if (!recipient || recipient.includes('.local')) {
+    const fallbackUserEmail = fallbackStore.users.find(u => u.id === userId)?.email;
+    recipient = fallbackUserEmail || 'hemanthhemu2707@gmail.com';
+  }
+  if (!recipient) {
+    throw new Error('Email address is mandatory to send test email');
+  }
 
   let template: { subject: string; html: string };
 
