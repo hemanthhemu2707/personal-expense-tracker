@@ -27,7 +27,8 @@ import {
   ListPlus,
   Sparkles,
   Camera,
-  Smartphone
+  Smartphone,
+  ClipboardPaste
 } from 'lucide-react';
 import { api } from '../../services/api';
 import confetti from 'canvas-confetti';
@@ -737,6 +738,157 @@ export const QuickExpenseModal: React.FC<Props> = ({
                     : 'Paste text above to log'}
                 </span>
               </button>
+            </div>
+          </div>
+        ) : modalMode === 'sms' && !isEditMode ? (
+          /* SMS / UPI PARSER MODE */
+          <div className="d-flex flex-column flex-grow-1 overflow-hidden" style={{ minHeight: 0 }}>
+            <div className="overflow-y-auto pe-1 flex-grow-1 no-scrollbar" style={{ minHeight: 0 }}>
+              {/* Text Input Card */}
+              <div className="glass-card p-2.5 mb-2">
+                <div className="d-flex justify-content-between align-items-center mb-1.5">
+                  <span className="text-dim fs-8 fw-bold text-uppercase d-flex align-items-center gap-1">
+                    <Smartphone size={13} className="text-warning" /> Paste Bank SMS / UPI Alert
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-warning py-0.5 px-2 rounded-pill fs-8 fw-semibold d-flex align-items-center gap-1"
+                    onClick={async () => {
+                      try {
+                        const clip = await navigator.clipboard.readText();
+                        if (clip) {
+                          setSmsText(clip);
+                          haptics.light();
+                        }
+                      } catch {
+                        // ignore if clipboard permission denied
+                      }
+                    }}
+                    title="Paste from Device Clipboard"
+                  >
+                    <ClipboardPaste size={12} /> Paste
+                  </button>
+                </div>
+
+                <textarea
+                  className="ios-input fs-8 p-2.5 rounded-3 w-100 mono-font text-white"
+                  rows={4}
+                  placeholder={`Paste any Bank SMS or UPI alert:\n"Alert: Rs 250.00 spent on HDFC Bank Card ending 1234 on 23-Nov-26 at SWIGGY"\nor\n"Paid ₹70 to Coconut Shop via PhonePe from Canara Bank"`}
+                  value={smsText}
+                  onChange={e => setSmsText(e.target.value)}
+                  style={{ resize: 'none', background: 'rgba(0,0,0,0.35)', border: '1px solid rgba(255,255,255,0.1)' }}
+                  autoFocus
+                />
+
+                {/* Quick Sample Presets */}
+                <div className="d-flex align-items-center gap-1.5 mt-2 overflow-x-auto no-scrollbar">
+                  <span className="text-dim fs-9 flex-shrink-0">Try Sample:</span>
+                  <button
+                    type="button"
+                    className="ios-chip py-0.5 px-2 fs-9 flex-shrink-0"
+                    onClick={() => {
+                      setSmsText('Alert: Rs 180.00 debited from Canara Bank A/c ending 5678 on 23-Nov-2026 to SWIGGY. UPI Ref: 33445566.');
+                      haptics.light();
+                    }}
+                  >
+                    🍜 Swiggy ₹180
+                  </button>
+                  <button
+                    type="button"
+                    className="ios-chip py-0.5 px-2 fs-9 flex-shrink-0"
+                    onClick={() => {
+                      setSmsText('Paid Rs 70.00 to Coconut Vendor via PhonePe from HDFC Bank A/c 1234 on 23-Nov-2026');
+                      haptics.light();
+                    }}
+                  >
+                    🥥 Coconut ₹70
+                  </button>
+                  <button
+                    type="button"
+                    className="ios-chip py-0.5 px-2 fs-9 flex-shrink-0"
+                    onClick={() => {
+                      setSmsText('INR 300.00 spent on Indian Oil Petrol with SBI Card ending 9988');
+                      haptics.light();
+                    }}
+                  >
+                    ⛽ Petrol ₹300
+                  </button>
+                </div>
+              </div>
+
+              {/* Parsed Result Card */}
+              {parsedSms ? (
+                <div
+                  className="glass-card p-3 mb-2 animate-fadeIn"
+                  style={{
+                    background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(15, 23, 42, 0.7) 100%)',
+                    border: '1px solid rgba(16, 185, 129, 0.4)'
+                  }}
+                >
+                  <div className="d-flex justify-content-between align-items-center mb-2">
+                    <span className="badge-soft badge-soft-success fs-8 fw-bold d-flex align-items-center gap-1">
+                      <Check size={12} /> SMS Successfully Parsed
+                    </span>
+                    <span className="mono-font fw-bold fs-4 text-emerald">
+                      {formatINR(parsedSms.amount)}
+                    </span>
+                  </div>
+
+                  <div className="d-flex flex-column gap-1.5 fs-8">
+                    <div className="d-flex justify-content-between align-items-center">
+                      <span className="text-dim">Description / Payee:</span>
+                      <strong className="text-white text-truncate" style={{ maxWidth: '60%' }}>
+                        {parsedSms.description}
+                      </strong>
+                    </div>
+                    <div className="d-flex justify-content-between align-items-center">
+                      <span className="text-dim">Detected Category:</span>
+                      <span className="badge-soft badge-soft-primary fs-8">
+                        {parsedSms.categoryIcon} {parsedSms.categoryName}
+                      </span>
+                    </div>
+                    <div className="d-flex justify-content-between align-items-center">
+                      <span className="text-dim">Bank Account:</span>
+                      <strong className="text-info">{parsedSms.bankName || 'Primary Account'}</strong>
+                    </div>
+                    <div className="d-flex justify-content-between align-items-center">
+                      <span className="text-dim">Expense Date:</span>
+                      <span className="mono-font text-light">{formatDateIndian(parsedSms.date)}</span>
+                    </div>
+                  </div>
+
+                  <div className="d-flex gap-2 mt-3 pt-2 border-top border-white border-opacity-10">
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-light rounded-3 py-1.5 px-2 flex-fill fs-8 fw-semibold d-flex align-items-center justify-content-center gap-1"
+                      onClick={handleSmsTransferToSingle}
+                    >
+                      <Pencil size={12} />
+                      <span>Edit in Form</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-success rounded-3 py-1.5 px-3 flex-fill fs-8 fw-bold d-flex align-items-center justify-content-center gap-1 shadow-sm"
+                      onClick={handleSmsSubmit}
+                      disabled={isSubmitting}
+                      style={{ background: 'linear-gradient(135deg, #30d158 0%, #249d42 100%)', border: 'none' }}
+                    >
+                      <Check size={14} />
+                      <span>{isSubmitting ? 'Logging...' : `Log Expense (${formatINR(parsedSms.amount)})`}</span>
+                    </button>
+                  </div>
+                </div>
+              ) : smsText.trim() ? (
+                <div className="p-3 rounded-3 bg-danger bg-opacity-10 border border-danger border-opacity-20 text-danger fs-8 text-center mb-2">
+                  <AlertTriangle size={16} className="mb-1 d-block mx-auto text-danger" />
+                  Could not identify expense amount from this text. Ensure it contains "Rs. XXX", "₹XXX" or "INR XXX".
+                </div>
+              ) : (
+                <div className="p-3 rounded-3 text-center text-dim fs-8 border border-white border-opacity-10" style={{ background: 'rgba(255,255,255,0.02)' }}>
+                  <Sparkles size={16} className="text-warning mb-1 d-block mx-auto" />
+                  Copy an SMS or UPI payment notification from your bank and paste it above or tap "Paste". Amount, vendor, category & bank account will be automatically recognized!
+                </div>
+              )}
             </div>
           </div>
         ) : (
