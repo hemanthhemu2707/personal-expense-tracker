@@ -623,7 +623,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
           border: '1px solid rgba(255, 255, 255, 0.08)'
         }}
       >
-        <div className="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3 mb-3">
+        <div className="d-flex flex-column gap-2.5 mb-3">
           <div>
             <div className="d-flex align-items-center gap-2 mb-1">
               <span className="badge-soft badge-soft-success fs-9 px-2.5 py-1 text-uppercase fw-bold letter-spacing-1">
@@ -633,7 +633,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
                 {txCount} records
               </span>
             </div>
-            <h4 className="text-white fw-bold mb-0">Financial Ledger & Outflow Insights</h4>
+            <h5 className="text-white fw-bold mb-0">Financial Ledger & Outflow Insights</h5>
             <div className="text-dim fs-8 mt-1">
               Deep analytical breakdown of categorized spending, transaction velocity & payment channels.
             </div>
@@ -705,103 +705,103 @@ export const TransactionHistoryView: React.FC<Props> = ({
           </div>
         </div>
 
-        {/* Dynamic Salary Runway & Weekly Budget Strip */}
+        {/* Dynamic Salary Runway & Weekly Budget Strip (Clean Mobile Alignment) */}
         {metrics && (
           <div
-            className="p-2.5 rounded-3 mb-2 d-flex flex-wrap align-items-center justify-content-between gap-2"
+            className="p-2.5 rounded-3 mb-2"
             style={{
               background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.14) 0%, rgba(15, 23, 42, 0.6) 100%)',
               border: '1px solid rgba(14, 165, 233, 0.25)'
             }}
           >
-            <div className="d-flex align-items-center gap-2 flex-wrap">
+            <div className="d-flex align-items-center justify-content-between gap-1 mb-1.5 flex-wrap">
               <span className="badge-soft badge-soft-info fs-8 mono-font fw-bold d-flex align-items-center gap-1">
-                <Compass size={12} /> Safe Daily Spend: {formatINR(metrics.dailySalaryRunway || 0)} / day
+                <Compass size={12} /> Safe Daily: {formatINR(metrics.dailySalaryRunway || 0)}/d
               </span>
-              <span className="text-light fs-8">
-                ({formatINR(metrics.remainingThisMonth)} pool ÷ {metrics.salaryCycle?.remainingDaysToSalary || 9} days to next salary)
+              <span className="text-light fs-9 text-nowrap">
+                {formatINR(metrics.remainingThisMonth)} pool • {metrics.salaryCycle?.remainingDaysToSalary || 9}d left
               </span>
             </div>
-            <div className="d-flex align-items-center gap-2 flex-wrap">
+            <div className="d-flex align-items-center justify-content-between gap-1 flex-wrap pt-1.5 border-top border-white border-opacity-10">
               <span className="badge-soft badge-soft-primary fs-8 mono-font">
-                Weekly Target: {formatINR(metrics.weeklyTargetFixed || 4900)}
+                Week Cap: {formatINR(metrics.weeklyTargetFixed || 4900)}
               </span>
-              <span className="text-dim fs-8">
-                Spent: <span className="mono-font text-white fw-bold">{formatINR(metrics.spentThisWeek)}</span> • Max Can Spend:{' '}
-                <span className="mono-font text-emerald fw-bold">
+              <span className="text-dim fs-9 text-nowrap">
+                Spent: <strong className="text-white">{formatINR(metrics.spentThisWeek)}</strong> • Max:{' '}
+                <strong className="text-emerald">
                   {formatINR(metrics.maxCanSpendThisWeek ?? Math.max(0, (metrics.weeklyTargetFixed || 4900) - metrics.spentThisWeek))}
-                </span>
+                </strong>
               </span>
             </div>
           </div>
         )}
 
-        {/* 2. DYNAMIC ANALYTICAL KPI METRIC TILES */}
+        {/* 2. DYNAMIC ANALYTICAL KPI METRIC TILES (Clean 2x2 Bento Grid) */}
         <div className="row g-2 pt-2 border-top border-white border-opacity-10">
           {/* Tile 1: Total Outflow */}
-          <div className="col-6 col-lg-3">
+          <div className="col-6">
             <div
-              className="p-3 rounded-3 h-100 position-relative overflow-hidden"
+              className="p-2.5 rounded-3 h-100 position-relative overflow-hidden"
               style={{
                 background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(5, 150, 105, 0.04) 100%)',
                 border: '1px solid rgba(16, 185, 129, 0.25)'
               }}
             >
               <div className="d-flex align-items-center justify-content-between text-emerald fs-8 fw-semibold mb-1">
-                <span>Total Outflow</span>
-                <Sparkles size={14} />
+                <span className="text-nowrap">Total Outflow</span>
+                <Sparkles size={13} className="flex-shrink-0" />
               </div>
-              <div className="mono-font fw-bold fs-5 text-white">
+              <div className="mono-font fw-bold fs-6 text-white text-nowrap">
                 {formatINR(totalFilteredAmount)}
               </div>
-              <div className="fs-9 text-dim mt-1">
-                Across {txCount} logged transactions
+              <div className="fs-9 text-dim mt-1 text-truncate">
+                {txCount} txns logged
               </div>
             </div>
           </div>
 
           {/* Tile 2: Spending Velocity / Avg Daily */}
-          <div className="col-6 col-lg-3">
+          <div className="col-6">
             <div
-              className="p-3 rounded-3 h-100 position-relative overflow-hidden"
+              className="p-2.5 rounded-3 h-100 position-relative overflow-hidden"
               style={{
                 background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.12) 0%, rgba(2, 132, 199, 0.04) 100%)',
                 border: '1px solid rgba(56, 189, 248, 0.25)'
               }}
             >
               <div className="d-flex align-items-center justify-content-between text-info fs-8 fw-semibold mb-1">
-                <span>Velocity / Day</span>
-                <Clock size={14} />
+                <span className="text-nowrap">Velocity / Day</span>
+                <Clock size={13} className="flex-shrink-0" />
               </div>
-              <div className="mono-font fw-bold fs-5 text-white">
+              <div className="mono-font fw-bold fs-6 text-white text-nowrap">
                 {formatINR(avgDailySpend)}
               </div>
-              <div className="fs-9 text-dim mt-1">
-                Avg: {formatINR(avgTicket)} / txn ({activeDaysCount} active days)
+              <div className="fs-9 text-dim mt-1 text-truncate">
+                Avg {formatINR(avgTicket)}/txn
               </div>
             </div>
           </div>
 
           {/* Tile 3: Top Category Driver */}
-          <div className="col-6 col-lg-3">
+          <div className="col-6">
             <div
-              className="p-3 rounded-3 h-100 position-relative overflow-hidden"
+              className="p-2.5 rounded-3 h-100 position-relative overflow-hidden"
               style={{
                 background: 'linear-gradient(135deg, rgba(129, 140, 248, 0.12) 0%, rgba(99, 102, 241, 0.04) 100%)',
                 border: '1px solid rgba(129, 140, 248, 0.25)'
               }}
             >
               <div className="d-flex align-items-center justify-content-between text-indigo fs-8 fw-semibold mb-1">
-                <span>Top Category Driver</span>
-                <Tag size={14} />
+                <span className="text-nowrap">Top Category</span>
+                <Tag size={13} className="flex-shrink-0" />
               </div>
               {topCategory ? (
                 <>
-                  <div className="mono-font fw-bold fs-5 text-white text-truncate">
+                  <div className="mono-font fw-bold fs-6 text-white text-truncate">
                     {topCategory.icon} {topCategory.name}
                   </div>
-                  <div className="fs-9 text-dim mt-1">
-                    {formatINR(topCategory.amount)} ({topCategory.percentage}% of outflow)
+                  <div className="fs-9 text-dim mt-1 text-nowrap">
+                    {formatINR(topCategory.amount)} ({topCategory.percentage}%)
                   </div>
                 </>
               ) : (
@@ -811,25 +811,25 @@ export const TransactionHistoryView: React.FC<Props> = ({
           </div>
 
           {/* Tile 4: Dominant Account / Peak Ticket */}
-          <div className="col-6 col-lg-3">
+          <div className="col-6">
             <div
-              className="p-3 rounded-3 h-100 position-relative overflow-hidden"
+              className="p-2.5 rounded-3 h-100 position-relative overflow-hidden"
               style={{
                 background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.12) 0%, rgba(217, 119, 6, 0.04) 100%)',
                 border: '1px solid rgba(245, 158, 11, 0.25)'
               }}
             >
               <div className="d-flex align-items-center justify-content-between text-warning fs-8 fw-semibold mb-1">
-                <span>Peak Transaction</span>
-                <Zap size={14} />
+                <span className="text-nowrap">Peak Spend</span>
+                <Zap size={13} className="flex-shrink-0" />
               </div>
               {maxExpense ? (
                 <>
-                  <div className="mono-font fw-bold fs-5 text-white">
+                  <div className="mono-font fw-bold fs-6 text-white text-nowrap">
                     {formatINR(maxExpense.amount)}
                   </div>
                   <div className="fs-9 text-dim mt-1 text-truncate">
-                    {maxExpense.categoryIcon || '📦'} {maxExpense.description || maxExpense.categoryName} ({formatDateIndian(maxExpense.expenseDate)})
+                    {maxExpense.categoryIcon || '📦'} {maxExpense.description || maxExpense.categoryName}
                   </div>
                 </>
               ) : (

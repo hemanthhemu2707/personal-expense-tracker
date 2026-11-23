@@ -1112,14 +1112,14 @@ body {
   }
 }
 
-/* Prevent any horizontal overflow or text blowouts */
-.glass-card,
-.card,
-.vibe-banner,
-.app-content-body {
-  max-width: 100% !important;
-  word-break: break-word;
-  overflow-wrap: anywhere;
+/* Typography & Strict Zero-Word-Splitting Rules */
+.mono-font,
+.tabular-nums,
+.badge-soft {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap !important;
+  word-break: keep-all !important;
+  overflow-wrap: normal !important;
 }
 
 .text-truncate-safe {
@@ -1140,6 +1140,29 @@ body {
   display: block !important;
 }
 
+/* 2-Column Bento Grid inside phone shell (prevents 4-column squishing) */
+.app-mobile-shell .col-lg-3,
+.app-mobile-shell .col-md-3,
+.app-mobile-shell .col-xl-3 {
+  width: 50% !important;
+  flex: 0 0 50% !important;
+  max-width: 50% !important;
+}
+
+.app-mobile-shell .col-lg-4,
+.app-mobile-shell .col-md-4 {
+  width: 100% !important;
+  flex: 0 0 100% !important;
+  max-width: 100% !important;
+}
+
+/* Clean minimal navbar in mobile shell (hide overflowing desktop shortcut pills & buttons) */
+.app-mobile-shell .ios-navbar .btn-outline-secondary:not(.rounded-circle),
+.app-mobile-shell .ios-navbar .btn-outline-light,
+.app-mobile-shell .ios-navbar .btn-success {
+  display: none !important;
+}
+
 /* Mobile-First Screen Boundaries (Zero Spill on 320px - 428px Devices) */
 @media (max-width: 576px) {
   /* Prevent horizontal blowout */
@@ -1157,11 +1180,11 @@ body {
     padding: 12px 14px !important;
   }
 
-  /* Responsive badges that wrap cleanly if needed */
+  /* Responsive badges that wrap cleanly without splitting words */
   .badge-soft {
     white-space: normal;
     text-align: left;
-    word-break: break-word;
+    word-break: normal;
     font-size: 10px;
     line-height: 1.25;
     padding: 3px 7px;
