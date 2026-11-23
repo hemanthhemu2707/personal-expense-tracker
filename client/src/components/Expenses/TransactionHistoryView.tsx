@@ -4,6 +4,7 @@ import {
   ExpenseCategory,
   PaymentMethod,
   BankAccount,
+  TargetMetrics,
   formatINR,
   formatDateIndian
 } from '@expense-tracker/shared';
@@ -20,7 +21,7 @@ import {
   Tooltip,
   Legend
 } from 'chart.js';
-import { Bar, Doughnut } from 'react-chartjs-2';
+import { Bar, Doughnut, Line } from 'react-chartjs-2';
 import {
   Search,
   Filter,
@@ -47,7 +48,8 @@ import {
   ListFilter,
   Eye,
   SlidersHorizontal,
-  RotateCcw
+  RotateCcw,
+  Compass
 } from 'lucide-react';
 import { exportToCSV, exportToExcel, exportToPDF } from '../../services/exportService';
 
@@ -68,6 +70,7 @@ interface Props {
   categories: ExpenseCategory[];
   paymentMethods: PaymentMethod[];
   bankAccounts?: BankAccount[];
+  metrics?: TargetMetrics;
   onDelete: (id: number) => Promise<void>;
   onEdit?: (expense: Expense) => void;
   onRefresh: () => void;
@@ -91,6 +94,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
   categories,
   paymentMethods,
   bankAccounts = [],
+  metrics,
   onDelete,
   onEdit,
   onRefresh
@@ -422,6 +426,193 @@ export const TransactionHistoryView: React.FC<Props> = ({
     }
   };
 
+  // Chart 3: Cumulative Outflow Curve vs Linear Budget Benchmark
+  const cumulativeCurveData = useMemo(() => {
+    let running = 0;
+    const dailyTargetCap = metrics?.dailyTarget || 700;
+    return chronologicalDailyData.map((d, i) => {
+      running += Number(d.amount);
+      return {
+        date: d.date,
+        actual: running,
+        benchmark: (i + 1) * dailyTargetCap
+      };
+    });
+  }, [chronologicalDailyData, metrics?.dailyTarget]);
+
+  const cumulativeChartData = {
+    labels: cumulativeCurveData.map(c => {
+      const parts = c.date.split('-');
+      if (parts.length === 3) {
+        const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const mIdx = parseInt(parts[1], 10) - 1;
+        return `${parseInt(parts[2], 10)} ${monthNames[mIdx] || ''}`;
+      }
+      return c.date;
+    }),
+    datasets: [
+      {
+        type: 'line' as const,
+        label: 'Actual Cumulative Outflow (₹)',
+        data: cumulativeCurveData.map(c => c.actual),
+        borderColor: '#10b981',
+        backgroundColor: 'rgba(16, 185, 129, 0.12)',
+        fill: true,
+        tension: 0.3,
+        borderWidth: 2.5,
+        pointRadius: 3,
+        pointBackgroundColor: '#10b981'
+      },
+      {
+        type: 'line' as const,
+        label: 'Ideal Budget Benchmark (₹)',
+        data: cumulativeCurveData.map(c => c.benchmark),
+        borderColor: '#f59e0b',
+        borderDash: [5, 5],
+        borderWidth: 2,
+        pointRadius: 0,
+        fill: false
+      }
+    ]
+  };
+
+  const cumulativeChartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        labels: { color: '#94a3b8', font: { size: 10 } }
+      },
+      tooltip: {
+        backgroundColor: 'rgba(15, 23, 42, 0.95)',
+        callbacks: {
+          label: (ctx: any) => `${ctx.dataset.label}: ₹${Number(ctx.raw).toLocaleString('en-IN')}`
+        }
+      }
+    },
+    scales: {
+      x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 10 } } },
+      y: {
+        grid: { color: 'rgba(255, 255, 255, 0.05)' },
+        ticks: {
+          color: '#94a3b8',
+          font: { size: 10 },
+          callback: (v: any) => `₹${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`
+        }
+      }
+    }
+  };
+
+  // Chart 4: Day-of-Week Velocity Distribution
+  const dayOfWeekData = useMemo(() => {
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const totals = [0, 0, 0, 0, 0, 0, 0];
+    const counts = [0, 0, 0, 0, 0, 0, 0];
+    filteredExpenses.forEach(e => {
+      const d = new Date(e.expenseDate);
+      const dayIdx = (d.getDay() + 6) % 7;
+      totals[dayIdx] += Number(e.amount);
+      counts[dayIdx] += 1;
+    });
+    return days.map((day, idx) => ({
+      day,
+      amount: Math.round(totals[idx] * 100) / 100,
+      count: counts[idx]
+    }));
+  }, [filteredExpenses]);
+
+  const dowChartData = {
+    labels: dayOfWeekData.map(d => d.day),
+    datasets: [
+      {
+        label: 'Weekday Outflow (₹)',
+        data: dayOfWeekData.map(d => d.amount),
+        backgroundColor: 'rgba(56, 189, 248, 0.75)',
+        hoverBackgroundColor: '#38bdf8',
+        borderRadius: 6
+      }
+    ]
+  };
+
+  const dowChartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: 'rgba(15, 23, 42, 0.95)',
+        callbacks: {
+          label: (ctx: any) => `Spent: ₹${Number(ctx.raw).toLocaleString('en-IN')}`
+        }
+      }
+    },
+    scales: {
+      x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 10 } } },
+      y: {
+        grid: { color: 'rgba(255, 255, 255, 0.05)' },
+        ticks: {
+          color: '#94a3b8',
+          font: { size: 10 },
+          callback: (v: any) => `₹${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`
+        }
+      }
+    }
+  };
+
+  // Chart 5: Weekly Cycle Performance Bar Chart
+  const weeklyBuckets = metrics?.weeklyCycleBuckets || [];
+  const weeklyBucketsChartData = {
+    labels: weeklyBuckets.map(b => `Wk ${b.weekNumber}`),
+    datasets: [
+      {
+        label: 'Actual Spent (₹)',
+        data: weeklyBuckets.map(b => b.spentAmount),
+        backgroundColor: weeklyBuckets.map(b =>
+          b.spentAmount > b.targetAmount ? 'rgba(239, 68, 68, 0.8)' : 'rgba(16, 185, 129, 0.8)'
+        ),
+        borderRadius: 6
+      },
+      {
+        type: 'line' as const,
+        label: 'Weekly Target Cap (₹)',
+        data: weeklyBuckets.map(b => b.targetAmount),
+        borderColor: '#f59e0b',
+        borderDash: [5, 5],
+        borderWidth: 2,
+        pointRadius: 4,
+        pointBackgroundColor: '#f59e0b',
+        fill: false
+      }
+    ]
+  };
+
+  const weeklyBucketsChartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        labels: { color: '#94a3b8', font: { size: 10 } }
+      },
+      tooltip: {
+        backgroundColor: 'rgba(15, 23, 42, 0.95)',
+        callbacks: {
+          label: (ctx: any) => `${ctx.dataset.label}: ₹${Number(ctx.raw).toLocaleString('en-IN')}`
+        }
+      }
+    },
+    scales: {
+      x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 10 } } },
+      y: {
+        grid: { color: 'rgba(255, 255, 255, 0.05)' },
+        ticks: {
+          color: '#94a3b8',
+          font: { size: 10 },
+          callback: (v: any) => `₹${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`
+        }
+      }
+    }
+  };
+
   return (
     <div className="d-flex flex-column gap-3 mb-4">
       {/* 1. TOP ANALYTICAL HERO HEADER */}
@@ -513,6 +704,37 @@ export const TransactionHistoryView: React.FC<Props> = ({
             </div>
           </div>
         </div>
+
+        {/* Dynamic Salary Runway & Weekly Budget Strip */}
+        {metrics && (
+          <div
+            className="p-2.5 rounded-3 mb-2 d-flex flex-wrap align-items-center justify-content-between gap-2"
+            style={{
+              background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.14) 0%, rgba(15, 23, 42, 0.6) 100%)',
+              border: '1px solid rgba(14, 165, 233, 0.25)'
+            }}
+          >
+            <div className="d-flex align-items-center gap-2 flex-wrap">
+              <span className="badge-soft badge-soft-info fs-8 mono-font fw-bold d-flex align-items-center gap-1">
+                <Compass size={12} /> Safe Daily Spend: {formatINR(metrics.dailySalaryRunway || 0)} / day
+              </span>
+              <span className="text-light fs-8">
+                ({formatINR(metrics.remainingThisMonth)} pool ÷ {metrics.salaryCycle?.remainingDaysToSalary || 9} days to next salary)
+              </span>
+            </div>
+            <div className="d-flex align-items-center gap-2 flex-wrap">
+              <span className="badge-soft badge-soft-primary fs-8 mono-font">
+                Weekly Target: {formatINR(metrics.weeklyTargetFixed || 4900)}
+              </span>
+              <span className="text-dim fs-8">
+                Spent: <span className="mono-font text-white fw-bold">{formatINR(metrics.spentThisWeek)}</span> • Max Can Spend:{' '}
+                <span className="mono-font text-emerald fw-bold">
+                  {formatINR(metrics.maxCanSpendThisWeek ?? Math.max(0, (metrics.weeklyTargetFixed || 4900) - metrics.spentThisWeek))}
+                </span>
+              </span>
+            </div>
+          </div>
+        )}
 
         {/* 2. DYNAMIC ANALYTICAL KPI METRIC TILES */}
         <div className="row g-2 pt-2 border-top border-white border-opacity-10">
@@ -899,6 +1121,102 @@ export const TransactionHistoryView: React.FC<Props> = ({
               )}
             </div>
           </div>
+
+          {/* Chart 3: Weekly Cycle Performance Bar Chart */}
+          {weeklyBuckets.length > 0 && (
+            <div className={viewMode === 'charts' ? 'col-12 col-lg-6' : 'col-12 col-lg-6'}>
+              <div
+                className="glass-card p-3 p-md-4 rounded-4 h-100"
+                style={{
+                  background: 'rgba(15, 23, 42, 0.75)',
+                  border: '1px solid rgba(255, 255, 255, 0.08)'
+                }}
+              >
+                <div className="d-flex align-items-center justify-content-between mb-3">
+                  <div className="d-flex align-items-center gap-2">
+                    <div
+                      className="rounded-3 d-flex align-items-center justify-content-center"
+                      style={{ width: '32px', height: '32px', background: 'rgba(14, 165, 233, 0.15)', color: '#38bdf8' }}
+                    >
+                      <BarChart3 size={16} />
+                    </div>
+                    <div>
+                      <h6 className="text-white fw-bold mb-0">Weekly Spend vs Target (700 × 7)</h6>
+                      <span className="text-dim fs-9">Cycle weekly buckets vs ₹{metrics?.weeklyTargetFixed || 4900}/wk cap</span>
+                    </div>
+                  </div>
+                  <span className="badge-soft badge-soft-info fs-9">
+                    {weeklyBuckets.length} Weeks in Cycle
+                  </span>
+                </div>
+                <div style={{ height: '200px' }}>
+                  <Bar data={weeklyBucketsChartData as any} options={weeklyBucketsChartOptions as any} />
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Chart 4: Day-of-Week Velocity Distribution */}
+          <div className={viewMode === 'charts' ? (weeklyBuckets.length > 0 ? 'col-12 col-lg-6' : 'col-12') : (weeklyBuckets.length > 0 ? 'col-12 col-lg-6' : 'col-12')}>
+            <div
+              className="glass-card p-3 p-md-4 rounded-4 h-100"
+              style={{
+                background: 'rgba(15, 23, 42, 0.75)',
+                border: '1px solid rgba(255, 255, 255, 0.08)'
+              }}
+            >
+              <div className="d-flex align-items-center justify-content-between mb-3">
+                <div className="d-flex align-items-center gap-2">
+                  <div
+                    className="rounded-3 d-flex align-items-center justify-content-center"
+                    style={{ width: '32px', height: '32px', background: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8' }}
+                  >
+                    <Clock size={16} />
+                  </div>
+                  <div>
+                    <h6 className="text-white fw-bold mb-0">Day-of-Week Spend Velocity</h6>
+                    <span className="text-dim fs-9">Aggregated outflow across Monday to Sunday</span>
+                  </div>
+                </div>
+                <span className="badge-soft badge-soft-info fs-9">7 Days Distribution</span>
+              </div>
+              <div style={{ height: '200px' }}>
+                <Bar data={dowChartData as any} options={dowChartOptions as any} />
+              </div>
+            </div>
+          </div>
+
+          {/* Chart 5: Cumulative Outflow Curve vs Linear Budget Benchmark */}
+          {chronologicalDailyData.length > 1 && (
+            <div className="col-12">
+              <div
+                className="glass-card p-3 p-md-4 rounded-4"
+                style={{
+                  background: 'rgba(15, 23, 42, 0.75)',
+                  border: '1px solid rgba(255, 255, 255, 0.08)'
+                }}
+              >
+                <div className="d-flex align-items-center justify-content-between mb-3">
+                  <div className="d-flex align-items-center gap-2">
+                    <div
+                      className="rounded-3 d-flex align-items-center justify-content-center"
+                      style={{ width: '32px', height: '32px', background: 'rgba(16, 185, 129, 0.15)', color: '#10b981' }}
+                    >
+                      <TrendingUp size={16} />
+                    </div>
+                    <div>
+                      <h6 className="text-white fw-bold mb-0">Cumulative Spending Trajectory vs Linear Benchmark</h6>
+                      <span className="text-dim fs-9">Cumulative outflow pacing curve vs linear budget cap pace</span>
+                    </div>
+                  </div>
+                  <span className="badge-soft badge-soft-success fs-9">Budget Trajectory</span>
+                </div>
+                <div style={{ height: '220px' }}>
+                  <Line data={cumulativeChartData as any} options={cumulativeChartOptions as any} />
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Payment Method & Bank Distribution Strip */}
           <div className="col-12">

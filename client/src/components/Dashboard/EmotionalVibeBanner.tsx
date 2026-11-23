@@ -99,6 +99,14 @@ export const EmotionalVibeBanner: React.FC<Props> = ({ metrics }) => {
             <p className="mb-0 text-light fw-medium fs-6" style={{ lineHeight: '1.45' }}>
               {vibe.subtitle}
             </p>
+            <div className="d-flex align-items-center gap-2 mt-2 flex-wrap">
+              <span className="badge-soft badge-soft-info fs-8 mono-font">
+                Safe Runway: {formatINR(metrics.dailySalaryRunway || 0)}/day ({metrics.salaryCycle?.remainingDaysToSalary || 0}d to salary)
+              </span>
+              <span className="badge-soft badge-soft-primary fs-8 mono-font">
+                Week Target: {formatINR(metrics.weeklyTargetFixed || metrics.weeklyTarget || 4900)} (Max Can Spend: {formatINR(metrics.maxCanSpendThisWeek ?? 0)})
+              </span>
+            </div>
           </div>
         </div>
 

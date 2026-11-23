@@ -191,6 +191,32 @@ export interface SalaryCycleInfo {
   totalDaysInCycle: number;
 }
 
+export interface WeeklyCycleBucket {
+  weekNumber: number;
+  label: string;
+  startDateStr: string;
+  endDateStr: string;
+  daysCount: number;
+  targetAmount: number;
+  spentAmount: number;
+  remainingAmount: number;
+  maxCanSpend: number;
+  status: 'UNDER' | 'OVER' | 'UPCOMING' | 'CURRENT';
+}
+
+export interface FutureMonthForecast {
+  monthIndex: number;
+  monthKey: string;
+  monthLabel: string;
+  projectedInflow: number;
+  fixedCommitments: number;
+  variableBudget: number;
+  targetSavings: number;
+  projectedSurplus: number;
+  projectedCumulativeSurplus: number;
+  projectedClosingLiquidCash: number;
+}
+
 export interface TargetMetrics {
   monthlyIncome: number;
   totalDebtOutstanding: number;
@@ -199,7 +225,7 @@ export interface TargetMetrics {
   targetSavings: number;
   safeVariablePool: number; // Income - EMIs - Savings
   monthlyTarget: number;
-  weeklyTarget: number; // Monthly / 4
+  weeklyTarget: number; // 7 * dailyTarget (e.g. 700 * 7 = 4,900)
   dailyTarget: number; // Remaining Monthly / Remaining Days to Salary, or customDailyTarget
   dailyBudgetMode: 'dynamic' | 'custom';
   customDailyTarget: number;
@@ -214,6 +240,13 @@ export interface TargetMetrics {
   remainingToday: number;
   remainingThisWeek: number;
   remainingThisMonth: number;
+
+  dailySalaryRunway: number; // e.g. 3635 / 9 = 403.89
+  liquidDailyRunway: number; // e.g. liquidCash / 9
+  weeklyTargetFixed: number; // 7 * dailyTarget (e.g. 4,900)
+  maxCanSpendThisWeek: number; // Math.max(0, weeklyTarget - spentThisWeek)
+  weeklyCycleBuckets: WeeklyCycleBucket[];
+  futureMonthForecast: FutureMonthForecast[];
   
   dailyBurnRatio: number; // spentToday / dailyTarget
   daysInMonth: number;

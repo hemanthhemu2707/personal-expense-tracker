@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { TargetMetrics, BankAccount, formatINR, formatDateIndian } from '@expense-tracker/shared';
+import { TargetMetrics, BankAccount, formatINR, formatDateIndian, WeeklyCycleBucket } from '@expense-tracker/shared';
 import {
   Wallet,
   Landmark,
@@ -19,7 +19,10 @@ import {
   Sparkles,
   ArrowDownLeft,
   ArrowLeftRight,
-  Plus
+  Plus,
+  ChevronDown,
+  ChevronUp,
+  BarChart3
 } from 'lucide-react';
 
 interface Props {
@@ -52,6 +55,7 @@ export const MetricsGrid: React.FC<Props> = ({
   const [isEditingIncome, setIsEditingIncome] = useState(false);
   const [tempIncome, setTempIncome] = useState(metrics.monthlyIncome.toString());
   const [isSaving, setIsSaving] = useState(false);
+  const [showWeeklySplit, setShowWeeklySplit] = useState(false);
 
   const handleSaveIncome = async () => {
     const val = parseFloat(tempIncome);
@@ -457,6 +461,124 @@ export const MetricsGrid: React.FC<Props> = ({
         </div>
       </div>
 
+      {/* Dynamic Salary Runway Banner */}
+      <div
+        className="glass-card p-3 mb-3 rounded-4"
+        style={{
+          background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.12) 0%, rgba(15, 23, 42, 0.75) 100%)',
+          border: '1px solid rgba(14, 165, 233, 0.25)'
+        }}
+      >
+        <div className="d-flex flex-column flex-md-row align-items-start align-items-md-center justify-content-between gap-2.5">
+          <div className="d-flex align-items-center gap-2.5">
+            <div
+              className="rounded-3 d-flex align-items-center justify-content-center text-info flex-shrink-0"
+              style={{ width: '36px', height: '36px', background: 'rgba(14, 165, 233, 0.18)' }}
+            >
+              <Compass size={18} />
+            </div>
+            <div>
+              <div className="d-flex align-items-center gap-2 flex-wrap">
+                <span className="text-white fw-bold fs-7">Safe Daily Spend Runway:</span>
+                <span className="mono-font fw-bold fs-6 text-emerald">
+                  {formatINR(metrics.dailySalaryRunway || 0)} / day
+                </span>
+                <span className="badge-soft badge-soft-info fs-8 mono-font">
+                  {formatINR(metrics.remainingThisMonth)} ÷ {remainingDaysToSalary} days left
+                </span>
+              </div>
+              <div className="text-dim fs-8 mt-0.5">
+                Maximum safe daily outflow until next salary day • Liquid cash runway:{' '}
+                <span className="text-white mono-font fw-semibold">
+                  {formatINR(metrics.liquidDailyRunway || 0)}/day
+                </span>{' '}
+                ({formatINR(totalLiquid)} in bank)
+              </div>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            className="btn btn-sm btn-outline-info rounded-4 px-3 py-1.5 fs-8 fw-semibold d-flex align-items-center gap-1.5 text-nowrap align-self-end align-self-md-center"
+            onClick={() => setShowWeeklySplit(!showWeeklySplit)}
+          >
+            <BarChart3 size={13} />
+            <span>Weekly Split</span>
+            {showWeeklySplit ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
+          </button>
+        </div>
+
+        {/* Collapsible Weekly Cycle Breakdown */}
+        {showWeeklySplit && metrics.weeklyCycleBuckets && metrics.weeklyCycleBuckets.length > 0 && (
+          <div className="mt-3 pt-3 border-top border-white border-opacity-10">
+            <div className="d-flex align-items-center justify-content-between mb-2">
+              <span className="text-white fw-bold fs-8 text-uppercase letter-spacing-1">
+                Salary Cycle Weekly Breakdown (Target: {formatINR(metrics.weeklyTargetFixed || metrics.weeklyTarget)} / week)
+              </span>
+              <span className="text-dim fs-9">700 × 7 = ₹4,900/wk base</span>
+            </div>
+            <div className="row g-2">
+              {metrics.weeklyCycleBuckets.map(b => (
+                <div key={b.weekNumber} className="col-12 col-md-6 col-xl">
+                  <div
+                    className="p-2.5 rounded-3 h-100"
+                    style={{
+                      background: b.status === 'CURRENT'
+                        ? 'rgba(14, 165, 233, 0.15)'
+                        : b.status === 'OVER'
+                        ? 'rgba(239, 68, 68, 0.12)'
+                        : 'rgba(255, 255, 255, 0.04)',
+                      border: b.status === 'CURRENT'
+                        ? '1px solid rgba(14, 165, 233, 0.4)'
+                        : b.status === 'OVER'
+                        ? '1px solid rgba(239, 68, 68, 0.3)'
+                        : '1px solid rgba(255, 255, 255, 0.08)'
+                    }}
+                  >
+                    <div className="d-flex align-items-center justify-content-between mb-1">
+                      <span className="text-white fw-bold fs-8">{b.label}</span>
+                      <span
+                        className={`badge-soft ${
+                          b.status === 'CURRENT'
+                            ? 'badge-soft-info'
+                            : b.status === 'OVER'
+                            ? 'badge-soft-danger'
+                            : b.status === 'UNDER'
+                            ? 'badge-soft-success'
+                            : 'badge-soft-light text-dim'
+                        } fs-9 py-0 px-1.5`}
+                      >
+                        {b.status}
+                      </span>
+                    </div>
+                    <div className="d-flex justify-content-between align-items-baseline fs-9 text-dim">
+                      <span>Target: {formatINR(b.targetAmount)}</span>
+                      <span>Spent: <span className="mono-font fw-bold text-white">{formatINR(b.spentAmount)}</span></span>
+                    </div>
+                    <div className="progress mt-1.5 mb-1" style={{ height: '4px', background: 'rgba(255,255,255,0.06)' }}>
+                      <div
+                        className={`progress-bar rounded-pill ${
+                          b.spentAmount > b.targetAmount ? 'bg-danger' : 'bg-emerald'
+                        }`}
+                        style={{
+                          width: `${Math.min(100, b.targetAmount > 0 ? (b.spentAmount / b.targetAmount) * 100 : 0)}%`
+                        }}
+                      />
+                    </div>
+                    <div className="d-flex justify-content-between fs-9 text-dim">
+                      <span>Max Can Spend:</span>
+                      <span className={`mono-font fw-bold ${b.maxCanSpend > 0 ? 'text-emerald' : 'text-danger'}`}>
+                        {formatINR(b.maxCanSpend)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
       {/* Live Target Cards */}
       <div className="row g-3">
         {/* Today's Limit */}
@@ -483,6 +605,12 @@ export const MetricsGrid: React.FC<Props> = ({
                 {formatINR(metrics.spentToday)}
               </span>
             </div>
+            <div className="d-flex justify-content-between align-items-center text-dim fs-9 mt-1 pt-1 border-top border-white border-opacity-10">
+              <span>Safe daily runway:</span>
+              <span className="text-emerald mono-font fw-semibold">
+                {formatINR(metrics.dailySalaryRunway || 0)}/day
+              </span>
+            </div>
           </div>
         </div>
 
@@ -493,15 +621,23 @@ export const MetricsGrid: React.FC<Props> = ({
               <span className="text-primary fw-bold fs-7 d-flex align-items-center gap-1">
                 <Compass size={14} /> This Week's Limit
               </span>
-              <span className="badge-soft badge-soft-primary mono-font">7-day target</span>
+              <span className="badge-soft badge-soft-primary mono-font">
+                ₹{metrics.dailyTarget} × 7
+              </span>
             </div>
             <div className="fs-4 fw-bold mono-font text-white mb-1">
-              {formatINR(metrics.weeklyTarget)}
+              {formatINR(metrics.weeklyTargetFixed || metrics.weeklyTarget)}
             </div>
             <div className="d-flex justify-content-between align-items-center text-dim fs-8">
               <span>Week spend:</span>
               <span className="mono-font fw-bold text-light">
                 {formatINR(metrics.spentThisWeek)}
+              </span>
+            </div>
+            <div className="d-flex justify-content-between align-items-center text-dim fs-9 mt-1 pt-1 border-top border-white border-opacity-10">
+              <span>Max can spend this week:</span>
+              <span className="text-emerald mono-font fw-semibold">
+                {formatINR(metrics.maxCanSpendThisWeek ?? Math.max(0, (metrics.weeklyTargetFixed || metrics.weeklyTarget) - metrics.spentThisWeek))}
               </span>
             </div>
           </div>
@@ -529,6 +665,12 @@ export const MetricsGrid: React.FC<Props> = ({
               <span>Cycle spend:</span>
               <span className="mono-font fw-medium text-light">
                 {formatINR(metrics.spentThisMonth)}
+              </span>
+            </div>
+            <div className="d-flex justify-content-between align-items-center text-dim fs-9 mt-1 pt-1 border-top border-white border-opacity-10">
+              <span>Bank cash runway:</span>
+              <span className="text-info mono-font fw-semibold">
+                {formatINR(metrics.liquidDailyRunway || 0)}/day
               </span>
             </div>
           </div>

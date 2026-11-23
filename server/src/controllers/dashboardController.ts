@@ -284,6 +284,12 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
       });
   }
 
+  // Bank Accounts & Total Liquid Cash
+  const bankAccounts = isDbActive()
+    ? (dbBankAccounts || [])
+    : (fallbackStore.bankAccounts || []).filter(b => b.userId === userId);
+  const totalLiquidCash = bankAccounts.reduce((sum, b) => sum + Number(b.currentBalance || 0), 0);
+
   // Compute Target Metrics Engine with configurable Salary Day and Budget Mode
   const metrics = calculateTargetEngine(
     monthlyIncome,
@@ -293,14 +299,9 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
     new Date(),
     salaryDay,
     dailyBudgetMode,
-    customDailyTarget
+    customDailyTarget,
+    totalLiquidCash
   );
-
-  // Bank Accounts & Total Liquid Cash
-  const bankAccounts = isDbActive()
-    ? (dbBankAccounts || [])
-    : (fallbackStore.bankAccounts || []).filter(b => b.userId === userId);
-  const totalLiquidCash = bankAccounts.reduce((sum, b) => sum + Number(b.currentBalance || 0), 0);
   metrics.totalLiquidCash = totalLiquidCash;
 
   // 14-day spending trajectory

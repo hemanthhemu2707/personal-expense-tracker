@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import {
   TargetMetrics,
   Loan,
@@ -6,8 +6,22 @@ import {
   DailySpendingPoint,
   CategoryDistribution,
   formatINR,
-  formatDateIndian
+  formatDateIndian,
+  WeeklyCycleBucket,
+  FutureMonthForecast
 } from '@expense-tracker/shared';
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  PointElement,
+  LineElement,
+  Title,
+  Tooltip,
+  Legend
+} from 'chart.js';
+import { Bar, Line } from 'react-chartjs-2';
 import {
   BarChart2,
   PieChart,
@@ -27,9 +41,24 @@ import {
   Users,
   Award,
   Zap,
-  Clock
+  Clock,
+  Compass,
+  ArrowUpRight,
+  TrendingUp,
+  BarChart3
 } from 'lucide-react';
 import { SpendingCharts } from '../Dashboard/SpendingCharts';
+
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  BarElement,
+  PointElement,
+  LineElement,
+  Title,
+  Tooltip,
+  Legend
+);
 
 interface Props {
   metrics: TargetMetrics;
@@ -48,7 +77,6 @@ export const AnalyticsView: React.FC<Props> = ({
 }) => {
   // Strictly dynamic bank accounts from DB
   const accounts = bankAccounts || [];
-
   const totalLiquid = accounts.reduce((sum, a) => sum + Number(a.currentBalance || 0), 0);
 
   // Active borrowed loans
@@ -93,7 +121,7 @@ export const AnalyticsView: React.FC<Props> = ({
   const estimatedMonthlyPrincipal = Math.max(0, totalEmiCommitment - estimatedMonthlyInterest);
 
   // Financial Freedom Projections based on user's daily budget targets
-  const dailyCap = metrics.customDailyTarget || (metrics.dailyTarget > 0 ? metrics.dailyTarget : 500);
+  const dailyCap = metrics.customDailyTarget || (metrics.dailyTarget > 0 ? metrics.dailyTarget : 700);
   const monthlyVariableBudget = dailyCap * 30;
   const monthlyInflow = metrics.monthlyIncome || 0;
   const monthlyProjectedSurplus = Math.max(0, monthlyInflow - totalEmiCommitment - monthlyVariableBudget);
@@ -107,6 +135,126 @@ export const AnalyticsView: React.FC<Props> = ({
       date: 'Fully Paid & Cleared'
     }));
   const totalEliminated = closedDebts.reduce((sum, d) => sum + d.amount, 0);
+
+  const remainingDaysToSalary = metrics.salaryCycle?.remainingDaysToSalary || metrics.remainingDaysInMonth || 9;
+
+  // Day-of-Week spending aggregation from dailySpendingHistory
+  const dayOfWeekStats = useMemo(() => {
+    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const totals = [0, 0, 0, 0, 0, 0, 0];
+    const counts = [0, 0, 0, 0, 0, 0, 0];
+
+    dailySpendingHistory.forEach(p => {
+      const d = new Date(p.date);
+      const dayIdx = (d.getDay() + 6) % 7; // 0 = Mon, 6 = Sun
+      totals[dayIdx] += Number(p.amount || 0);
+      counts[dayIdx] += 1;
+    });
+
+    return days.map((day, idx) => ({
+      day,
+      total: Math.round(totals[idx] * 100) / 100,
+      avg: counts[idx] > 0 ? Math.round((totals[idx] / counts[idx]) * 100) / 100 : 0
+    }));
+  }, [dailySpendingHistory]);
+
+  // Cumulative spending curve vs linear trajectory
+  const cumulativeCurve = useMemo(() => {
+    let running = 0;
+    return dailySpendingHistory.map((p, idx) => {
+      running += Number(p.amount || 0);
+      return {
+        label: p.displayDate || p.date,
+        actual: Math.round(running * 100) / 100,
+        benchmark: Math.round((idx + 1) * (dailyCap || 700) * 100) / 100
+      };
+    });
+  }, [dailySpendingHistory, dailyCap]);
+
+  // Chart data for Day of Week velocity
+  const dowChartData = {
+    labels: dayOfWeekStats.map(d => d.day),
+    datasets: [
+      {
+        label: 'Total Outflow (₹)',
+        data: dayOfWeekStats.map(d => d.total),
+        backgroundColor: 'rgba(56, 189, 248, 0.75)',
+        hoverBackgroundColor: '#38bdf8',
+        borderRadius: 6
+      }
+    ]
+  };
+
+  const dowChartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: { display: false },
+      tooltip: {
+        backgroundColor: 'rgba(15, 23, 42, 0.95)',
+        callbacks: {
+          label: (ctx: any) => `Spent: ${formatINR(ctx.raw)}`
+        }
+      }
+    },
+    scales: {
+      x: { grid: { display: false }, ticks: { color: '#94a3b8' } },
+      y: {
+        grid: { color: 'rgba(255, 255, 255, 0.05)' },
+        ticks: { color: '#94a3b8', callback: (v: any) => `₹${v}` }
+      }
+    }
+  };
+
+  // Chart data for Cumulative Spend Trajectory Curve
+  const cumulativeChartData = {
+    labels: cumulativeCurve.map(c => c.label),
+    datasets: [
+      {
+        label: 'Actual Cumulative Outflow (₹)',
+        data: cumulativeCurve.map(c => c.actual),
+        borderColor: '#10b981',
+        backgroundColor: 'rgba(16, 185, 129, 0.12)',
+        fill: true,
+        tension: 0.3,
+        borderWidth: 2.5,
+        pointRadius: 3,
+        pointBackgroundColor: '#10b981'
+      },
+      {
+        label: 'Ideal Budget Pace Benchmark (₹)',
+        data: cumulativeCurve.map(c => c.benchmark),
+        borderColor: '#f59e0b',
+        borderDash: [5, 5],
+        borderWidth: 2,
+        pointRadius: 0,
+        fill: false
+      }
+    ]
+  };
+
+  const cumulativeChartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        labels: { color: '#94a3b8', font: { size: 11 } }
+      },
+      tooltip: {
+        backgroundColor: 'rgba(15, 23, 42, 0.95)',
+        callbacks: {
+          label: (ctx: any) => `${ctx.dataset.label}: ${formatINR(ctx.raw)}`
+        }
+      }
+    },
+    scales: {
+      x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 10 } } },
+      y: {
+        grid: { color: 'rgba(255, 255, 255, 0.05)' },
+        ticks: { color: '#94a3b8', callback: (v: any) => `₹${v}` }
+      }
+    }
+  };
 
   return (
     <div className="pb-5">
@@ -171,7 +319,7 @@ export const AnalyticsView: React.FC<Props> = ({
                 {formatINR(totalDebt)}
               </div>
               <div className="text-dim fs-8">
-                6 Active liabilities
+                {borrowedLoans.length} Active liabilities
                 <div className="text-light fw-medium mt-1">
                   • Bank Loans: {formatINR(bankLoansTotal)} ({getPct(bankLoansTotal)}%)
                 </div>
@@ -215,7 +363,207 @@ export const AnalyticsView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* 2. DEBT PORTFOLIO BREAKDOWN TABLE & PROGRESS BARS */}
+      {/* 2. DYNAMIC SALARY RUNWAY & WEEKLY SPEND BUDGET ENGINE */}
+      <div
+        className="glass-card p-3 p-xl-4 mb-4 rounded-4"
+        style={{
+          background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.12) 0%, rgba(15, 23, 42, 0.85) 100%)',
+          border: '1px solid rgba(14, 165, 233, 0.3)'
+        }}
+      >
+        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div className="d-flex align-items-center gap-2">
+            <div className="p-2 rounded-3 bg-info bg-opacity-15 text-info">
+              <Compass size={20} />
+            </div>
+            <div>
+              <h5 className="fw-bold text-white mb-0">Salary Runway & Dynamic Daily Spend Split</h5>
+              <span className="text-dim fs-8">Exact daily spend allowance based on remaining days to salary day</span>
+            </div>
+          </div>
+          <span className="badge-soft badge-soft-info mono-font fw-bold fs-8">
+            {remainingDaysToSalary} Days Until Next Payday
+          </span>
+        </div>
+
+        {/* 3 Metric Runway Strip */}
+        <div className="row g-3 mb-3">
+          {/* Tile 1: Dynamic Safe Daily Runway */}
+          <div className="col-12 col-md-4">
+            <div
+              className="p-3 rounded-4 h-100"
+              style={{
+                background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(5, 150, 105, 0.05) 100%)',
+                border: '1px solid rgba(16, 185, 129, 0.3)'
+              }}
+            >
+              <div className="d-flex justify-content-between align-items-center mb-1">
+                <span className="text-emerald fw-bold fs-8 text-uppercase">Safe Daily Spend Runway</span>
+                <Clock size={16} className="text-emerald" />
+              </div>
+              <div className="fs-3 fw-bold mono-font text-emerald mb-1">
+                {formatINR(metrics.dailySalaryRunway || 0)} <span className="fs-8 fw-normal text-dim">/ day</span>
+              </div>
+              <div className="text-dim fs-8">
+                Formula: <span className="text-white mono-font">{formatINR(metrics.remainingThisMonth)}</span> pool ÷{' '}
+                <span className="text-info mono-font fw-bold">{remainingDaysToSalary} days</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Tile 2: Weekly Target & Max Spend */}
+          <div className="col-12 col-md-4">
+            <div
+              className="p-3 rounded-4 h-100"
+              style={{
+                background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.15) 0%, rgba(2, 132, 199, 0.05) 100%)',
+                border: '1px solid rgba(56, 189, 248, 0.3)'
+              }}
+            >
+              <div className="d-flex justify-content-between align-items-center mb-1">
+                <span className="text-info fw-bold fs-8 text-uppercase">Weekly Target (700 × 7)</span>
+                <Calendar size={16} className="text-info" />
+              </div>
+              <div className="fs-3 fw-bold mono-font text-white mb-1">
+                {formatINR(metrics.weeklyTargetFixed || metrics.weeklyTarget || 4900)}
+              </div>
+              <div className="d-flex justify-content-between fs-8 text-dim">
+                <span>Spent: <span className="mono-font text-light fw-bold">{formatINR(metrics.spentThisWeek)}</span></span>
+                <span>Max Can Spend:{' '}
+                  <span className="mono-font text-emerald fw-bold">
+                    {formatINR(metrics.maxCanSpendThisWeek ?? Math.max(0, (metrics.weeklyTargetFixed || 4900) - metrics.spentThisWeek))}
+                  </span>
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Tile 3: Bank Cash Liquid Runway */}
+          <div className="col-12 col-md-4">
+            <div
+              className="p-3 rounded-4 h-100"
+              style={{
+                background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.15) 0%, rgba(217, 119, 6, 0.05) 100%)',
+                border: '1px solid rgba(245, 158, 11, 0.3)'
+              }}
+            >
+              <div className="d-flex justify-content-between align-items-center mb-1">
+                <span className="text-warning fw-bold fs-8 text-uppercase">Liquid Bank Cash Runway</span>
+                <Wallet size={16} className="text-warning" />
+              </div>
+              <div className="fs-3 fw-bold mono-font text-warning mb-1">
+                {formatINR(metrics.liquidDailyRunway || 0)} <span className="fs-8 fw-normal text-dim">/ day</span>
+              </div>
+              <div className="text-dim fs-8">
+                Based on <span className="text-white mono-font">{formatINR(totalLiquid)}</span> total liquid balance across accounts
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Weekly Cycle Breakdown Table */}
+        {metrics.weeklyCycleBuckets && metrics.weeklyCycleBuckets.length > 0 && (
+          <div className="p-3 rounded-3" style={{ background: 'rgba(255, 255, 255, 0.03)', border: '1px solid rgba(255, 255, 255, 0.08)' }}>
+            <div className="d-flex align-items-center justify-content-between mb-2">
+              <span className="text-white fw-bold fs-8 text-uppercase letter-spacing-1">
+                <BarChart3 size={13} className="me-1 text-info" /> Current Salary Cycle Weekly Split
+              </span>
+              <span className="text-dim fs-9">Target: {formatINR(metrics.weeklyTargetFixed || 4900)} / week</span>
+            </div>
+            <div className="table-responsive">
+              <table className="table table-dark table-sm align-middle mb-0" style={{ background: 'transparent' }}>
+                <thead>
+                  <tr className="text-dim fs-9 text-uppercase">
+                    <th>Cycle Week</th>
+                    <th>Date Range</th>
+                    <th className="text-end">Weekly Target</th>
+                    <th className="text-end">Actual Spent</th>
+                    <th className="text-end">Max Can Spend</th>
+                    <th className="text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {metrics.weeklyCycleBuckets.map(b => (
+                    <tr key={b.weekNumber} style={b.status === 'CURRENT' ? { background: 'rgba(14, 165, 233, 0.12)' } : {}}>
+                      <td className="text-white fw-bold fs-8">Week {b.weekNumber}</td>
+                      <td className="text-dim fs-8 mono-font">{b.startDateStr} → {b.endDateStr}</td>
+                      <td className="text-end mono-font text-light fs-8">{formatINR(b.targetAmount)}</td>
+                      <td className="text-end mono-font fw-bold fs-8 text-white">{formatINR(b.spentAmount)}</td>
+                      <td className={`text-end mono-font fw-bold fs-8 ${b.maxCanSpend > 0 ? 'text-emerald' : 'text-danger'}`}>
+                        {formatINR(b.maxCanSpend)}
+                      </td>
+                      <td className="text-center">
+                        <span
+                          className={`badge-soft ${
+                            b.status === 'CURRENT'
+                              ? 'badge-soft-info'
+                              : b.status === 'OVER'
+                              ? 'badge-soft-danger'
+                              : b.status === 'UNDER'
+                              ? 'badge-soft-success'
+                              : 'badge-soft-light text-dim'
+                          } fs-9 py-0 px-2`}
+                        >
+                          {b.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* 3. FUTURE MONTHS FINANCIAL FORECAST & REMAINING BALANCE PROJECTIONS */}
+      {metrics.futureMonthForecast && metrics.futureMonthForecast.length > 0 && (
+        <div className="glass-card p-3 p-xl-4 mb-4">
+          <div className="d-flex justify-content-between align-items-center mb-3">
+            <div className="d-flex align-items-center gap-2">
+              <div className="p-2 rounded-3 bg-emerald bg-opacity-10 text-emerald">
+                <TrendingUp size={18} />
+              </div>
+              <div>
+                <h6 className="fw-bold text-white mb-0">Future Months Financial Forecast & Remaining Balance Projections</h6>
+                <span className="text-dim fs-8">6-Month rolling projection based on monthly inflow, EMIs, and ₹{dailyCap}/day target</span>
+              </div>
+            </div>
+            <span className="badge-soft badge-soft-success">6-Month Outlook</span>
+          </div>
+
+          <div className="table-responsive">
+            <table className="table table-dark table-sm align-middle mb-0" style={{ background: 'transparent' }}>
+              <thead>
+                <tr className="text-dim fs-9 text-uppercase">
+                  <th>Month</th>
+                  <th className="text-end">Projected Inflow</th>
+                  <th className="text-end">Fixed EMIs</th>
+                  <th className="text-end">Variable Budget (₹{dailyCap}/d)</th>
+                  <th className="text-end">Projected Surplus</th>
+                  <th className="text-end">Cumulative Surplus</th>
+                  <th className="text-end">Est. Bank Balance</th>
+                </tr>
+              </thead>
+              <tbody>
+                {metrics.futureMonthForecast.map((f: FutureMonthForecast) => (
+                  <tr key={f.monthIndex}>
+                    <td className="text-white fw-bold fs-8">{f.monthLabel}</td>
+                    <td className="text-end mono-font text-white fs-8">{formatINR(f.projectedInflow)}</td>
+                    <td className="text-end mono-font text-warning fs-8">-{formatINR(f.fixedCommitments)}</td>
+                    <td className="text-end mono-font text-info fs-8">-{formatINR(f.variableBudget)}</td>
+                    <td className="text-end mono-font fw-bold text-emerald fs-8">+{formatINR(f.projectedSurplus)}</td>
+                    <td className="text-end mono-font fw-bold text-light fs-8">{formatINR(f.projectedCumulativeSurplus)}</td>
+                    <td className="text-end mono-font fw-bold text-emerald fs-8">{formatINR(f.projectedClosingLiquidCash)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* 4. DEBT PORTFOLIO BREAKDOWN TABLE & PROGRESS BARS */}
       <div className="glass-card p-3 p-xl-4 mb-4">
         <div className="d-flex justify-content-between align-items-center mb-3">
           <div className="d-flex align-items-center gap-2">
@@ -223,7 +571,7 @@ export const AnalyticsView: React.FC<Props> = ({
               <PieChart size={18} />
             </div>
             <div>
-              <h6 className="fw-bold text-white mb-0">Total Debt Category Breakup (₹9.56 Lakh)</h6>
+              <h6 className="fw-bold text-white mb-0">Total Debt Category Breakup</h6>
               <span className="text-dim fs-8">Distribution of ₹{formatINR(totalDebt)} across all sources</span>
             </div>
           </div>
@@ -299,25 +647,27 @@ export const AnalyticsView: React.FC<Props> = ({
                 <span className="fs-6 fw-bold mono-font text-white">{formatINR(goldLoansTotal)}</span>
               </div>
               <div className="text-dim fs-8 border-top border-secondary border-opacity-25 pt-2">
-                <div className="d-flex justify-content-between mb-1">
-                  <span>Monthly Interest Payment:</span>
-                  <span className="text-warning mono-font">₹700–₹800/mo</span>
-                </div>
-                <div className="d-flex justify-content-between">
-                  <span>Effective Annual Rate:</span>
-                  <span className="text-white mono-font">~8.4%–9.6%</span>
-                </div>
+                {goldLoans.length > 0 ? (
+                  goldLoans.map((b, idx) => (
+                    <div key={b.id} className="d-flex justify-content-between mb-1">
+                      <span>{idx + 1}. {b.loanName} ({b.interestRateAnnual}%):</span>
+                      <span className="text-white mono-font">{formatINR(b.currentOutstanding)}</span>
+                    </div>
+                  ))
+                ) : (
+                  <div className="text-dim fs-9">No active gold loans</div>
+                )}
               </div>
             </div>
           </div>
 
-          {/* Friends / Personal Debts */}
+          {/* Friends & Personal Borrowings */}
           <div className="col-12 col-md-6">
             <div className="p-3 rounded-3" style={{ background: 'rgba(59, 130, 246, 0.06)', border: '1px solid rgba(59, 130, 246, 0.2)' }}>
               <div className="d-flex justify-content-between align-items-center mb-2">
                 <div className="d-flex align-items-center gap-2">
                   <span className="rounded-circle" style={{ width: '10px', height: '10px', background: '#3b82f6' }} />
-                  <span className="fw-bold text-white fs-7">Friends / Personal Debts (0% Interest)</span>
+                  <span className="fw-bold text-white fs-7">Personal Borrowings (Informal)</span>
                 </div>
                 <span className="badge-soft badge-soft-info mono-font fs-8">{getPct(friendLoansTotal)}%</span>
               </div>
@@ -326,14 +676,12 @@ export const AnalyticsView: React.FC<Props> = ({
                 <span className="fs-6 fw-bold mono-font text-white">{formatINR(friendLoansTotal)}</span>
               </div>
               <div className="text-dim fs-8 border-top border-secondary border-opacity-25 pt-2">
-                <div className="d-flex justify-content-between mb-1">
-                  <span>1. Siddu (0% Interest):</span>
-                  <span className="text-white mono-font">₹50,000.00</span>
-                </div>
-                <div className="d-flex justify-content-between">
-                  <span>2. Sinchu (0% Interest):</span>
-                  <span className="text-white mono-font">₹20,000.00</span>
-                </div>
+                {friendLoans.map((b, idx) => (
+                  <div key={b.id} className="d-flex justify-content-between mb-1">
+                    <span>{idx + 1}. {b.borrowerName || b.loanName}:</span>
+                    <span className="text-white mono-font">{formatINR(b.currentOutstanding)}</span>
+                  </div>
+                ))}
               </div>
             </div>
           </div>
@@ -367,7 +715,7 @@ export const AnalyticsView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* 3. MONTHLY COMMITMENT & INTEREST BURDEN BREAKDOWN */}
+      {/* 5. MONTHLY COMMITMENT & INTEREST BURDEN BREAKDOWN */}
       <div className="glass-card p-3 p-xl-4 mb-4">
         <div className="d-flex justify-content-between align-items-center mb-3">
           <div className="d-flex align-items-center gap-2">
@@ -376,26 +724,26 @@ export const AnalyticsView: React.FC<Props> = ({
             </div>
             <div>
               <h6 className="fw-bold text-white mb-0">Monthly EMI & Interest Burden Analysis</h6>
-              <span className="text-dim fs-8">Breakdown of where your monthly ₹26,775 debt payments go</span>
+              <span className="text-dim fs-8">Breakdown of where your monthly debt commitments go</span>
             </div>
           </div>
-          <span className="badge-soft badge-soft-warning mono-font">~{formatINR(estimatedMonthlyInterest)}/mo Interest</span>
+          <span className="badge-soft badge-soft-warning mono-font fw-bold">
+            {formatINR(totalEmiCommitment)} / month
+          </span>
         </div>
 
-        <div className="row g-3 mb-3">
+        <div className="row g-3">
           <div className="col-12 col-md-6">
-            <div className="p-3 rounded-4" style={{ background: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.25)' }}>
-              <div className="text-dim fs-8 text-uppercase fw-bold mb-1">Approximate Monthly Interest Cost</div>
+            <div className="p-3 rounded-4" style={{ background: 'rgba(255, 69, 58, 0.08)', border: '1px solid rgba(255, 69, 58, 0.25)' }}>
+              <div className="text-dim fs-8 text-uppercase fw-bold mb-1">Monthly Interest Overhead</div>
               <div className="fs-3 fw-bold mono-font text-danger mb-1">{formatINR(estimatedMonthlyInterest)}</div>
-              <span className="text-dim fs-8">Money paid purely to service interest every month:</span>
+              <span className="text-dim fs-8">Interest paid every month that doesn't reduce your principal:</span>
               <div className="text-dim fs-8 mt-2">
-                {loanInterestBreakdown.length > 0 ? (
-                  loanInterestBreakdown.map(l => (
+                {loanInterestBreakdown.filter(l => l.monthlyInterest > 0).length > 0 ? (
+                  loanInterestBreakdown.filter(l => l.monthlyInterest > 0).map(l => (
                     <div key={l.id} className="d-flex justify-content-between py-1 border-bottom border-secondary border-opacity-10">
-                      <span>{l.name} ({l.rate}%):</span>
-                      <span className={`${l.monthlyInterest > 0 ? 'text-danger' : 'text-success'} mono-font fw-bold`}>
-                        {l.monthlyInterest > 0 ? `~${formatINR(l.monthlyInterest)} / mo` : '₹0 (Zero Interest)'}
-                      </span>
+                      <span>• {l.name} ({l.rate}%):</span>
+                      <span className="text-danger mono-font fw-bold">{formatINR(l.monthlyInterest)} / mo</span>
                     </div>
                   ))
                 ) : (
@@ -429,7 +777,70 @@ export const AnalyticsView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* 4. CASH FLOW & DAILY SPEND DISCIPLINE PROJECTION */}
+      {/* 6. ADVANCED SPEND ANALYTICS & TRAJECTORY SUITE */}
+      <div className="row g-3 mb-4">
+        {/* Chart A: Day-of-Week Velocity */}
+        <div className="col-12 col-lg-6">
+          <div
+            className="glass-card p-3 p-xl-4 rounded-4 h-100"
+            style={{
+              background: 'rgba(15, 23, 42, 0.75)',
+              border: '1px solid rgba(255, 255, 255, 0.08)'
+            }}
+          >
+            <div className="d-flex align-items-center justify-content-between mb-3">
+              <div className="d-flex align-items-center gap-2">
+                <div
+                  className="rounded-3 d-flex align-items-center justify-content-center"
+                  style={{ width: '32px', height: '32px', background: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8' }}
+                >
+                  <BarChart3 size={16} />
+                </div>
+                <div>
+                  <h6 className="text-white fw-bold mb-0">Day-of-Week Outflow Velocity</h6>
+                  <span className="text-dim fs-9">Aggregate spending by weekday (Mon - Sun)</span>
+                </div>
+              </div>
+              <span className="badge-soft badge-soft-info fs-9">7 Days Analysis</span>
+            </div>
+            <div style={{ height: '210px' }}>
+              <Bar data={dowChartData as any} options={dowChartOptions as any} />
+            </div>
+          </div>
+        </div>
+
+        {/* Chart B: Cumulative Spend Curve vs Linear Benchmark */}
+        <div className="col-12 col-lg-6">
+          <div
+            className="glass-card p-3 p-xl-4 rounded-4 h-100"
+            style={{
+              background: 'rgba(15, 23, 42, 0.75)',
+              border: '1px solid rgba(255, 255, 255, 0.08)'
+            }}
+          >
+            <div className="d-flex align-items-center justify-content-between mb-3">
+              <div className="d-flex align-items-center gap-2">
+                <div
+                  className="rounded-3 d-flex align-items-center justify-content-center"
+                  style={{ width: '32px', height: '32px', background: 'rgba(16, 185, 129, 0.15)', color: '#10b981' }}
+                >
+                  <TrendingUp size={16} />
+                </div>
+                <div>
+                  <h6 className="text-white fw-bold mb-0">Cumulative Spending Trajectory</h6>
+                  <span className="text-dim fs-9">Actual cumulative spend vs linear budget benchmark</span>
+                </div>
+              </div>
+              <span className="badge-soft badge-soft-success fs-9">Pacing Line</span>
+            </div>
+            <div style={{ height: '210px' }}>
+              <Line data={cumulativeChartData as any} options={cumulativeChartOptions as any} />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 7. FINANCIAL FREEDOM & DAILY CAP PROJECTION */}
       <div className="glass-card p-3 p-xl-4 mb-4">
         <div className="d-flex justify-content-between align-items-center mb-3">
           <div className="d-flex align-items-center gap-2">
@@ -437,7 +848,7 @@ export const AnalyticsView: React.FC<Props> = ({
               <Sparkles size={18} />
             </div>
             <div>
-              <h6 className="fw-bold text-white mb-0">Financial Freedom & ₹700 Daily Cap Projection</h6>
+              <h6 className="fw-bold text-white mb-0">Financial Freedom & ₹{dailyCap} Daily Cap Projection</h6>
               <span className="text-dim fs-8">How sticking to ₹{dailyCap}/day creates huge monthly surplus</span>
             </div>
           </div>
@@ -479,7 +890,7 @@ export const AnalyticsView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* 5. DEBT FREEDOM HALL OF FAME (PREVIOUS CLOSURES) */}
+      {/* 8. DEBT FREEDOM HALL OF FAME (PREVIOUS CLOSURES) */}
       <div className="glass-card p-3 p-xl-4 mb-4">
         <div className="d-flex justify-content-between align-items-center mb-3">
           <div className="d-flex align-items-center gap-2">
@@ -531,7 +942,7 @@ export const AnalyticsView: React.FC<Props> = ({
         )}
       </div>
 
-      {/* 6. SPENDING CHARTS & CATEGORY DISTRIBUTION */}
+      {/* 9. SPENDING CHARTS & CATEGORY DISTRIBUTION */}
       <SpendingCharts
         dailySpendingHistory={dailySpendingHistory}
         categoryDistribution={categoryDistribution}

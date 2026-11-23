@@ -13,7 +13,9 @@ import {
   AmortizationScheduleEntry,
   AmortizationCalculationResult,
   DailySpendingPoint,
-  CategoryDistribution
+  CategoryDistribution,
+  WeeklyCycleBucket,
+  FutureMonthForecast
 } from './types';
 import { formatINR } from './currency';
 
@@ -145,6 +147,126 @@ export function calculateAmortizationSchedule(
 }
 
 /**
+ * Generate Structured Weekly Buckets for Salary Cycle
+ */
+export function generateWeeklyCycleBuckets(
+  salaryCycle: SalaryCycleInfo,
+  dailyTarget: number,
+  variableExpenses: Expense[],
+  currentDate: Date
+): WeeklyCycleBucket[] {
+  const buckets: WeeklyCycleBucket[] = [];
+  const start = new Date(salaryCycle.cycleStartStr);
+  const end = new Date(salaryCycle.cycleEndStr);
+  const curYMD = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(currentDate.getDate()).padStart(2, '0')}`;
+
+  let currentStart = new Date(start);
+  let weekNum = 1;
+
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const formatShort = (d: Date) => `${d.getDate()} ${monthNames[d.getMonth()]}`;
+  const formatYMD = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
+  while (currentStart <= end) {
+    const bucketStart = new Date(currentStart);
+    const bucketEnd = new Date(currentStart);
+    bucketEnd.setDate(bucketEnd.getDate() + 6);
+    if (bucketEnd > end) {
+      bucketEnd.setTime(end.getTime());
+    }
+
+    const startStr = formatYMD(bucketStart);
+    const endStr = formatYMD(bucketEnd);
+    const daysCount = Math.max(1, Math.round((bucketEnd.getTime() - bucketStart.getTime()) / 86400000) + 1);
+
+    const targetAmount = Math.round(daysCount * dailyTarget * 100) / 100;
+    const spentAmount = variableExpenses
+      .filter(e => e.expenseDate >= startStr && e.expenseDate <= endStr)
+      .reduce((sum, e) => sum + Number(e.amount), 0);
+    const roundedSpent = Math.round(spentAmount * 100) / 100;
+    const remainingAmount = Math.round((targetAmount - roundedSpent) * 100) / 100;
+    const maxCanSpend = Math.max(0, remainingAmount);
+
+    let status: 'UNDER' | 'OVER' | 'UPCOMING' | 'CURRENT';
+    if (curYMD < startStr) {
+      status = 'UPCOMING';
+    } else if (curYMD >= startStr && curYMD <= endStr) {
+      status = 'CURRENT';
+    } else {
+      status = roundedSpent <= targetAmount ? 'UNDER' : 'OVER';
+    }
+
+    buckets.push({
+      weekNumber: weekNum,
+      label: `Week ${weekNum} (${formatShort(bucketStart)} - ${formatShort(bucketEnd)})`,
+      startDateStr: startStr,
+      endDateStr: endStr,
+      daysCount,
+      targetAmount,
+      spentAmount: roundedSpent,
+      remainingAmount,
+      maxCanSpend,
+      status
+    });
+
+    currentStart.setDate(currentStart.getDate() + 7);
+    weekNum++;
+  }
+
+  return buckets;
+}
+
+/**
+ * Generate Multi-Month Rolling Financial Forecast
+ */
+export function generateFutureMonthForecast(
+  monthlyIncome: number,
+  loans: Loan[],
+  dailyTarget: number,
+  targetSavings: number,
+  totalLiquidCash: number,
+  currentDate: Date,
+  monthsCount: number = 6
+): FutureMonthForecast[] {
+  const forecasts: FutureMonthForecast[] = [];
+  const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  let cumulativeSurplus = 0;
+
+  for (let i = 1; i <= monthsCount; i++) {
+    const d = new Date(currentDate.getFullYear(), currentDate.getMonth() + i, 1);
+    const y = d.getFullYear();
+    const m = d.getMonth();
+    const monthKey = `${y}-${String(m + 1).padStart(2, '0')}`;
+    const monthLabel = `${monthNames[m]} ${y}`;
+    const daysInMonth = new Date(y, m + 1, 0).getDate();
+
+    const fixedCommitments = loans
+      .filter(l => l.isActive && l.direction !== 'LENT' && l.isEmiActive !== false)
+      .reduce((sum, l) => sum + Number(l.monthlyEMI || 0), 0);
+
+    const variableBudget = Math.round((dailyTarget > 0 ? dailyTarget : 700) * daysInMonth * 100) / 100;
+    const projectedSurplus = Math.round((monthlyIncome - fixedCommitments - variableBudget - targetSavings) * 100) / 100;
+    cumulativeSurplus = Math.round((cumulativeSurplus + projectedSurplus) * 100) / 100;
+    const projectedClosingLiquidCash = Math.round((totalLiquidCash + cumulativeSurplus) * 100) / 100;
+
+    forecasts.push({
+      monthIndex: i,
+      monthKey,
+      monthLabel,
+      projectedInflow: monthlyIncome,
+      fixedCommitments,
+      variableBudget,
+      targetSavings,
+      projectedSurplus,
+      projectedCumulativeSurplus: cumulativeSurplus,
+      projectedClosingLiquidCash
+    });
+  }
+
+  return forecasts;
+}
+
+/**
  * Dynamic Budget Target Engine with Motivational & Regret Emotional Feedback
  * Supports configurable Salary Day cycle & Custom Daily Cap
  */
@@ -156,7 +278,8 @@ export function calculateTargetEngine(
   currentDate: Date = new Date(),
   salaryDay: number = 1,
   dailyBudgetMode: 'dynamic' | 'custom' = 'dynamic',
-  customDailyTarget: number = 0
+  customDailyTarget: number = 0,
+  totalLiquidCash: number = 0
 ): TargetMetrics {
   // Compute salary cycle
   const salaryCycle = getSalaryCycle(currentDate, salaryDay);
@@ -181,7 +304,6 @@ export function calculateTargetEngine(
 
   // 3. Targets
   const monthlyTarget = safeVariablePool;
-  const weeklyTarget = Math.round((monthlyTarget / 4) * 100) / 100;
 
   // Days in Month calculations
   const year = currentDate.getFullYear();
@@ -201,7 +323,6 @@ export function calculateTargetEngine(
   const weekStartStr = weekStart.toISOString().split('T')[0];
 
   // Exclude debt transfers or credit card bill payment from variable daily expenses!
-  // Per Financial Rule: "Credit card spend is logged as expense. Paying CC bill is an internal debt clearance/transfer, NOT an expense."
   const variableExpenses = expenses.filter(e => {
     if (!e.isActive) return false;
     const cat = (e.categoryName || '').toLowerCase();
@@ -223,7 +344,6 @@ export function calculateTargetEngine(
 
   // Remaining Targets
   const remainingThisMonth = Math.round((monthlyTarget - spentThisMonth) * 100) / 100;
-  const remainingThisWeek = Math.round((weeklyTarget - spentThisWeek) * 100) / 100;
 
   // Daily Target: either custom cap or dynamic remaining / days to next salary
   let dailyTarget = 0;
@@ -235,8 +355,23 @@ export function calculateTargetEngine(
       : 0;
   }
 
+  const effectiveDaily = dailyTarget > 0 ? dailyTarget : (customDailyTarget > 0 ? customDailyTarget : 700);
+  // User Requirement: "targeted was 700*7 so how much i spent"
+  const weeklyTarget = Math.round(effectiveDaily * 7 * 100) / 100;
+  const weeklyTargetFixed = weeklyTarget;
+  const remainingThisWeek = Math.round((weeklyTarget - spentThisWeek) * 100) / 100;
+  const maxCanSpendThisWeek = Math.max(0, remainingThisWeek);
+
+  // User Requirement: "remaining amount with split with still day of salary so how much max u can spend that also example 3635 so for salart still 9 days left so 3635/9"
+  const remainingDaysToSalary = Math.max(1, salaryCycle.remainingDaysToSalary);
+  const dailySalaryRunway = Math.max(0, Math.round((remainingThisMonth / remainingDaysToSalary) * 100) / 100);
+  const liquidDailyRunway = Math.max(0, Math.round(((totalLiquidCash || 0) / remainingDaysToSalary) * 100) / 100);
+
   const remainingToday = Math.round((dailyTarget - spentToday) * 100) / 100;
   const dailyBurnRatio = dailyTarget > 0 ? spentToday / dailyTarget : (spentToday > 0 ? 2.0 : 0);
+
+  const weeklyCycleBuckets = generateWeeklyCycleBuckets(salaryCycle, effectiveDaily, variableExpenses, currentDate);
+  const futureMonthForecast = generateFutureMonthForecast(monthlyIncome, loans, effectiveDaily, targetSavings, totalLiquidCash || 0, currentDate, 6);
 
   // 4. Emotional Vibe Feedback Logic
   const vibe = computeVibeFeedback(
@@ -269,6 +404,12 @@ export function calculateTargetEngine(
     remainingToday,
     remainingThisWeek,
     remainingThisMonth,
+    dailySalaryRunway,
+    liquidDailyRunway,
+    weeklyTargetFixed,
+    maxCanSpendThisWeek,
+    weeklyCycleBuckets,
+    futureMonthForecast,
     dailyBurnRatio,
     daysInMonth,
     remainingDaysInMonth,
