@@ -19,6 +19,7 @@ import { SpendLeakageInsights } from './components/Dashboard/SpendLeakageInsight
 import { PaydayAllocationModal } from './components/Dashboard/PaydayAllocationModal';
 import { FinancialHealthScoreCard } from './components/Dashboard/FinancialHealthScoreCard';
 import { AppLockModal } from './components/Common/AppLockModal';
+import { DeleteConfirmModal } from './components/Common/DeleteConfirmModal';
 import { DashboardSkeleton } from './components/Dashboard/DashboardSkeleton';
 import { ErrorBoundary } from './components/Common/ErrorBoundary';
 import {
@@ -302,14 +303,69 @@ export const App: React.FC = () => {
     }
   };
 
-  // Handle Delete Expense
+  // Handle Delete Expense (Native iOS Confirmation & 0ms Optimistic UI)
+  const [expenseToDelete, setExpenseToDelete] = useState<Expense | null>(null);
+  const [isDeletingExpense, setIsDeletingExpense] = useState(false);
+
   const handleDeleteExpense = async (id: number) => {
-    if (!window.confirm('Are you sure you want to delete this expense?')) return;
+    const all = data?.allExpenses || data?.recentExpenses || [];
+    const exp = all.find(e => e.id === id) || ({ id, amount: 0, description: 'Expense', expenseDate: new Date().toISOString().split('T')[0] } as Expense);
+    setExpenseToDelete(exp);
+    haptics.light();
+  };
+
+  const confirmDeleteExpense = async () => {
+    if (!expenseToDelete) return;
+    const targetId = expenseToDelete.id;
+    const deletedAmount = Number(expenseToDelete.amount || 0);
+    const targetBankId = expenseToDelete.bankAccountId;
+    const targetDate = expenseToDelete.expenseDate;
+    const todayStr = new Date().toISOString().split('T')[0];
+
+    setIsDeletingExpense(true);
+    haptics.medium();
+
+    // 1. OPTIMISTIC UPDATE: Instantly remove from local state for 0ms lag
+    if (data) {
+      const updatedAll = (data.allExpenses || []).filter(e => e.id !== targetId);
+      const updatedRecent = (data.recentExpenses || []).filter(e => e.id !== targetId);
+      const isToday = targetDate === todayStr;
+
+      const updatedMetrics = { ...data.metrics };
+      if (isToday) {
+        updatedMetrics.spentToday = Math.max(0, updatedMetrics.spentToday - deletedAmount);
+        updatedMetrics.remainingToday = Math.max(0, updatedMetrics.dailyTarget - updatedMetrics.spentToday);
+      }
+      updatedMetrics.spentThisMonth = Math.max(0, (updatedMetrics.spentThisMonth || 0) - deletedAmount);
+
+      const updatedBankAccounts = (data.bankAccounts || []).map(b => {
+        if (targetBankId && b.id === targetBankId) {
+          return { ...b, currentBalance: Math.round((Number(b.currentBalance) + deletedAmount) * 100) / 100 };
+        }
+        return b;
+      });
+
+      setData({
+        ...data,
+        allExpenses: updatedAll,
+        recentExpenses: updatedRecent,
+        metrics: updatedMetrics,
+        bankAccounts: updatedBankAccounts
+      });
+    }
+
     try {
-      await api.deleteExpense(id);
+      await api.deleteExpense(targetId);
+      haptics.success();
+      setExpenseToDelete(null);
+      setIsDeletingExpense(false);
+      // Background sync to verify database state
       await loadData(false);
     } catch (err: any) {
+      console.error('Delete expense failed:', err);
+      setIsDeletingExpense(false);
       alert(err.message || 'Failed to delete expense');
+      await loadData(false); // rollback
     }
   };
 
@@ -1111,6 +1167,24 @@ export const App: React.FC = () => {
       {isAppLocked && (
         <AppLockModal
           onUnlock={() => setIsAppLocked(false)}
+        />
+      )}
+
+      {expenseToDelete && (
+        <DeleteConfirmModal
+          isOpen={Boolean(expenseToDelete)}
+          onClose={() => setExpenseToDelete(null)}
+          onConfirm={confirmDeleteExpense}
+          title="Delete Transaction"
+          description={`Delete this expense permanently? This will restore ${formatINR(expenseToDelete.amount)} back to ${expenseToDelete.bankName || 'your bank account'}.`}
+          details={[
+            { label: 'Description', value: expenseToDelete.description || expenseToDelete.categoryName || 'Expense' },
+            { label: 'Amount', value: formatINR(expenseToDelete.amount), isAmount: true },
+            { label: 'Category', value: `${expenseToDelete.categoryIcon || '📦'} ${expenseToDelete.categoryName || 'Category'}` },
+            { label: 'Date', value: formatDateIndian(expenseToDelete.expenseDate) },
+            ...(expenseToDelete.bankName ? [{ label: 'Refund To', value: expenseToDelete.bankName }] : [])
+          ]}
+          isDeleting={isDeletingExpense}
         />
       )}
 

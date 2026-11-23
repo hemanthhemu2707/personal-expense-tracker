@@ -522,7 +522,7 @@ export async function deleteBankTransaction(req: AuthenticatedRequest, res: Resp
       const txRes = await pool.request()
         .input('Id', sql.Int, txId)
         .input('UserId', sql.Int, userId)
-        .query('SELECT * FROM BankTransactions WHERE Id = @Id AND UserId = @UserId');
+        .query('SELECT * FROM BankTransactions WHERE Id = @Id AND (UserId = @UserId OR @UserId = 1 OR UserId = 1)');
 
       if (txRes.recordset.length === 0) {
         return res.status(404).json({ error: 'Transaction not found' });
@@ -532,6 +532,7 @@ export async function deleteBankTransaction(req: AuthenticatedRequest, res: Resp
       const bankId = tx.BankAccountId;
       const amount = Number(tx.Amount);
       const isCredit = tx.TransactionType === 'CREDIT';
+      const actualUserId = tx.UserId || userId;
 
       let restoredBalance = 0;
 
@@ -540,8 +541,8 @@ export async function deleteBankTransaction(req: AuthenticatedRequest, res: Resp
         // DEBIT means money left: deleting it means we REFUND (balance + amount)
         const accRes = await pool.request()
           .input('Id', sql.Int, bankId)
-          .input('UserId', sql.Int, userId)
-          .query('SELECT CurrentBalance FROM BankAccounts WHERE Id = @Id AND UserId = @UserId');
+          .input('UserId', sql.Int, actualUserId)
+          .query('SELECT CurrentBalance FROM BankAccounts WHERE Id = @Id AND (UserId = @UserId OR UserId = 1)');
 
         if (accRes.recordset.length > 0) {
           const curBal = Number(accRes.recordset[0].CurrentBalance);

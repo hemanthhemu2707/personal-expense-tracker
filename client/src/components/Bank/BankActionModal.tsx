@@ -21,6 +21,8 @@ import {
 } from 'lucide-react';
 import { api } from '../../services/api';
 import confetti from 'canvas-confetti';
+import { haptics } from '../../utils/haptics';
+import { DeleteConfirmModal } from '../Common/DeleteConfirmModal';
 
 interface Props {
   isOpen: boolean;
@@ -142,20 +144,29 @@ export const BankActionModal: React.FC<Props> = ({
     setLoadingHistory(false);
   };
 
-  const handleDeleteTx = async (tx: BankTransaction) => {
-    const isCredit = tx.transactionType === 'CREDIT';
-    const actionDesc = isCredit ? `deduct ₹${tx.amount} back from` : `refund ₹${tx.amount} back to`;
-    if (!window.confirm(`Delete transaction "${tx.sourceOrRecipient}" (₹${tx.amount})?\n\nThis will ${actionDesc} your bank account balance.`)) {
-      return;
-    }
+  const [txToDelete, setTxToDelete] = useState<BankTransaction | null>(null);
+  const [isDeletingTx, setIsDeletingTx] = useState(false);
 
+  const confirmDeleteTx = async () => {
+    if (!txToDelete) return;
+    setIsDeletingTx(true);
+    haptics.medium();
     try {
-      await api.deleteBankTransaction(tx.id);
+      await api.deleteBankTransaction(txToDelete.id);
+      haptics.success();
+      setTxToDelete(null);
       fetchHistory();
       onSuccess();
     } catch (err: any) {
       alert(err.message || 'Failed to delete transaction');
+    } finally {
+      setIsDeletingTx(false);
     }
+  };
+
+  const handleDeleteTx = (tx: BankTransaction) => {
+    setTxToDelete(tx);
+    haptics.light();
   };
 
   if (!isOpen) return null;
@@ -1124,6 +1135,24 @@ export const BankActionModal: React.FC<Props> = ({
         )}
         </div>
       </div>
+
+      {txToDelete && (
+        <DeleteConfirmModal
+          isOpen={Boolean(txToDelete)}
+          onClose={() => setTxToDelete(null)}
+          onConfirm={confirmDeleteTx}
+          title="Delete Bank Transaction"
+          description={`Delete this transaction permanently? This will ${txToDelete.transactionType === 'CREDIT' ? 'deduct' : 'refund'} ${formatINR(txToDelete.amount)} ${txToDelete.transactionType === 'CREDIT' ? 'back from' : 'back to'} your bank account balance.`}
+          details={[
+            { label: 'Payee / Source', value: txToDelete.sourceOrRecipient },
+            { label: 'Amount', value: formatINR(txToDelete.amount), isAmount: true },
+            { label: 'Type', value: txToDelete.transactionType === 'CREDIT' ? '🟢 Inflow (Credit)' : '🔴 Outflow (Debit)' },
+            { label: 'Category', value: txToDelete.category || 'General' },
+            { label: 'Date', value: formatDateIndian(txToDelete.transactionDate) }
+          ]}
+          isDeleting={isDeletingTx}
+        />
+      )}
     </div>
   );
 };
