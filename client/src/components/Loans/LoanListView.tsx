@@ -661,7 +661,15 @@ export const LoanListView: React.FC<Props> = ({
   };
 
   return (
-    <div>
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '16px',
+        width: '100%',
+        paddingBottom: '120px',
+      }}
+    >
       {/* Top Bar with Segmented Control & + Add Debt / Loan Button */}
       <div className="d-flex flex-column flex-sm-row justify-content-between align-items-stretch align-items-sm-center gap-2 mb-4">
         {/* Segmented Switch for Debts I Owe vs Money Lent vs Repayment Ledger */}

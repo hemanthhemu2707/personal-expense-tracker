@@ -117,7 +117,7 @@
   color: #0F172A !important;
 }
 
-[data-theme="light"] .text-white {
+[data-theme="light"] .text-white:not(.btn):not(.badge):not([class*="btn-"]):not([class*="badge-"]) {
   color: #0f172a !important;
 }
 
@@ -362,18 +362,24 @@ body {
 }
 
 /* ============================================================================
-   iOS GLASSMORPHIC SURFACES
+   iOS GLASSMORPHIC & BENTO SURFACES (Uniform Apple Bento Design Tokens)
    ============================================================================ */
-.glass-card {
-  background: var(--ios-glass-card);
-  backdrop-filter: blur(28px) saturate(180%);
-  -webkit-backdrop-filter: blur(28px) saturate(180%);
-  border: 1px solid var(--ios-border);
-  border-radius: 22px;
-  box-shadow: 
-    inset 0 1px 1px 0 rgba(255, 255, 255, 0.15),
-    0 12px 36px rgba(0, 0, 0, 0.4);
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease;
+.glass-card,
+.ios-section-card,
+.bento-card {
+  background: var(--ios-surface-card, #111827) !important;
+  border: 1px solid var(--ios-border-hairline, #1F2937) !important;
+  border-radius: 24px !important;
+  box-shadow: var(--ios-card-shadow, none) !important;
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.2s ease !important;
+}
+
+[data-theme="light"] .glass-card,
+[data-theme="light"] .ios-section-card,
+[data-theme="light"] .bento-card {
+  background: #FFFFFF !important;
+  border: 1px solid #E2E8F0 !important;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05) !important;
 }
 
 .glass-card:hover {
@@ -483,16 +489,20 @@ body {
 
 /* Lightweight section card for clean modal form grouping */
 .ios-section-card {
-  background: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 18px;
-  padding: 12px 14px;
+  background: var(--ios-surface-card, #111827) !important;
+  border: 1px solid var(--ios-border-hairline, #1F2937) !important;
+  border-radius: 20px !important;
+  padding: 14px 16px !important;
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
+[data-theme="light"] .ios-section-card {
+  background: #FFFFFF !important;
+  border: 1px solid #E2E8F0 !important;
+}
+
 .ios-section-card:focus-within {
-  border-color: rgba(48, 209, 88, 0.35);
-  background: rgba(255, 255, 255, 0.045);
+  border-color: var(--ios-accent-primary, #6366F1) !important;
 }
 
 .ios-grab-handle {
@@ -501,6 +511,10 @@ body {
   background: rgba(255, 255, 255, 0.28);
   border-radius: 10px;
   margin: 0 auto 16px;
+}
+
+[data-theme="light"] .ios-grab-handle {
+  background: rgba(0, 0, 0, 0.2);
 }
 
 @keyframes fadeIn {
@@ -518,21 +532,60 @@ body {
    ============================================================================ */
 .ios-segmented,
 .ios-segmented-control {
-  display: flex;
-  background: rgba(255, 255, 255, 0.06);
-  border-radius: 16px;
-  padding: 4px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  gap: 4px;
-  width: 100%;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  scrollbar-width: none;
+  display: flex !important;
+  background: var(--ios-surface-subtle, #1E293B) !important;
+  border-radius: 16px !important;
+  padding: 4px !important;
+  border: 1px solid var(--ios-border-hairline, #1F2937) !important;
+  gap: 4px !important;
+  width: 100% !important;
+  overflow-x: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  scrollbar-width: none !important;
+}
+
+[data-theme="light"] .ios-segmented,
+[data-theme="light"] .ios-segmented-control {
+  background: #F1F5F9 !important;
+  border-color: #E2E8F0 !important;
 }
 
 .ios-segmented::-webkit-scrollbar,
 .ios-segmented-control::-webkit-scrollbar {
-  display: none;
+  display: none !important;
+}
+
+.ios-segment-btn {
+  flex: 1 1 0% !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px !important;
+  padding: 8px 12px !important;
+  border-radius: 12px !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  border: none !important;
+  background: transparent !important;
+  color: var(--ios-text-secondary, #94A3B8) !important;
+  cursor: pointer !important;
+  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.ios-segment-btn.active {
+  background: var(--ios-surface-card, #111827) !important;
+  color: var(--ios-text-primary, #F8FAFC) !important;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.3) !important;
+}
+
+[data-theme="light"] .ios-segment-btn {
+  color: #64748B !important;
+}
+
+[data-theme="light"] .ios-segment-btn.active {
+  background: #FFFFFF !important;
+  color: var(--ios-accent-primary, #4F46E5) !important;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08) !important;
 }
 
 .ios-segmented-item,
@@ -729,80 +782,160 @@ body {
 }
 
 /* ============================================================================
-   iOS FORM CONTROLS & DATE PICKER
+   iOS FORM CONTROLS & DATE PICKER (Universal Bento Form Input Suite)
    ============================================================================ */
+.form-control,
+.form-select,
+.form-control-custom,
+.ios-input-box {
+  background: var(--ios-surface-subtle, #1E293B) !important;
+  border: 1px solid var(--ios-border-hairline, #1F2937) !important;
+  color: var(--ios-text-primary, #F8FAFC) !important;
+  border-radius: 14px !important;
+  font-family: inherit !important;
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  padding: 10px 14px !important;
+  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.form-control:focus,
+.form-select:focus,
+.form-control-custom:focus,
+.ios-input-box:focus {
+  background: var(--ios-surface-card, #111827) !important;
+  border-color: var(--ios-accent-primary, #6366F1) !important;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.22) !important;
+  color: var(--ios-text-primary, #F8FAFC) !important;
+  outline: none !important;
+}
+
+.form-control::placeholder,
+.form-control-custom::placeholder,
+.ios-input::placeholder {
+  color: var(--ios-text-muted, #64748B) !important;
+}
+
+[data-theme="light"] .form-control,
+[data-theme="light"] .form-select,
+[data-theme="light"] .form-control-custom,
+[data-theme="light"] .ios-input-box {
+  background: #F8FAFC !important;
+  border: 1px solid #CBD5E1 !important;
+  color: #0F172A !important;
+}
+
+[data-theme="light"] .form-control:focus,
+[data-theme="light"] .form-select:focus,
+[data-theme="light"] .form-control-custom:focus,
+[data-theme="light"] .ios-input-box:focus {
+  background: #FFFFFF !important;
+  border-color: #4F46E5 !important;
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.2) !important;
+  color: #0F172A !important;
+}
+
 .ios-input-group {
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid var(--ios-border);
+  background: var(--ios-surface-subtle, #1E293B);
+  border: 1px solid var(--ios-border-hairline, #1F2937);
   border-radius: 16px;
   padding: 4px 14px;
   transition: all 0.2s ease;
 }
 
 .ios-input-group:focus-within {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: var(--ios-blue);
-  box-shadow: 0 0 0 3px rgba(10, 132, 255, 0.25);
+  background: var(--ios-surface-card, #111827);
+  border-color: var(--ios-accent-primary, #6366F1);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.22);
 }
 
 .ios-input {
   background: transparent;
   border: none;
-  color: #fff;
+  color: var(--ios-text-primary, #F8FAFC);
   width: 100%;
   padding: 10px 0;
-  font-size: 15px;
+  font-size: 14px;
   outline: none;
   font-family: inherit;
 }
 
 .ios-input::placeholder {
-  color: var(--ios-text-dim);
+  color: var(--ios-text-muted, #64748B);
 }
 
 /* Date input styling */
 .ios-date-picker {
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid var(--ios-border-highlight);
-  border-radius: 16px;
-  color: #ffffff;
-  padding: 12px 16px;
-  font-size: 15px;
-  font-family: inherit;
-  font-weight: 600;
-  width: 100%;
-  outline: none;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-  color-scheme: dark;
-  -webkit-appearance: none;
-  appearance: none;
+  background: var(--ios-surface-subtle, #1E293B) !important;
+  border: 1px solid var(--ios-border-hairline, #1F2937) !important;
+  border-radius: 14px !important;
+  color: var(--ios-text-primary, #F8FAFC) !important;
+  padding: 10px 14px !important;
+  font-size: 13.5px !important;
+  font-family: inherit !important;
+  font-weight: 600 !important;
+  width: 100% !important;
+  outline: none !important;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
 
 .ios-date-picker:focus {
-  border-color: var(--ios-green);
-  background: rgba(255, 255, 255, 0.12);
-  box-shadow: 0 0 0 3px rgba(48, 209, 88, 0.25);
+  border-color: var(--ios-accent-primary, #6366F1) !important;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.22) !important;
 }
 
 .ios-date-picker::-webkit-calendar-picker-indicator {
   filter: invert(1);
   cursor: pointer;
-  opacity: 0.9;
-  font-size: 1.15rem;
-  padding: 2px;
+  opacity: 0.85;
+}
+
+[data-theme="light"] .ios-date-picker {
+  background: #F8FAFC !important;
+  border: 1px solid #CBD5E1 !important;
+  color: #0F172A !important;
+  color-scheme: light !important;
+}
+
+[data-theme="light"] .ios-date-picker::-webkit-calendar-picker-indicator {
+  filter: none !important;
 }
 
 /* Date Quick Pick Chips */
 .ios-chip {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid var(--ios-border);
-  border-radius: 20px;
-  color: var(--ios-text-secondary);
-  font-size: 12px;
-  font-weight: 600;
-  padding: 6px 14px;
-  cursor: pointer;
-  transition: all 0.15s ease;
+  background: var(--ios-surface-subtle, #1E293B) !important;
+  border: 1px solid var(--ios-border-hairline, #1F2937) !important;
+  border-radius: 9999px !important;
+  color: var(--ios-text-secondary, #94A3B8) !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  padding: 6px 13px !important;
+  cursor: pointer !important;
+  transition: all 0.15s ease !important;
+}
+
+.ios-chip:hover {
+  border-color: var(--ios-accent-primary, #6366F1) !important;
+  color: var(--ios-text-primary, #F8FAFC) !important;
+}
+
+.ios-chip.active {
+  background: var(--ios-accent-primary, #6366F1) !important;
+  border-color: var(--ios-accent-primary, #6366F1) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.35) !important;
+}
+
+[data-theme="light"] .ios-chip {
+  background: #F1F5F9 !important;
+  border-color: #E2E8F0 !important;
+  color: #475569 !important;
+}
+
+[data-theme="light"] .ios-chip.active {
+  background: #4F46E5 !important;
+  border-color: #4F46E5 !important;
+  color: #FFFFFF !important;
 }
 
 .ios-chip.active {

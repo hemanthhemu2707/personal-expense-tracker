@@ -637,8 +637,8 @@ export const QuickExpenseModal: React.FC<Props> = ({
                   <Calendar size={14} className="text-emerald flex-shrink-0" />
                   <input
                     type="date"
-                    className="form-control form-control-sm form-control-custom mono-font fs-8 py-0.5 border-0 bg-transparent text-white"
-                    style={{ minWidth: '125px', outline: 'none', boxShadow: 'none' }}
+                    className="form-control form-control-sm form-control-custom mono-font fs-8 py-0.5 border-0 bg-transparent"
+                    style={{ minWidth: '125px', outline: 'none', boxShadow: 'none', color: 'var(--ios-text-primary, #F8FAFC)' }}
                     value={expenseDate}
                     onChange={e => setExpenseDate(e.target.value)}
                     max={new Date().toISOString().split('T')[0]}
@@ -930,8 +930,8 @@ export const QuickExpenseModal: React.FC<Props> = ({
                   <Calendar size={14} className="text-emerald flex-shrink-0" />
                   <input
                     type="date"
-                    className="form-control form-control-sm form-control-custom mono-font fs-8 py-0.5 border-0 bg-transparent text-white"
-                    style={{ minWidth: '125px', outline: 'none', boxShadow: 'none' }}
+                    className="form-control form-control-sm form-control-custom mono-font fs-8 py-0.5 border-0 bg-transparent"
+                    style={{ minWidth: '125px', outline: 'none', boxShadow: 'none', color: 'var(--ios-text-primary, #F8FAFC)' }}
                     value={expenseDate}
                     onChange={e => setExpenseDate(e.target.value)}
                     max={new Date().toISOString().split('T')[0]}
@@ -1000,7 +1000,7 @@ export const QuickExpenseModal: React.FC<Props> = ({
                     inputMode="decimal"
                     pattern="[0-9]*\.?[0-9]*"
                     autoComplete="off"
-                    className="mono-font fw-bold text-white bg-transparent border-0 p-0 text-start"
+                    className="mono-font fw-bold bg-transparent border-0 p-0 text-start"
                     style={{
                       fontSize: '2rem',
                       outline: 'none',
@@ -1009,7 +1009,8 @@ export const QuickExpenseModal: React.FC<Props> = ({
                       width: amount ? `${Math.max(2, amount.length + 0.3)}ch` : '3ch',
                       maxWidth: '200px',
                       lineHeight: 1,
-                      caretColor: '#30d158'
+                      caretColor: '#30d158',
+                      color: 'var(--ios-text-primary, #F8FAFC)'
                     }}
                     placeholder="0"
                     value={amount}
@@ -1126,15 +1127,27 @@ export const QuickExpenseModal: React.FC<Props> = ({
                   </div>
                 ) : (
                   /* Expanded Searchable Dropdown (Inline in document flow - never overlaps or hides behind below fields!) */
-                  <div className="d-flex flex-column gap-2 p-2 rounded-3 bg-black bg-opacity-40 border border-emerald border-opacity-35 animate-fadeIn">
+                  <div
+                    className="d-flex flex-column gap-2 p-2 rounded-3 animate-fadeIn"
+                    style={{
+                      backgroundColor: 'var(--ios-surface-subtle, #1E293B)',
+                      border: '1px solid var(--ios-border-hairline, #1F2937)'
+                    }}
+                  >
                     {/* Live Search Input Bar */}
-                    <div className="d-flex align-items-center gap-2 px-2.5 py-1.5 rounded-2 bg-white bg-opacity-10 border border-white border-opacity-15">
+                    <div
+                      className="d-flex align-items-center gap-2 px-2.5 py-1.5 rounded-2"
+                      style={{
+                        backgroundColor: 'var(--ios-surface-card, #111827)',
+                        border: '1px solid var(--ios-border-hairline, #1F2937)'
+                      }}
+                    >
                       <Search size={14} className="text-emerald flex-shrink-0" />
                       <input
                         ref={catSearchInputRef}
                         type="text"
-                        className="border-0 bg-transparent text-white fs-8 w-100"
-                        style={{ outline: 'none', boxShadow: 'none' }}
+                        className="border-0 bg-transparent fs-8 w-100"
+                        style={{ outline: 'none', boxShadow: 'none', color: 'var(--ios-text-primary, #F8FAFC)' }}
                         placeholder="Type to filter categories (e.g. food, tea, fuel)..."
                         value={catSearch}
                         onChange={e => setCatSearch(e.target.value)}

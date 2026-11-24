@@ -202,80 +202,92 @@ export const ProfileModal: React.FC<Props> = ({
         <div className="glass-card p-3 mb-3 d-flex flex-column gap-2">
           <span className="fs-8 fw-bold text-uppercase text-dim mb-1">Preferences</span>
 
-          {/* Budget & Salary Config Button */}
-          {onOpenBudgetConfig && (
+            {/* Budget & Salary Config Button */}
+            {onOpenBudgetConfig && (
+              <button
+                className="btn btn-outline-light w-100 text-start d-flex justify-content-between align-items-center p-3 rounded-4"
+                style={{
+                  backgroundColor: 'var(--ios-surface-subtle, #1E293B)',
+                  borderColor: 'var(--ios-border-hairline, #1F2937)'
+                }}
+                onClick={() => {
+                  onClose();
+                  onOpenBudgetConfig();
+                }}
+              >
+                <div className="d-flex align-items-center gap-2">
+                  <Sliders size={18} className="text-info" />
+                  <div>
+                    <span className="fw-semibold d-block" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>Budget & Salary Day Config</span>
+                    <span className="text-dim fs-8">Salary Day: {getOrdinalSuffix(user.salaryDay || 2)} of month</span>
+                  </div>
+                </div>
+                <span className="text-dim fs-8 text-nowrap flex-shrink-0 ms-2">Configure ➔</span>
+              </button>
+            )}
+
+            {/* Categories Button */}
             <button
               className="btn btn-outline-light w-100 text-start d-flex justify-content-between align-items-center p-3 rounded-4"
-              style={{ background: 'rgba(255, 255, 255, 0.03)' }}
+              style={{
+                backgroundColor: 'var(--ios-surface-subtle, #1E293B)',
+                borderColor: 'var(--ios-border-hairline, #1F2937)'
+              }}
               onClick={() => {
                 onClose();
-                onOpenBudgetConfig();
+                onOpenCategories();
               }}
             >
               <div className="d-flex align-items-center gap-2">
-                <Sliders size={18} className="text-info" />
-                <div>
-                  <span className="fw-semibold text-white d-block">Budget & Salary Day Config</span>
-                  <span className="text-dim fs-8">Salary Day: {getOrdinalSuffix(user.salaryDay || 2)} of month</span>
-                </div>
+                <Tag size={18} className="text-emerald" />
+                <span className="fw-semibold" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>Customize & Edit Categories</span>
               </div>
               <span className="text-dim fs-8 text-nowrap flex-shrink-0 ms-2">Configure ➔</span>
             </button>
-          )}
 
-          {/* Categories Button */}
-          <button
-            className="btn btn-outline-light w-100 text-start d-flex justify-content-between align-items-center p-3 rounded-4"
-            style={{ background: 'rgba(255, 255, 255, 0.03)' }}
-            onClick={() => {
-              onClose();
-              onOpenCategories();
-            }}
-          >
-            <div className="d-flex align-items-center gap-2">
-              <Tag size={18} className="text-emerald" />
-              <span className="fw-semibold">Customize & Edit Categories</span>
-            </div>
-            <span className="text-dim fs-8 text-nowrap flex-shrink-0 ms-2">Configure ➔</span>
-          </button>
+            {/* Email Notifications Button */}
+            {onOpenEmailConfig && (
+              <button
+                className="btn btn-outline-light w-100 text-start d-flex justify-content-between align-items-center p-3 rounded-4"
+                style={{
+                  backgroundColor: 'var(--ios-surface-subtle, #1E293B)',
+                  borderColor: 'var(--ios-border-hairline, #1F2937)'
+                }}
+                onClick={() => {
+                  onClose();
+                  onOpenEmailConfig();
+                }}
+              >
+                <div className="d-flex align-items-center gap-2">
+                  <Bell size={18} className="text-warning" />
+                  <div>
+                    <span className="fw-semibold d-block" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>Automated Email Alerts & Triggers</span>
+                    <span className="text-dim fs-8">Daily digests, breach warnings & SMTP</span>
+                  </div>
+                </div>
+                <span className="text-dim fs-8 text-nowrap flex-shrink-0 ms-2">Configure ➔</span>
+              </button>
+            )}
 
-          {/* Email Notifications Button */}
-          {onOpenEmailConfig && (
-            <button
-              className="btn btn-outline-light w-100 text-start d-flex justify-content-between align-items-center p-3 rounded-4"
-              style={{ background: 'rgba(255, 255, 255, 0.03)' }}
-              onClick={() => {
-                onClose();
-                onOpenEmailConfig();
+            {/* Security & Sync Info */}
+            <div
+              className="p-3 rounded-4 d-flex justify-content-between align-items-center"
+              style={{
+                backgroundColor: 'var(--ios-surface-subtle, #1E293B)',
+                border: '1px solid var(--ios-border-hairline, #1F2937)'
               }}
             >
               <div className="d-flex align-items-center gap-2">
-                <Bell size={18} className="text-warning" />
+                <ShieldCheck size={18} className="text-emerald" />
                 <div>
-                  <span className="fw-semibold text-white d-block">Automated Email Alerts & Triggers</span>
-                  <span className="text-dim fs-8">Daily digests, breach warnings & SMTP</span>
+                  <span className="fw-semibold d-block fs-7" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>End-to-End Secure Sync</span>
+                  <span className="text-dim fs-8">256-bit encrypted • Offline-first resilient</span>
                 </div>
               </div>
-              <span className="text-dim fs-8 text-nowrap flex-shrink-0 ms-2">Configure ➔</span>
-            </button>
-          )}
-
-          {/* Security & Sync Info */}
-          <div
-            className="p-3 rounded-4 d-flex justify-content-between align-items-center"
-            style={{ background: 'rgba(255, 255, 255, 0.03)' }}
-          >
-            <div className="d-flex align-items-center gap-2">
-              <ShieldCheck size={18} className="text-emerald" />
-              <div>
-                <span className="fw-semibold text-white d-block fs-7">End-to-End Secure Sync</span>
-                <span className="text-dim fs-8">256-bit encrypted • Offline-first resilient</span>
-              </div>
+              <span className="badge-soft badge-soft-success py-1 px-2" style={{ fontSize: '9px' }}>
+                Verified Active
+              </span>
             </div>
-            <span className="badge-soft badge-soft-success py-1 px-2" style={{ fontSize: '9px' }}>
-              Verified Active
-            </span>
-          </div>
         </div>
 
         {/* 3. Theme Appearance Selector */}

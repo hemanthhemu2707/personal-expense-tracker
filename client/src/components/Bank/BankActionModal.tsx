@@ -426,8 +426,8 @@ export const BankActionModal: React.FC<Props> = ({
                       key={acc.id}
                       className="p-2.5 rounded-3 d-flex align-items-center justify-content-between"
                       style={{
-                        background: isSelected ? 'rgba(239, 68, 68, 0.16)' : 'rgba(255, 255, 255, 0.04)',
-                        border: isSelected ? '1.5px solid #ef4444' : '1px solid rgba(255, 255, 255, 0.08)',
+                        background: isSelected ? 'rgba(239, 68, 68, 0.14)' : 'var(--ios-surface-subtle, #1E293B)',
+                        border: isSelected ? '1.5px solid #ef4444' : '1px solid var(--ios-border-hairline, #1F2937)',
                         cursor: 'pointer'
                       }}
                       onClick={() => setTransferFromId(acc.id)}
@@ -440,11 +440,11 @@ export const BankActionModal: React.FC<Props> = ({
                           onChange={() => setTransferFromId(acc.id)}
                         />
                         <div>
-                          <span className="text-white fw-bold fs-7 d-block">{acc.bankName}</span>
+                          <span className="fw-bold fs-7 d-block" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>{acc.bankName}</span>
                           <span className="text-dim fs-8">{acc.accountType} ({acc.accountNumberMasked || '••••'})</span>
                         </div>
                       </div>
-                      <span className="mono-font fw-bold text-white fs-7">{formatINR(acc.currentBalance)}</span>
+                      <span className="mono-font fw-bold fs-7" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>{formatINR(acc.currentBalance)}</span>
                     </div>
                   );
                 })}
@@ -462,8 +462,8 @@ export const BankActionModal: React.FC<Props> = ({
                       key={acc.id}
                       className="p-2.5 rounded-3 d-flex align-items-center justify-content-between"
                       style={{
-                        background: isSelected ? 'rgba(48, 209, 88, 0.16)' : 'rgba(255, 255, 255, 0.04)',
-                        border: isSelected ? '1.5px solid var(--ios-green)' : '1px solid rgba(255, 255, 255, 0.08)',
+                        background: isSelected ? 'rgba(48, 209, 88, 0.14)' : 'var(--ios-surface-subtle, #1E293B)',
+                        border: isSelected ? '1.5px solid var(--ios-green)' : '1px solid var(--ios-border-hairline, #1F2937)',
                         cursor: isSame ? 'not-allowed' : 'pointer',
                         opacity: isSame ? 0.4 : 1
                       }}
@@ -478,7 +478,7 @@ export const BankActionModal: React.FC<Props> = ({
                           onChange={() => { if (!isSame) setTransferToId(acc.id); }}
                         />
                         <div>
-                          <span className="text-white fw-bold fs-7 d-block">{acc.bankName}</span>
+                          <span className="fw-bold fs-7 d-block" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>{acc.bankName}</span>
                           <span className="text-dim fs-8">{acc.accountType} ({acc.accountNumberMasked || '••••'})</span>
                         </div>
                       </div>
@@ -498,13 +498,14 @@ export const BankActionModal: React.FC<Props> = ({
                   type="text"
                   inputMode="decimal"
                   pattern="[0-9]*\.?[0-9]*"
-                  className="mono-font fw-bold text-white bg-transparent border-0 p-0 text-start"
+                  className="mono-font fw-bold bg-transparent border-0 p-0 text-start"
                   style={{
                     fontSize: '2.8rem',
                     outline: 'none',
                     width: transferAmount ? `${Math.max(2, transferAmount.length + 0.3)}ch` : '3ch',
                     maxWidth: '240px',
-                    caretColor: '#30d158'
+                    caretColor: '#30d158',
+                    color: 'var(--ios-text-primary, #F8FAFC)'
                   }}
                   placeholder="0"
                   value={transferAmount}

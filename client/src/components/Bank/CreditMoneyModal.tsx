@@ -166,10 +166,16 @@ export const CreditMoneyModal: React.FC<Props> = ({
                 +{formatINR(successData.amountCredited)}
               </div>
 
-              <div className="p-3 rounded-4 bg-dark bg-opacity-50 border border-white border-opacity-10 text-start fs-8">
+              <div
+                className="p-3 rounded-4 text-start fs-8"
+                style={{
+                  backgroundColor: 'var(--ios-surface-subtle, #1E293B)',
+                  border: '1px solid var(--ios-border-hairline, #1F2937)'
+                }}
+              >
                 <div className="d-flex justify-content-between mb-1">
                   <span className="text-dim">Credited Account:</span>
-                  <span className="text-white fw-bold">{successData.bankName}</span>
+                  <span className="fw-bold" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>{successData.bankName}</span>
                 </div>
                 <div className="d-flex justify-content-between mb-1">
                   <span className="text-dim">Category:</span>
@@ -216,7 +222,7 @@ export const CreditMoneyModal: React.FC<Props> = ({
                   inputMode="decimal"
                   pattern="[0-9]*\.?[0-9]*"
                   autoComplete="off"
-                  className="mono-font fw-bold text-white bg-transparent border-0 p-0 text-start"
+                  className="mono-font fw-bold bg-transparent border-0 p-0 text-start"
                   style={{
                     fontSize: '2.8rem',
                     outline: 'none',
@@ -224,7 +230,8 @@ export const CreditMoneyModal: React.FC<Props> = ({
                     width: amount ? `${Math.max(2, amount.length + 0.3)}ch` : '3ch',
                     maxWidth: '240px',
                     lineHeight: 1,
-                    caretColor: '#30d158'
+                    caretColor: '#30d158',
+                    color: 'var(--ios-text-primary, #F8FAFC)'
                   }}
                   placeholder="0"
                   value={amount}

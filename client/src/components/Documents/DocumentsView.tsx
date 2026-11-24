@@ -318,7 +318,15 @@ export const DocumentsView: React.FC = () => {
   };
 
   return (
-    <div className="container-fluid px-0">
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '16px',
+        width: '100%',
+        paddingBottom: '120px',
+      }}
+    >
       {/* 1. Header Vault Banner */}
       <div className="glass-card p-3 p-md-4 mb-3 border-emerald border-opacity-30">
         <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">

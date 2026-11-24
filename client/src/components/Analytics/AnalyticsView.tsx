@@ -267,7 +267,15 @@ export const AnalyticsView: React.FC<Props> = ({
   };
 
   return (
-    <div className="pb-5">
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '16px',
+        width: '100%',
+        paddingBottom: '120px',
+      }}
+    >
       {/* 1. NET POSITION & LIQUIDITY HERO */}
       <div className="glass-card p-3 p-xl-4 mb-4">
         <div className="d-flex justify-content-between align-items-center mb-3">

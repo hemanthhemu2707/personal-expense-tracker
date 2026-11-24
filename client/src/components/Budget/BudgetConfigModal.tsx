@@ -200,15 +200,17 @@ export const BudgetConfigModal: React.FC<Props> = ({
                 <div
                   className="p-3 rounded-4 mb-2"
                   style={{
-                    background: 'rgba(15, 23, 42, 0.85)',
-                    border: '1px solid rgba(255, 255, 255, 0.12)'
+                    background: 'var(--ios-surface-subtle, #1E293B)',
+                    border: '1px solid var(--ios-border-hairline, #1F2937)'
                   }}
                 >
                   <div className="d-flex align-items-center gap-2 mb-1">
                     <span className="badge-soft badge-soft-success py-0 px-2" style={{ fontSize: '10px' }}>
                       ⚡ RECOMMENDED
                     </span>
-                    <span className="fs-8 fw-bold text-white">Dynamic Safe Target</span>
+                    <span className="fs-8 fw-bold" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>
+                      Dynamic Safe Target
+                    </span>
                   </div>
                   <span className="fs-8 text-dim d-block mb-1" style={{ lineHeight: '1.45' }}>
                     Divides your remaining monthly safe-to-spend pool by the exact number of days remaining until your salary on the {getOrdinalSuffix(salaryDay)}.
@@ -279,7 +281,7 @@ export const BudgetConfigModal: React.FC<Props> = ({
               <div className="row g-2">
                 <div className="col-6">
                   <div className="text-dim fs-8">Monthly Inflow:</div>
-                  <div className="mono-font fw-bold text-white fs-7">{formatINR(parsedIncome)}</div>
+                  <div className="mono-font fw-bold fs-7" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>{formatINR(parsedIncome)}</div>
                 </div>
                 <div className="col-6">
                   <div className="text-dim fs-8">Fixed EMIs:</div>

@@ -615,7 +615,15 @@ export const TransactionHistoryView: React.FC<Props> = ({
   };
 
   return (
-    <div className="d-flex flex-column gap-3 mb-4">
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '16px',
+        width: '100%',
+        paddingBottom: '120px',
+      }}
+    >
       {/* 1. TOP BENTO LEDGER HEADER */}
       <div className="d-flex align-items-center justify-content-between pt-1">
         <div>
@@ -677,58 +685,85 @@ export const TransactionHistoryView: React.FC<Props> = ({
       </div>
 
       {/* 2. 2-COLUMN BENTO METRIC CARDS (Clean tabular numbers, zero text wrapping bugs!) */}
-      <div className="row g-2.5">
-        <div className="col-6">
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+          gap: '12px',
+          width: '100%',
+        }}
+      >
+        <div
+          className="rounded-2xl border transition-all"
+          style={{
+            backgroundColor: 'var(--ios-surface-card, #111827)',
+            borderColor: 'var(--ios-border-hairline, #1F2937)',
+            boxShadow: 'var(--ios-card-shadow, none)',
+            padding: '14px 16px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+          }}
+        >
+          <div className="d-flex align-items-center justify-content-between mb-1.5">
+            <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--ios-text-secondary, #94A3B8)' }}>
+              Total Outflow
+            </span>
+            <ArrowUpRight size={14} style={{ color: 'var(--ios-status-danger, #F43F5E)' }} />
+          </div>
           <div
-            className="p-3 rounded-4 border transition-all h-100"
             style={{
-              backgroundColor: 'var(--ios-surface-card, #111827)',
-              borderColor: 'var(--ios-border-hairline, #1F2937)',
-              boxShadow: 'var(--ios-card-shadow, none)'
+              fontSize: '18px',
+              fontWeight: 700,
+              fontVariantNumeric: 'tabular-nums',
+              letterSpacing: '-0.02em',
+              color: 'var(--ios-text-primary, #F8FAFC)',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
             }}
           >
-            <div className="d-flex align-items-center justify-content-between mb-1">
-              <span className="fs-9 fw-medium text-nowrap" style={{ color: 'var(--ios-text-secondary, #94A3B8)' }}>
-                Total Outflow
-              </span>
-              <ArrowUpRight size={13} style={{ color: 'var(--ios-status-danger, #F43F5E)' }} />
-            </div>
-            <div
-              className="fw-bold fs-6 tracking-tight text-truncate"
-              style={{ fontVariantNumeric: 'tabular-nums', color: 'var(--ios-text-primary, #F8FAFC)' }}
-            >
-              {formatINR(totalFilteredAmount)}
-            </div>
-            <div className="fs-9 text-dim mt-0.5 text-truncate">
-              {txCount} records logged
-            </div>
+            {formatINR(totalFilteredAmount)}
+          </div>
+          <div style={{ fontSize: '11px', color: 'var(--ios-text-muted, #64748B)', marginTop: '2px' }}>
+            {txCount} records logged
           </div>
         </div>
 
-        <div className="col-6">
+        <div
+          className="rounded-2xl border transition-all"
+          style={{
+            backgroundColor: 'var(--ios-surface-card, #111827)',
+            borderColor: 'var(--ios-border-hairline, #1F2937)',
+            boxShadow: 'var(--ios-card-shadow, none)',
+            padding: '14px 16px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+          }}
+        >
+          <div className="d-flex align-items-center justify-content-between mb-1.5">
+            <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--ios-text-secondary, #94A3B8)' }}>
+              Velocity / Day
+            </span>
+            <Clock size={14} style={{ color: 'var(--ios-accent-primary, #6366F1)' }} />
+          </div>
           <div
-            className="p-3 rounded-4 border transition-all h-100"
             style={{
-              backgroundColor: 'var(--ios-surface-card, #111827)',
-              borderColor: 'var(--ios-border-hairline, #1F2937)',
-              boxShadow: 'var(--ios-card-shadow, none)'
+              fontSize: '18px',
+              fontWeight: 700,
+              fontVariantNumeric: 'tabular-nums',
+              letterSpacing: '-0.02em',
+              color: 'var(--ios-text-primary, #F8FAFC)',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+              whiteSpace: 'nowrap',
             }}
           >
-            <div className="d-flex align-items-center justify-content-between mb-1">
-              <span className="fs-9 fw-medium text-nowrap" style={{ color: 'var(--ios-text-secondary, #94A3B8)' }}>
-                Velocity / Day
-              </span>
-              <Clock size={13} style={{ color: 'var(--ios-accent-primary, #6366F1)' }} />
-            </div>
-            <div
-              className="fw-bold fs-6 tracking-tight text-truncate"
-              style={{ fontVariantNumeric: 'tabular-nums', color: 'var(--ios-text-primary, #F8FAFC)' }}
-            >
-              {formatINR(avgDailySpend)}
-            </div>
-            <div className="fs-9 text-dim mt-0.5 text-truncate">
-              Avg {formatINR(avgTicket)}/txn
-            </div>
+            {formatINR(avgDailySpend)}
+          </div>
+          <div style={{ fontSize: '11px', color: 'var(--ios-text-muted, #64748B)', marginTop: '2px' }}>
+            Avg {formatINR(avgTicket)}/txn
           </div>
         </div>
       </div>
@@ -736,38 +771,73 @@ export const TransactionHistoryView: React.FC<Props> = ({
       {/* 3. DYNAMIC SALARY RUNWAY STRIP */}
       {metrics && (
         <div
-          className="p-2.5 rounded-3 border d-flex align-items-center justify-content-between gap-2"
+          className="rounded-2xl border transition-all"
           style={{
             backgroundColor: 'var(--ios-surface-card, #111827)',
-            borderColor: 'var(--ios-border-hairline, #1F2937)'
+            borderColor: 'var(--ios-border-hairline, #1F2937)',
+            boxShadow: 'var(--ios-card-shadow, none)',
+            padding: '12px 14px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
           }}
         >
-          <div className="d-flex align-items-center gap-2 min-w-0">
+          <div style={{ display: 'flex', alignItems: 'center', gap: '10px', minWidth: 0 }}>
             <div
-              className="rounded-2 d-flex align-items-center justify-content-center flex-shrink-0"
               style={{
-                width: '28px',
-                height: '28px',
+                width: '32px',
+                height: '32px',
+                borderRadius: '10px',
                 backgroundColor: 'var(--ios-accent-soft, rgba(99,102,241,0.16))',
-                color: 'var(--ios-accent-primary, #6366F1)'
+                color: 'var(--ios-accent-primary, #6366F1)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
               }}
             >
-              <Compass size={14} />
+              <Compass size={16} />
             </div>
-            <div className="min-w-0">
-              <div className="fs-8 fw-bold text-truncate" style={{ color: 'var(--ios-text-primary, #F8FAFC)', fontVariantNumeric: 'tabular-nums' }}>
+            <div style={{ minWidth: 0 }}>
+              <div
+                style={{
+                  fontSize: '13px',
+                  fontWeight: 700,
+                  color: 'var(--ios-text-primary, #F8FAFC)',
+                  fontVariantNumeric: 'tabular-nums',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
                 Safe Daily: {formatINR(metrics.dailySalaryRunway || 0)}/d
               </div>
-              <div className="fs-9 text-dim text-truncate">
+              <div
+                style={{
+                  fontSize: '11px',
+                  color: 'var(--ios-text-muted, #64748B)',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'nowrap',
+                }}
+              >
                 {formatINR(metrics.remainingThisMonth)} pool • {metrics.salaryCycle?.remainingDaysToSalary || 9}d left
               </div>
             </div>
           </div>
-          <div className="text-end flex-shrink-0">
-            <div className="fs-8 fw-bold" style={{ color: 'var(--ios-status-success, #10B981)', fontVariantNumeric: 'tabular-nums' }}>
+          <div style={{ textAlign: 'right', flexShrink: 0 }}>
+            <div
+              style={{
+                fontSize: '13px',
+                fontWeight: 700,
+                color: 'var(--ios-status-success, #10B981)',
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
               {formatINR(metrics.maxCanSpendThisWeek ?? Math.max(0, (metrics.weeklyTargetFixed || 4900) - metrics.spentThisWeek))} left
             </div>
-            <div className="fs-9 text-dim">
+            <div style={{ fontSize: '11px', color: 'var(--ios-text-muted, #64748B)' }}>
               of {formatINR(metrics.weeklyTargetFixed || 4900)}
             </div>
           </div>

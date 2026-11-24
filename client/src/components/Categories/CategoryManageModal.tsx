@@ -181,7 +181,7 @@ export const CategoryManageModal: React.FC<Props> = ({
               {activeTab === 'expense' ? <Tag size={20} /> : <Landmark size={20} />}
             </div>
             <div>
-              <h5 className="text-white fw-bold mb-0">Manage Categories</h5>
+              <h5 className="fw-bold mb-0" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>Manage Categories</h5>
               <span className="text-dim fs-8">Customize expense and loan/debt classifications</span>
             </div>
           </div>
@@ -191,12 +191,10 @@ export const CategoryManageModal: React.FC<Props> = ({
         </div>
 
         {/* Tabs: Expense Categories vs Loan Categories */}
-        <div className="p-1 rounded-4 d-flex align-items-center mb-3 flex-shrink-0" style={{ background: 'rgba(255, 255, 255, 0.05)' }}>
+        <div className="ios-segmented-control mb-3 flex-shrink-0">
           <button
             type="button"
-            className={`btn btn-sm w-50 py-2 rounded-3 fw-semibold fs-8 d-flex align-items-center justify-content-center gap-1.5 ${
-              activeTab === 'expense' ? 'btn-success text-white shadow-sm' : 'text-dim text-hover-white'
-            }`}
+            className={`ios-segment-btn text-nowrap ${activeTab === 'expense' ? 'active' : ''}`}
             onClick={() => setActiveTab('expense')}
           >
             <Tag size={14} />
@@ -204,9 +202,7 @@ export const CategoryManageModal: React.FC<Props> = ({
           </button>
           <button
             type="button"
-            className={`btn btn-sm w-50 py-2 rounded-3 fw-semibold fs-8 d-flex align-items-center justify-content-center gap-1.5 ${
-              activeTab === 'loan' ? 'btn-success text-white shadow-sm' : 'text-dim text-hover-white'
-            }`}
+            className={`ios-segment-btn text-nowrap ${activeTab === 'loan' ? 'active' : ''}`}
             onClick={() => setActiveTab('loan')}
           >
             <Landmark size={14} />
@@ -234,7 +230,7 @@ export const CategoryManageModal: React.FC<Props> = ({
             {/* Add New Expense Category Form */}
             {showAddForm && (
               <form onSubmit={handleCreate} className="glass-card p-3 mb-3 border-emerald">
-                <h6 className="fw-bold text-white mb-2 fs-7">Create New Expense Category</h6>
+                <h6 className="fw-bold mb-2 fs-7" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>Create New Expense Category</h6>
                 <div className="d-flex gap-2 mb-2">
                   <input
                     type="text"
