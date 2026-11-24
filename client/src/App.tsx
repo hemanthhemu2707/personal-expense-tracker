@@ -58,8 +58,10 @@ import {
   Smartphone,
   FileText,
   X,
+  ChevronUp,
   Sun,
   Moon,
+  Sparkles,
   Layers,
   Code2,
   Cpu,
@@ -266,7 +268,7 @@ export const App: React.FC = () => {
   const [showAllDashboardExpenses, setShowAllDashboardExpenses] = useState(false);
 
   // 3-Tier Design System State (PhonePe Purple / Slate / Light)
-  const [themePreference, setThemePreference] = useState<string>(() => {
+  const [themePreference, setThemePreferenceState] = useState<string>(() => {
     return localStorage.getItem('fintracker_theme') || localStorage.getItem('fintracker_theme_pref') || 'phonepe';
   });
 
@@ -280,11 +282,33 @@ export const App: React.FC = () => {
     return 'phonepe';
   }, [themePreference]);
 
+  const setThemePreference = useCallback((pref: string) => {
+    setThemePreferenceState(pref);
+    const resolved =
+      pref === 'system'
+        ? (typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'phonepe' : 'light')
+        : (pref as 'phonepe' | 'light' | 'dark');
+    localStorage.setItem('fintracker_theme', resolved);
+    localStorage.setItem('fintracker_theme_pref', pref);
+    document.documentElement.setAttribute('data-theme', resolved);
+  }, []);
+
+  const handleToggleTheme = useCallback(() => {
+    haptics.light();
+    const nextTheme: 'phonepe' | 'light' | 'dark' =
+      resolvedThemeName === 'phonepe'
+        ? 'light'
+        : resolvedThemeName === 'light'
+        ? 'dark'
+        : 'phonepe';
+    setThemePreference(nextTheme);
+  }, [resolvedThemeName, setThemePreference]);
+
   const theme = SEMANTIC_THEMES[resolvedThemeName] || SEMANTIC_THEMES.phonepe;
 
   useEffect(() => {
-    const activeTheme = localStorage.getItem('fintracker_theme') || resolvedThemeName;
-    document.documentElement.setAttribute('data-theme', activeTheme);
+    document.documentElement.setAttribute('data-theme', resolvedThemeName);
+    localStorage.setItem('fintracker_theme', resolvedThemeName);
     localStorage.setItem('fintracker_theme_pref', themePreference);
   }, [resolvedThemeName, themePreference]);
 
@@ -314,6 +338,37 @@ export const App: React.FC = () => {
       stopNotificationScheduler();
     };
   }, [branding.name]);
+
+  // Floating "Move to Top" state & scroll monitoring
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  const [showScrollTop, setShowScrollTop] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      const elScroll = scrollContainerRef.current ? scrollContainerRef.current.scrollTop : 0;
+      const winScroll = window.scrollY || document.documentElement.scrollTop || 0;
+      setShowScrollTop(elScroll > 240 || winScroll > 240);
+    };
+
+    const container = scrollContainerRef.current;
+    if (container) {
+      container.addEventListener('scroll', handleScroll, { passive: true });
+    }
+    window.addEventListener('scroll', handleScroll, { passive: true });
+
+    return () => {
+      if (container) container.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('scroll', handleScroll);
+    };
+  }, []);
+
+  const handleScrollToTop = () => {
+    haptics.light();
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isStudioExpanded, setIsStudioExpanded] = useState(false);
@@ -778,7 +833,7 @@ export const App: React.FC = () => {
     <div
       className="min-vh-100 d-flex flex-column"
       style={{
-        backgroundColor: resolvedThemeName === 'dark' ? '#060911' : '#F1F5F9',
+        backgroundColor: theme.bgCanvas,
         color: theme.textPrimary,
         fontFamily: 'var(--ios-font)',
       }}
@@ -787,7 +842,7 @@ export const App: React.FC = () => {
       <header
         className="d-none d-lg-flex align-items-center justify-content-between px-4 py-2.5 border-bottom sticky-top z-3"
         style={{
-          backgroundColor: resolvedThemeName === 'dark' ? 'rgba(15, 23, 42, 0.85)' : 'rgba(255, 255, 255, 0.85)',
+          backgroundColor: theme.tabBlurBg || (resolvedThemeName === 'light' ? 'rgba(255, 255, 255, 0.85)' : 'rgba(15, 23, 42, 0.85)'),
           backdropFilter: 'blur(16px)',
           WebkitBackdropFilter: 'blur(16px)',
           borderColor: theme.borderHairline,
@@ -841,12 +896,13 @@ export const App: React.FC = () => {
 
           <button
             type="button"
-            onClick={() => setThemePreference(resolvedThemeName === 'dark' ? 'light' : 'dark')}
+            onClick={handleToggleTheme}
             className="btn btn-sm d-flex align-items-center gap-1.5 px-3 py-1.5 rounded-3 fs-8 fw-semibold cursor-pointer text-white"
             style={{ backgroundColor: theme.accentPrimary, border: 'none' }}
+            title="Cycle: PhonePe Purple -> Daylight -> Dark"
           >
-            {resolvedThemeName === 'dark' ? <Sun size={13} /> : <Moon size={13} />}
-            <span>Toggle {resolvedThemeName === 'dark' ? 'Light' : 'Dark'}</span>
+            {resolvedThemeName === 'phonepe' ? <Sparkles size={13} /> : resolvedThemeName === 'dark' ? <Sun size={13} /> : <Moon size={13} />}
+            <span>Theme: {resolvedThemeName.toUpperCase()}</span>
           </button>
 
           <button
@@ -919,6 +975,7 @@ export const App: React.FC = () => {
 
                 {/* Scrollable Screen Content (With ample pb-32 bottom dock clearance and 16px lateral padding) */}
                 <div
+                  ref={scrollContainerRef}
                   className="flex-grow-1 overflow-y-auto no-scrollbar app-scroll-content"
                   style={{
                     padding: '16px 16px 120px 16px',
@@ -941,7 +998,7 @@ export const App: React.FC = () => {
                       branding={branding}
                       isPrivacyMode={isPrivacyMode}
                       onTogglePrivacyMode={togglePrivacyMode}
-                      onToggleTheme={() => setThemePreference(resolvedThemeName === 'dark' ? 'light' : 'dark')}
+                      onToggleTheme={handleToggleTheme}
                       onOpenQuickAdd={() => {
                         setEditingExpense(null);
                         setIsQuickAddOpen(true);
@@ -983,6 +1040,8 @@ export const App: React.FC = () => {
                             bankAccounts={data.bankAccounts || []}
                             metrics={data.metrics}
                             isPrivacyMode={isPrivacyMode}
+                            theme={theme}
+                            themeMode={resolvedThemeName}
                             onDelete={handleDeleteExpense}
                             onEdit={(exp) => {
                               setEditingExpense(exp);
@@ -1065,6 +1124,30 @@ export const App: React.FC = () => {
                     />
                   )}
                 </div>
+
+                {/* Floating "Move to Top" Action Trigger (Appears when scrolled down) */}
+                {showScrollTop && (
+                  <button
+                    type="button"
+                    onClick={handleScrollToTop}
+                    className="position-absolute d-flex align-items-center justify-content-center border-0 cursor-pointer transition animate-scaleUp active:scale-90"
+                    style={{
+                      bottom: '78px',
+                      right: '16px',
+                      width: '44px',
+                      height: '44px',
+                      borderRadius: '50%',
+                      backgroundColor: theme.accentPrimary,
+                      color: theme.accentText || '#FFFFFF',
+                      boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
+                      zIndex: 1040,
+                    }}
+                    title="Move to Top"
+                    aria-label="Move to Top"
+                  >
+                    <ChevronUp size={22} />
+                  </button>
+                )}
 
                 {/* Modern Fixed Bottom Navigation Dock with Elevated Center '+' Action Button */}
                 <div

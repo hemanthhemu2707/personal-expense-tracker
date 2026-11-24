@@ -89,19 +89,19 @@ export const FinancialHealthScoreCard: React.FC<Props> = ({
   if (totalScore >= 88) {
     grade = 'A+ Prime';
     gradeColor = theme.statusSuccess;
-    summaryText = 'Prime discipline: Target savings secured with safe buffer pacing.';
+    summaryText = 'Target savings secured with safe buffer pacing.';
   } else if (totalScore >= 75) {
     grade = 'A Solid';
     gradeColor = '#34D399';
-    summaryText = 'Solid health. Pacing remains comfortable within month ceiling.';
+    summaryText = 'Pacing remains comfortable within monthly budget.';
   } else if (totalScore >= 60) {
     grade = 'B Moderate';
     gradeColor = theme.statusWarning;
-    summaryText = 'Moderate burn rate. Watch discretionary outflows to maintain buffer.';
+    summaryText = 'Moderate velocity. Maintain your discretionary buffer.';
   } else {
     grade = 'C Caution';
     gradeColor = theme.statusDanger;
-    summaryText = 'High spend velocity relative to remaining runway days.';
+    summaryText = 'High spend velocity relative to remaining days.';
   }
 
   return (
@@ -156,19 +156,24 @@ export const FinancialHealthScoreCard: React.FC<Props> = ({
             </div>
           </div>
 
-          <div>
+          <div className="min-w-0 flex-1">
             <div className="d-flex align-items-center gap-2">
-              <span className="fs-7 fw-bold" style={{ color: theme.textPrimary }}>
-                Financial Health Score
+              <span className="fs-7 fw-bold text-nowrap" style={{ color: theme.textPrimary }}>
+                Financial Health
               </span>
               <span
-                className="px-2 py-0.5 rounded-full fs-9 fw-bold"
-                style={{ backgroundColor: `${gradeColor}20`, color: gradeColor }}
+                className="px-2 py-0.5 rounded-full fs-9 fw-bold flex-shrink-0"
+                style={{
+                  backgroundColor: `${gradeColor}20`,
+                  color: gradeColor,
+                  whiteSpace: 'nowrap',
+                  lineHeight: '16px',
+                }}
               >
                 {grade}
               </span>
             </div>
-            <div className="fs-9 mt-0.5" style={{ color: theme.textMuted, lineHeight: '14px' }}>
+            <div className="fs-9 mt-0.5" style={{ color: theme.textMuted, lineHeight: '15px' }}>
               {summaryText}
             </div>
           </div>

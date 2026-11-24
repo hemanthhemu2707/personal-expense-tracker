@@ -59,7 +59,7 @@ export const DebtPrepaymentSimulator: React.FC<Props> = ({ loans }) => {
     <div
       className="glass-card p-3 p-md-4 mb-4 rounded-4 position-relative overflow-hidden"
       style={{
-        background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(15, 23, 42, 0.85) 100%)',
+        background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.10) 0%, var(--ios-surface-card, #140E2E) 100%)',
         border: '1px solid rgba(16, 185, 129, 0.3)'
       }}
     >
@@ -82,8 +82,8 @@ export const DebtPrepaymentSimulator: React.FC<Props> = ({ loans }) => {
                 ⚡ Save Up To {formatINR(interestSaved)}
               </span>
             </div>
-            <span className="text-dim fs-8">
-              See how a small extra monthly payment accelerates debt freedom and saves massive interest
+            <span className="text-dim fs-8 d-block mt-0.5">
+              Accelerate debt freedom and save interest with smart extra payments
             </span>
           </div>
         </div>

@@ -1,4 +1,4 @@
-import React, { useRef, useEffect } from 'react';
+import React, { useRef, useEffect, useState } from 'react';
 import {
   Share2,
   Download,
@@ -9,11 +9,12 @@ import {
   Flame,
   Award,
   ShieldCheck,
-  Send
+  Send,
+  Loader2
 } from 'lucide-react';
 import { TargetMetrics, formatINR, User } from '@expense-tracker/shared';
 import { SemanticTheme } from '../../theme/tokens';
-import { AppBrandingConfig } from '../../services/brandingService';
+import { AppBrandingConfig, BRANDING_COLORS } from '../../services/brandingService';
 import { haptics } from '../../utils/haptics';
 import { safeShareText } from '../../services/shareService';
 
@@ -37,6 +38,8 @@ export const InfographicShareModal: React.FC<Props> = ({
   isPrivacyMode = false,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [isSharing, setIsSharing] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const appName = branding?.name || 'FinTracker';
   const userName = user?.name ? user.name.split(' ')[0] : 'FinTracker User';
@@ -44,9 +47,14 @@ export const InfographicShareModal: React.FC<Props> = ({
   const spentThisMonth = Number(metrics?.spentThisMonth || 0);
   const dailyTarget = Number(metrics?.dailyTarget || 700);
 
+  const activeColorKey = branding?.colorKey || 'phonepe';
+  const brandConfig = BRANDING_COLORS[activeColorKey] || BRANDING_COLORS.phonepe;
+  const brandColor = brandConfig?.primary || theme.accentPrimary || '#6739B7';
+  const brandGradient = brandConfig?.gradient || 'linear-gradient(135deg, #6739B7 0%, #5f259f 100%)';
+
   const formatAmount = (val: number | string) => (isPrivacyMode ? '₹••••••' : formatINR(val));
 
-  // Render high-res 1080x1350 story canvas
+  // Render high-res 1080x1350 story canvas adapting to theme/branding
   const drawStoryCanvas = () => {
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -57,17 +65,23 @@ export const InfographicShareModal: React.FC<Props> = ({
     canvas.width = 1080;
     canvas.height = 1350;
 
-    // 1. Background Deep Gradient
+    // 1. Background Deep Gradient (adapts to active brand color)
     const bgGrad = ctx.createLinearGradient(0, 0, 1080, 1350);
-    bgGrad.addColorStop(0, '#0B0F19');
-    bgGrad.addColorStop(0.5, '#111827');
-    bgGrad.addColorStop(1, '#030712');
+    if (activeColorKey === 'phonepe' || theme.name === 'phonepe') {
+      bgGrad.addColorStop(0, '#0E0722');
+      bgGrad.addColorStop(0.5, '#160D36');
+      bgGrad.addColorStop(1, '#080415');
+    } else {
+      bgGrad.addColorStop(0, '#0B0F19');
+      bgGrad.addColorStop(0.5, '#111827');
+      bgGrad.addColorStop(1, '#030712');
+    }
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, 1080, 1350);
 
-    // 2. Ambient Top Glow
+    // 2. Ambient Top Glow using active Theme / Brand Color
     const glowGrad = ctx.createRadialGradient(540, 150, 50, 540, 200, 600);
-    glowGrad.addColorStop(0, 'rgba(16, 185, 129, 0.25)');
+    glowGrad.addColorStop(0, `${brandColor}44`);
     glowGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = glowGrad;
     ctx.fillRect(0, 0, 1080, 800);
@@ -82,10 +96,10 @@ export const InfographicShareModal: React.FC<Props> = ({
     ctx.stroke();
     ctx.restore();
 
-    // 4. App Branding Symbol & Title
+    // 4. App Branding Symbol & Title (Dynamic Brand Color)
     ctx.font = 'bold 38px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-    ctx.fillStyle = '#10B981';
-    ctx.fillText(`● ${appName.toUpperCase()}`, 120, 160);
+    ctx.fillStyle = brandColor;
+    ctx.fillText(`${branding?.symbol || '₹'} ${appName.toUpperCase()}`, 120, 160);
 
     ctx.font = '500 28px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
     ctx.fillStyle = '#94A3B8';
@@ -113,7 +127,7 @@ export const InfographicShareModal: React.FC<Props> = ({
     ctx.fillText("TODAY'S DISCIPLINE CEILING", 160, 560);
 
     ctx.font = 'bold 48px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-    ctx.fillStyle = '#10B981';
+    ctx.fillStyle = brandColor;
     ctx.fillText(`${formatAmount(spentToday)} of ${formatAmount(dailyTarget)}`, 160, 630);
 
     ctx.font = '600 24px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
@@ -126,15 +140,15 @@ export const InfographicShareModal: React.FC<Props> = ({
     drawStatPill(ctx, 120, 750, 400, 190, 'DISCIPLINE STREAK', '🔥 7-Day Run', '#F59E0B');
     // Card B: Financial Grade
     drawStatPill(ctx, 560, 750, 400, 190, 'HEALTH GRADE', 'A+ Prime', '#38BDF8');
-    // Card C: Savings Rate
-    drawStatPill(ctx, 120, 970, 400, 190, 'SAVINGS TARGET', '₹20,000 / mo', '#10B981');
+    // Card C: Savings Rate (uses brand accent)
+    drawStatPill(ctx, 120, 970, 400, 190, 'SAVINGS TARGET', '₹20,000 / mo', brandColor);
     // Card D: Verification
     drawStatPill(ctx, 560, 970, 400, 190, 'VERIFIED LEDGER', '100% Encrypted', '#A78BFA');
 
     // 8. Bottom Footer
     ctx.font = '600 24px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
     ctx.fillStyle = '#64748B';
-    ctx.fillText(`Personal Expense Tracker • Verified Snapshot • ${new Date().toLocaleDateString('en-IN')}`, 120, 1220);
+    ctx.fillText(`${appName} Verified Snapshot • ${new Date().toLocaleDateString('en-IN')}`, 120, 1220);
   };
 
   const drawStatPill = (
@@ -185,30 +199,141 @@ export const InfographicShareModal: React.FC<Props> = ({
     if (isOpen) {
       setTimeout(() => drawStoryCanvas(), 100);
     }
-  }, [isOpen, spentThisMonth, spentToday, dailyTarget, isPrivacyMode]);
+  }, [isOpen, spentThisMonth, spentToday, dailyTarget, isPrivacyMode, brandColor]);
 
+  // Download high-resolution PNG using standard Blob Object URL
   const handleDownload = () => {
     haptics.success();
     const canvas = canvasRef.current;
-    if (!canvas) return;
-    const link = document.createElement('a');
-    link.download = `${appName}_Story_Report_${new Date().toISOString().split('T')[0]}.png`;
-    link.href = canvas.toDataURL('image/png');
-    link.click();
+    if (!canvas) {
+      alert('Infographic preview is still preparing. Please try again.');
+      return;
+    }
+
+    const fileName = `${appName.replace(/\s+/g, '_')}_Sprint_${new Date().toISOString().split('T')[0]}.png`;
+
+    try {
+      canvas.toBlob((blob) => {
+        if (!blob) {
+          // Fallback to dataURL if toBlob is unavailable
+          const link = document.createElement('a');
+          link.download = fileName;
+          link.href = canvas.toDataURL('image/png');
+          document.body.appendChild(link);
+          link.click();
+          setTimeout(() => document.body.removeChild(link), 1000);
+          setNotice('Infographic PNG downloaded!');
+          setTimeout(() => setNotice(null), 3500);
+          return;
+        }
+
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.style.display = 'none';
+        link.href = url;
+        link.download = fileName;
+        document.body.appendChild(link);
+        link.click();
+        setTimeout(() => {
+          document.body.removeChild(link);
+          URL.revokeObjectURL(url);
+        }, 1500);
+        setNotice('Infographic PNG downloaded successfully!');
+        setTimeout(() => setNotice(null), 3500);
+      }, 'image/png');
+    } catch (e) {
+      console.error('Download error:', e);
+      const link = document.createElement('a');
+      link.download = fileName;
+      link.href = canvas.toDataURL('image/png');
+      document.body.appendChild(link);
+      link.click();
+      setTimeout(() => document.body.removeChild(link), 1000);
+      setNotice('Infographic PNG downloaded!');
+      setTimeout(() => setNotice(null), 3500);
+    }
   };
 
-  const handleShareWhatsApp = () => {
+  // Share generated Screenshot image directly via Web Share API
+  const handleShareScreenshot = async () => {
     haptics.medium();
-    const rawText =
-      `📊 *${appName} Financial Sprint Summary*\n\n` +
-      `👤 *User:* ${userName}\n` +
-      `💸 *Total Outflow:* ${formatAmount(spentThisMonth)}\n` +
-      `🎯 *Daily Pacing:* ${formatAmount(spentToday)} of ${formatAmount(dailyTarget)}\n` +
-      `🔥 *Discipline Streak:* 7 Days On Track\n` +
-      `🛡️ *Financial Health:* A+ Prime Control\n\n` +
-      `Tracked with ${appName} • https://personal-expense-tracker-beryl.vercel.app`;
+    const canvas = canvasRef.current;
+    if (!canvas) {
+      alert('Generating infographic preview, please try again in a moment.');
+      return;
+    }
 
-    safeShareText(`${appName} Financial Report`, rawText);
+    setIsSharing(true);
+    setNotice('Preparing screenshot image...');
+
+    try {
+      canvas.toBlob(async (blob) => {
+        if (!blob) {
+          setIsSharing(false);
+          setNotice(null);
+          alert('Could not render image file for sharing.');
+          return;
+        }
+
+        const fileName = `${appName.replace(/\s+/g, '_')}_Financial_Report_${new Date().toISOString().split('T')[0]}.png`;
+        const file = new File([blob], fileName, { type: 'image/png' });
+
+        // 1. Check if device supports sharing files directly (WhatsApp, Telegram, etc.)
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          try {
+            await navigator.share({
+              files: [file],
+              title: `${appName} Financial Sprint Summary`,
+              text: `📊 Financial pacing report for ${userName} tracked with ${appName}`,
+            });
+            haptics.success();
+            setIsSharing(false);
+            setNotice('Screenshot shared successfully!');
+            setTimeout(() => setNotice(null), 3000);
+            return;
+          } catch (shareErr: any) {
+            if (shareErr?.name === 'AbortError') {
+              setIsSharing(false);
+              setNotice(null);
+              return;
+            }
+            console.warn('Native file share error:', shareErr);
+          }
+        }
+
+        // 2. Desktop or unsupported file share fallback:
+        // Automatically download the PNG screenshot file to user's gallery/device
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.download = fileName;
+        link.href = url;
+        document.body.appendChild(link);
+        link.click();
+        setTimeout(() => {
+          document.body.removeChild(link);
+          URL.revokeObjectURL(url);
+        }, 1500);
+
+        // Then open WhatsApp companion with sprint text
+        const rawText =
+          `📊 *${appName} Financial Sprint Summary*\n\n` +
+          `👤 *User:* ${userName}\n` +
+          `💸 *Total Outflow:* ${formatAmount(spentThisMonth)}\n` +
+          `🎯 *Daily Pacing:* ${formatAmount(spentToday)} of ${formatAmount(dailyTarget)}\n` +
+          `🔥 *Discipline Streak:* 7 Days On Track\n` +
+          `🛡️ *Financial Health:* A+ Prime Control\n\n` +
+          `🖼️ Infographic image downloaded! Tracked with ${appName}`;
+
+        safeShareText(`${appName} Financial Report`, rawText);
+        setIsSharing(false);
+        setNotice('Screenshot downloaded! Sharing summary to WhatsApp...');
+        setTimeout(() => setNotice(null), 4000);
+      }, 'image/png');
+    } catch (err) {
+      console.error('Error generating share file:', err);
+      setIsSharing(false);
+      setNotice(null);
+    }
   };
 
   const handleCopyText = () => {
@@ -223,7 +348,8 @@ export const InfographicShareModal: React.FC<Props> = ({
       `Tracked with ${appName}`;
 
     navigator.clipboard.writeText(text);
-    alert('Financial summary copied to clipboard!');
+    setNotice('Financial summary copied to clipboard!');
+    setTimeout(() => setNotice(null), 3000);
   };
 
   if (!isOpen) return null;
@@ -253,7 +379,7 @@ export const InfographicShareModal: React.FC<Props> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header (8pt rhythm & 44px min touch target) */}
-        <div className="d-flex align-items-center justify-content-between mb-4">
+        <div className="d-flex align-items-center justify-content-between mb-3">
           <div className="d-flex align-items-center gap-3">
             <div
               className="d-flex align-items-center justify-content-center text-white flex-shrink-0"
@@ -261,7 +387,7 @@ export const InfographicShareModal: React.FC<Props> = ({
                 width: '40px',
                 height: '40px',
                 borderRadius: '12px',
-                background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
+                background: brandGradient,
               }}
             >
               <Share2 size={20} />
@@ -287,7 +413,7 @@ export const InfographicShareModal: React.FC<Props> = ({
                   color: theme.textSecondary,
                 }}
               >
-                Share your financial discipline to WhatsApp or Instagram
+                Share your discipline to WhatsApp or Instagram
               </p>
             </div>
           </div>
@@ -308,9 +434,23 @@ export const InfographicShareModal: React.FC<Props> = ({
           </button>
         </div>
 
+        {/* Dynamic Status Notice Toast */}
+        {notice && (
+          <div
+            className="p-2 mb-3 rounded-3 text-center fs-8 fw-semibold animate-scaleUp"
+            style={{
+              backgroundColor: theme.accentSoft,
+              color: theme.accentPrimary,
+              border: `1px solid ${theme.borderHairline}`,
+            }}
+          >
+            {notice}
+          </div>
+        )}
+
         {/* Live Canvas Preview (Concentric 16px radius) */}
         <div
-          className="overflow-hidden border mb-4 text-center"
+          className="overflow-hidden border mb-3 text-center"
           style={{
             backgroundColor: '#030712',
             borderColor: theme.borderHairline,
@@ -330,11 +470,12 @@ export const InfographicShareModal: React.FC<Props> = ({
         </div>
 
         {/* Action Buttons (Rule 4: Standard button height 50px, full-width, 16px bold text) */}
-        <div className="d-flex flex-column gap-3">
-          {/* Share to WhatsApp */}
+        <div className="d-flex flex-column gap-2.5">
+          {/* Share Screenshot Image to WhatsApp / Apps */}
           <button
             type="button"
-            onClick={handleShareWhatsApp}
+            onClick={handleShareScreenshot}
+            disabled={isSharing}
             className="d-flex align-items-center justify-content-center gap-2 border-0 text-white cursor-pointer transition active:scale-95"
             style={{
               height: '50px',
@@ -345,13 +486,23 @@ export const InfographicShareModal: React.FC<Props> = ({
               fontWeight: 600,
               background: 'linear-gradient(135deg, #25D366 0%, #128C7E 100%)',
               boxShadow: '0 4px 14px rgba(37, 211, 102, 0.4)',
+              opacity: isSharing ? 0.75 : 1,
             }}
           >
-            <Send size={20} />
-            <span>Share Summary to WhatsApp</span>
+            {isSharing ? (
+              <>
+                <Loader2 size={20} className="animate-spin" />
+                <span>Preparing Screenshot...</span>
+              </>
+            ) : (
+              <>
+                <Send size={20} />
+                <span>Share Screenshot to WhatsApp</span>
+              </>
+            )}
           </button>
 
-          <div className="d-flex gap-3">
+          <div className="d-flex gap-2.5">
             {/* Download PNG */}
             <button
               type="button"
@@ -362,7 +513,7 @@ export const InfographicShareModal: React.FC<Props> = ({
                 borderRadius: '12px',
                 fontSize: '14px',
                 fontWeight: 600,
-                background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
+                background: brandGradient,
               }}
             >
               <Download size={18} />

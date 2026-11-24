@@ -386,7 +386,7 @@ export const BentoDashboardView: React.FC<Props> = ({
             <RefreshCw size={18} className={isRefreshing ? 'animate-spin text-indigo-400' : ''} />
           </button>
 
-          {/* Theme Toggle Button */}
+          {/* Theme Toggle Button (Cycle: PhonePe -> Light -> Dark) */}
           <button
             type="button"
             onClick={() => {
@@ -399,9 +399,11 @@ export const BentoDashboardView: React.FC<Props> = ({
               height: '36px',
               backgroundColor: 'transparent',
             }}
-            title={`Active Theme: ${themeMode}`}
+            title={`Active Theme: ${themeMode} (Tap to cycle theme)`}
           >
-            {themeMode === 'dark' ? (
+            {themeMode === 'phonepe' ? (
+              <Sparkles size={18} style={{ color: '#C4B5FD' }} />
+            ) : themeMode === 'dark' ? (
               <Sun size={18} className="text-amber-400" />
             ) : (
               <Moon size={18} className="text-indigo-600" />

@@ -292,14 +292,15 @@ export const AppearanceSettingsView: React.FC<Props> = ({
 
         <span
           style={{
-            fontSize: '10px',
+            fontSize: '11px',
             fontWeight: 600,
-            padding: '3px 8px',
+            padding: '4px 10px',
             borderRadius: '9999px',
-            backgroundColor: `${theme.statusSuccess}18`,
+            backgroundColor: `${theme.statusSuccess}20`,
             color: theme.statusSuccess,
-            border: `1px solid ${theme.statusSuccess}33`,
+            border: `1px solid ${theme.statusSuccess}40`,
             flexShrink: 0,
+            whiteSpace: 'nowrap',
           }}
         >
           Active
@@ -320,23 +321,26 @@ export const AppearanceSettingsView: React.FC<Props> = ({
           gap: '14px',
         }}
       >
-        <div className="d-flex align-items-center justify-content-between">
-          <div>
-            <div style={{ fontSize: '14px', fontWeight: 700, color: theme.textPrimary }}>
+        <div className="d-flex align-items-center justify-content-between gap-2">
+          <div className="min-w-0 flex-1">
+            <div style={{ fontSize: '14px', fontWeight: 700, color: theme.textPrimary, lineHeight: '20px' }}>
               Application Identity &amp; App Icon
             </div>
-            <div style={{ fontSize: '11px', color: theme.textMuted }}>
-              Configure custom application name, glyph icon and badge styling
+            <div style={{ fontSize: '12px', color: theme.textSecondary, marginTop: '2px', lineHeight: '16px' }}>
+              Custom name, icon &amp; branding colors
             </div>
           </div>
           <span
+            className="flex-shrink-0"
             style={{
-              fontSize: '10px',
+              fontSize: '11px',
               fontWeight: 600,
-              padding: '3px 8px',
+              padding: '4px 10px',
               borderRadius: '9999px',
-              backgroundColor: `${theme.accentPrimary}18`,
-              color: theme.accentPrimary,
+              backgroundColor: `${theme.accentPrimary}25`,
+              border: `1px solid ${theme.accentPrimary}50`,
+              color: theme.accentText || '#FFFFFF',
+              whiteSpace: 'nowrap',
             }}
           >
             Live Customizer
@@ -908,7 +912,7 @@ export const AppearanceSettingsView: React.FC<Props> = ({
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(3, 1fr)',
+            gridTemplateColumns: 'repeat(4, 1fr)',
             gap: '6px',
             padding: '4px',
             borderRadius: '14px',
@@ -917,6 +921,7 @@ export const AppearanceSettingsView: React.FC<Props> = ({
           }}
         >
           {[
+            { id: 'phonepe', label: 'PhonePe', icon: Sparkles },
             { id: 'light', label: 'Light', icon: Sun },
             { id: 'dark', label: 'Dark', icon: Moon },
             { id: 'system', label: 'System', icon: Monitor },
@@ -927,15 +932,18 @@ export const AppearanceSettingsView: React.FC<Props> = ({
               <button
                 key={opt.id}
                 type="button"
-                onClick={() => setThemePreference(opt.id as any)}
+                onClick={() => {
+                  haptics.light();
+                  setThemePreference(opt.id as any);
+                }}
                 style={{
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: '6px',
-                  padding: '9px 12px',
+                  gap: '5px',
+                  padding: '9px 6px',
                   borderRadius: '10px',
-                  fontSize: '12px',
+                  fontSize: '11.5px',
                   fontWeight: 600,
                   border: 'none',
                   cursor: 'pointer',
@@ -946,7 +954,7 @@ export const AppearanceSettingsView: React.FC<Props> = ({
                   width: '100%',
                 }}
               >
-                <Icon size={14} />
+                <Icon size={13} />
                 <span>{opt.label}</span>
               </button>
             );

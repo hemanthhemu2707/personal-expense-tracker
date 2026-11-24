@@ -52,8 +52,8 @@
   --ios-text: #FFFFFF;
   --ios-text-primary: #FFFFFF;
   --ios-text-secondary: #B8B0D6;
-  --ios-text-dim: #7C71A3;
-  --ios-text-muted: #7C71A3;
+  --ios-text-dim: #B8B0D6;
+  --ios-text-muted: #9E95C2;
   --ios-accent: #6739B7;
   --ios-accent-primary: #5F259F;
   --ios-accent-soft: rgba(103, 57, 183, 0.22);
@@ -76,9 +76,12 @@
   color: #FFFFFF !important;
 }
 
-[data-theme="phonepe"] .glass-card {
-  box-shadow: 0 8px 30px rgba(11, 7, 26, 0.7);
-  border-color: #34296B;
+[data-theme="phonepe"] .glass-card,
+[data-theme="phonepe"] .ios-section-card,
+[data-theme="phonepe"] .bento-card {
+  background: #140E2E !important;
+  border-color: #34296B !important;
+  box-shadow: 0 8px 30px rgba(11, 7, 26, 0.7) !important;
 }
 
 /* 1. Obsidian Slate (Default 3-Tier Production Theme) */
@@ -257,10 +260,29 @@
   border-color: #4F46E5 !important;
 }
 
+/* High-contrast readable muted text across all themes */
+.text-dim {
+  color: var(--ios-text-secondary, #94A3B8) !important;
+}
+
+[data-theme="phonepe"] .text-dim,
+[data-theme="phonepe"] .ios-modal-sheet .text-dim,
+[data-theme="phonepe"] .modal-content .text-dim {
+  color: #B8B0D6 !important;
+}
+
+[data-theme="dark"] .text-dim,
+[data-theme="slate"] .text-dim,
+[data-theme="oled"] .text-dim,
+[data-theme="dark"] .ios-modal-sheet .text-dim,
+[data-theme="dark"] .modal-content .text-dim {
+  color: #94A3B8 !important;
+}
+
 [data-theme="light"] .text-dim,
 [data-theme="light"] .ios-modal-sheet .text-dim,
 [data-theme="light"] .modal-content .text-dim {
-  color: #64748B !important;
+  color: #475569 !important;
 }
 
 [data-theme="light"] .border-white {
@@ -842,7 +864,10 @@ body {
 
 .form-control-custom.ps-5,
 .ios-input-box.ps-5,
-.form-control-custom.search-input-padding {
+.form-control-custom.search-input-padding,
+.search-input-with-icon,
+.form-control-custom.search-input-with-icon,
+input.search-input-with-icon {
   padding-left: 44px !important;
 }
 
@@ -912,6 +937,31 @@ body {
 }
 
 /* Date input styling */
+.datepicker-range-group {
+  background: var(--ios-surface-subtle, #1E293B) !important;
+  border: 1px solid var(--ios-border-hairline, #1F2937) !important;
+  border-radius: 14px !important;
+  min-height: 44px;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1) !important;
+}
+
+.datepicker-range-group:focus-within {
+  background: var(--ios-surface-card, #111827) !important;
+  border-color: var(--ios-accent-primary, #6366F1) !important;
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.22) !important;
+}
+
+[data-theme="light"] .datepicker-range-group {
+  background: #F8FAFC !important;
+  border: 1px solid #CBD5E1 !important;
+}
+
+[data-theme="light"] .datepicker-range-group:focus-within {
+  background: #FFFFFF !important;
+  border-color: #4F46E5 !important;
+  box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.2) !important;
+}
+
 .ios-date-picker {
   background: var(--ios-surface-subtle, #1E293B) !important;
   border: 1px solid var(--ios-border-hairline, #1F2937) !important;

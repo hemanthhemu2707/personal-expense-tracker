@@ -50,8 +50,10 @@ import {
   Eye,
   SlidersHorizontal,
   RotateCcw,
-  Compass
+  Compass,
+  X
 } from 'lucide-react';
+import { SemanticTheme } from '../../theme/tokens';
 import { exportToCSV, exportToExcel, exportToPDF } from '../../services/exportService';
 
 ChartJS.register(
@@ -76,6 +78,8 @@ interface Props {
   onDelete: (id: number) => Promise<void>;
   onEdit?: (expense: Expense) => void;
   onRefresh: () => void;
+  theme?: SemanticTheme;
+  themeMode?: string;
 }
 
 const CATEGORY_COLORS = [
@@ -100,7 +104,9 @@ export const TransactionHistoryView: React.FC<Props> = ({
   isPrivacyMode = false,
   onDelete,
   onEdit,
-  onRefresh
+  onRefresh,
+  theme,
+  themeMode = 'phonepe'
 }) => {
   // Privacy Mode Formatter (Masks balances with '₹••••••' when enabled)
   const formatAmount = (val: number | string) => (isPrivacyMode ? '₹••••••' : formatINR(val));
@@ -929,27 +935,98 @@ export const TransactionHistoryView: React.FC<Props> = ({
           )}
         </div>
 
-        {/* Detailed Filter Inputs */}
+        {/* Detailed Filter Inputs (PhonePe & iOS Standard 44px Touch Targets) */}
         <div className="row g-2">
-          {/* Search Box */}
-          <div className="col-12 col-md-4">
-            <div className="position-relative d-flex align-items-center">
-              <Search size={15} className="position-absolute text-dim" style={{ left: '14px', pointerEvents: 'none', zIndex: 2 }} />
+          {/* 1. Search Box with Integrated Icon & Clear Trigger */}
+          <div className="col-12 col-md-6">
+            <div className="ios-input-group d-flex align-items-center gap-2 w-100" style={{ minHeight: '44px' }}>
+              <Search size={16} className="text-dim flex-shrink-0" />
               <input
                 type="text"
-                className="form-control form-control-sm form-control-custom ps-5 w-100"
-                style={{ paddingLeft: '44px !important' }}
+                className="ios-input flex-grow-1"
                 placeholder="Search notes, category, bank..."
                 value={search}
                 onChange={e => setSearch(e.target.value)}
+                style={{ fontSize: '13.5px' }}
               />
+              {search && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-link text-dim p-0 text-decoration-none border-0 d-flex align-items-center justify-content-center"
+                  onClick={() => setSearch('')}
+                  title="Clear search query"
+                  style={{ width: '24px', height: '24px' }}
+                >
+                  <X size={15} />
+                </button>
+              )}
             </div>
           </div>
 
-          {/* Category Dropdown */}
-          <div className="col-6 col-md-2">
+          {/* 2. Unified Date Range Picker Field */}
+          <div className="col-12 col-md-6">
+            <div className="datepicker-range-group d-flex align-items-center gap-2 px-3 py-1 w-100" style={{ minHeight: '44px' }}>
+              <Calendar size={16} className="text-dim flex-shrink-0" />
+              <div className="d-flex align-items-center flex-grow-1 gap-1">
+                <input
+                  type="date"
+                  className="ios-input text-center"
+                  style={{
+                    padding: '4px 2px',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    colorScheme: themeMode === 'light' ? 'light' : 'dark',
+                  }}
+                  value={startDate}
+                  onChange={e => {
+                    setStartDate(e.target.value);
+                    setActivePreset('custom');
+                  }}
+                  title="Start Date"
+                  aria-label="Start Date"
+                />
+                <span className="text-dim fs-9 fw-bold px-1 flex-shrink-0">to</span>
+                <input
+                  type="date"
+                  className="ios-input text-center"
+                  style={{
+                    padding: '4px 2px',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    colorScheme: themeMode === 'light' ? 'light' : 'dark',
+                  }}
+                  value={endDate}
+                  onChange={e => {
+                    setEndDate(e.target.value);
+                    setActivePreset('custom');
+                  }}
+                  title="End Date"
+                  aria-label="End Date"
+                />
+              </div>
+              {(startDate || endDate) && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-link text-dim p-0 text-decoration-none border-0 d-flex align-items-center justify-content-center"
+                  onClick={() => {
+                    setStartDate('');
+                    setEndDate('');
+                    setActivePreset('all');
+                  }}
+                  title="Clear date filter"
+                  style={{ width: '24px', height: '24px' }}
+                >
+                  <X size={15} />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* 3. Category Dropdown */}
+          <div className="col-4">
             <select
-              className="form-select form-select-sm form-control-custom"
+              className="form-select form-select-sm form-control-custom w-100"
+              style={{ minHeight: '44px', fontSize: '13px' }}
               value={selectedCat}
               onChange={e => {
                 setSelectedCat(e.target.value);
@@ -965,10 +1042,11 @@ export const TransactionHistoryView: React.FC<Props> = ({
             </select>
           </div>
 
-          {/* Payment Method Dropdown */}
-          <div className="col-6 col-md-2">
+          {/* 4. Payment Method Dropdown */}
+          <div className="col-4">
             <select
-              className="form-select form-select-sm form-control-custom"
+              className="form-select form-select-sm form-control-custom w-100"
+              style={{ minHeight: '44px', fontSize: '13px' }}
               value={selectedPaymentMethod}
               onChange={e => {
                 setSelectedPaymentMethod(e.target.value);
@@ -984,10 +1062,11 @@ export const TransactionHistoryView: React.FC<Props> = ({
             </select>
           </div>
 
-          {/* Bank Account Filter */}
-          <div className="col-6 col-md-2">
+          {/* 5. Bank Account Filter */}
+          <div className="col-4">
             <select
-              className="form-select form-select-sm form-control-custom"
+              className="form-select form-select-sm form-control-custom w-100"
+              style={{ minHeight: '44px', fontSize: '13px' }}
               value={selectedBank}
               onChange={e => {
                 setSelectedBank(e.target.value);
@@ -1001,37 +1080,6 @@ export const TransactionHistoryView: React.FC<Props> = ({
                 </option>
               ))}
             </select>
-          </div>
-
-          {/* Date Picker Start/End */}
-          <div className="col-6 col-md-2">
-            <div className="d-flex align-items-center gap-1 w-100">
-              <input
-                type="date"
-                className="form-control form-control-sm form-control-custom mono-font p-1 text-center"
-                style={{ colorScheme: 'dark', fontSize: '11px', width: '50%' }}
-                value={startDate}
-                onChange={e => {
-                  setStartDate(e.target.value);
-                  setActivePreset('custom');
-                }}
-                title="Start Date"
-                aria-label="Start Date"
-              />
-              <span className="text-dim fs-9 flex-shrink-0">-</span>
-              <input
-                type="date"
-                className="form-control form-control-sm form-control-custom mono-font p-1 text-center"
-                style={{ colorScheme: 'dark', fontSize: '11px', width: '50%' }}
-                value={endDate}
-                onChange={e => {
-                  setEndDate(e.target.value);
-                  setActivePreset('custom');
-                }}
-                title="End Date"
-                aria-label="End Date"
-              />
-            </div>
           </div>
         </div>
       </div>
