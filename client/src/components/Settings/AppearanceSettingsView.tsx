@@ -10,7 +10,10 @@ import {
   Sliders,
   Bell,
   LogOut,
-  FolderLock
+  FolderLock,
+  ChevronRight,
+  User as UserIcon,
+  CheckCircle2
 } from 'lucide-react';
 import { SemanticTheme, ThemeName } from '../../theme/tokens';
 import { User, TargetMetrics, BankAccount } from '@expense-tracker/shared';
@@ -45,32 +48,147 @@ export const AppearanceSettingsView: React.FC<Props> = ({
   onLogout,
 }) => {
   return (
-    <div className="space-y-4 pb-24">
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '14px',
+        paddingBottom: '120px',
+        width: '100%',
+      }}
+    >
+      {/* View Header */}
       <div>
-        <p className="text-xs mb-0.5" style={{ color: theme.textSecondary }}>
+        <p
+          style={{
+            fontSize: '11px',
+            fontWeight: 500,
+            color: theme.textSecondary,
+            margin: '0 0 2px 0',
+          }}
+        >
           Persisted Preferences
         </p>
-        <h2 className="text-xl font-bold mb-0" style={{ color: theme.textPrimary }}>
+        <h2
+          style={{
+            fontSize: '20px',
+            fontWeight: 700,
+            letterSpacing: '-0.02em',
+            color: theme.textPrimary,
+            margin: 0,
+          }}
+        >
           Appearance &amp; Settings
         </h2>
       </div>
 
-      {/* 1. Active Theme Switcher */}
+      {/* User Account Profile Card */}
       <div
-        className="p-4 rounded-2xl border"
         style={{
           backgroundColor: theme.surfaceCard,
-          borderColor: theme.borderHairline,
+          border: `1px solid ${theme.borderHairline}`,
+          borderRadius: '20px',
+          padding: '14px 16px',
           boxShadow: theme.cardShadow,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          width: '100%',
         }}
       >
-        <div className="text-xs font-semibold mb-2.5" style={{ color: theme.textPrimary }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', minWidth: 0 }}>
+          <div
+            style={{
+              width: '40px',
+              height: '40px',
+              borderRadius: '50%',
+              backgroundColor: theme.accentSoft,
+              color: theme.accentPrimary,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontWeight: 700,
+              fontSize: '15px',
+              flexShrink: 0,
+            }}
+          >
+            {user?.name ? user.name.slice(0, 2).toUpperCase() : 'FT'}
+          </div>
+          <div style={{ minWidth: 0 }}>
+            <div
+              style={{
+                fontSize: '14px',
+                fontWeight: 700,
+                color: theme.textPrimary,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {user?.name || 'FinTracker User'}
+            </div>
+            <div
+              style={{
+                fontSize: '11px',
+                color: theme.textMuted,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}
+            >
+              {user?.email} • {(bankAccounts || []).length} Accounts
+            </div>
+          </div>
+        </div>
+
+        <span
+          style={{
+            fontSize: '10px',
+            fontWeight: 600,
+            padding: '3px 8px',
+            borderRadius: '9999px',
+            backgroundColor: `${theme.statusSuccess}18`,
+            color: theme.statusSuccess,
+            border: `1px solid ${theme.statusSuccess}33`,
+            flexShrink: 0,
+          }}
+        >
+          Active
+        </span>
+      </div>
+
+      {/* 1. Active Theme Switcher */}
+      <div
+        style={{
+          backgroundColor: theme.surfaceCard,
+          border: `1px solid ${theme.borderHairline}`,
+          borderRadius: '20px',
+          padding: '16px',
+          boxShadow: theme.cardShadow,
+          width: '100%',
+        }}
+      >
+        <div
+          style={{
+            fontSize: '12px',
+            fontWeight: 600,
+            color: theme.textPrimary,
+            marginBottom: '10px',
+          }}
+        >
           Active Theme Mode
         </div>
 
         <div
-          className="grid grid-cols-3 p-1 rounded-xl gap-1"
-          style={{ backgroundColor: theme.surfaceSubtle }}
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(3, 1fr)',
+            gap: '6px',
+            padding: '4px',
+            borderRadius: '14px',
+            backgroundColor: theme.surfaceSubtle,
+            width: '100%',
+          }}
         >
           {[
             { id: 'light', label: 'Light', icon: Sun },
@@ -84,11 +202,22 @@ export const AppearanceSettingsView: React.FC<Props> = ({
                 key={opt.id}
                 type="button"
                 onClick={() => setThemePreference(opt.id as any)}
-                className="py-2 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 transition border-0 cursor-pointer"
                 style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '6px',
+                  padding: '9px 12px',
+                  borderRadius: '10px',
+                  fontSize: '12px',
+                  fontWeight: 600,
+                  border: 'none',
+                  cursor: 'pointer',
+                  transition: 'all 0.18s ease',
                   backgroundColor: active ? theme.surfaceCard : 'transparent',
                   color: active ? theme.accentPrimary : theme.textSecondary,
                   boxShadow: active ? theme.cardShadow : 'none',
+                  width: '100%',
                 }}
               >
                 <Icon size={14} />
@@ -99,40 +228,77 @@ export const AppearanceSettingsView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* 2. Resolved Semantic Tokens */}
+      {/* 2. Resolved Semantic Tokens Swatch Table */}
       <div
-        className="p-4 rounded-2xl border"
         style={{
           backgroundColor: theme.surfaceCard,
-          borderColor: theme.borderHairline,
+          border: `1px solid ${theme.borderHairline}`,
+          borderRadius: '20px',
+          padding: '16px',
           boxShadow: theme.cardShadow,
+          width: '100%',
         }}
       >
-        <div className="text-xs font-semibold mb-3" style={{ color: theme.textPrimary }}>
+        <div
+          style={{
+            fontSize: '12px',
+            fontWeight: 600,
+            color: theme.textPrimary,
+            marginBottom: '12px',
+          }}
+        >
           Resolved Semantic Tokens
         </div>
 
-        <div className="space-y-2.5">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', width: '100%' }}>
           {[
             { token: 'bgCanvas', hex: theme.bgCanvas },
             { token: 'surfaceCard', hex: theme.surfaceCard },
             { token: 'surfaceSubtle', hex: theme.surfaceSubtle },
             { token: 'borderHairline', hex: theme.borderHairline },
             { token: 'accentPrimary', hex: theme.accentPrimary },
-          ].map((item) => (
-            <div key={item.token} className="flex items-center justify-between text-xs">
-              <span className="font-mono" style={{ color: theme.textSecondary }}>
+          ].map((item, idx, arr) => (
+            <div
+              key={item.token}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                paddingBottom: idx === arr.length - 1 ? 0 : '8px',
+                borderBottom: idx === arr.length - 1 ? 'none' : `1px solid ${theme.borderHairline}`,
+                width: '100%',
+              }}
+            >
+              <span
+                style={{
+                  fontFamily: 'var(--ios-mono)',
+                  fontSize: '12px',
+                  color: theme.textSecondary,
+                  fontWeight: 500,
+                }}
+              >
                 {item.token}
               </span>
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-[11px]" style={{ color: theme.textMuted }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <span
+                  style={{
+                    fontFamily: 'var(--ios-mono)',
+                    fontSize: '11px',
+                    color: theme.textMuted,
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
                   {item.hex}
                 </span>
                 <span
-                  className="w-4 h-4 rounded-md border"
                   style={{
+                    width: '18px',
+                    height: '18px',
+                    borderRadius: '5px',
                     backgroundColor: item.hex,
-                    borderColor: theme.borderHairline,
+                    border: `1px solid ${theme.borderHairline}`,
+                    display: 'inline-block',
+                    flexShrink: 0,
                   }}
                 />
               </div>
@@ -141,25 +307,62 @@ export const AppearanceSettingsView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* 3. Financial & App Controls */}
+      {/* 3. Financial & App Configuration Menu Rows */}
       <div
-        className="p-4 rounded-2xl border space-y-2"
         style={{
           backgroundColor: theme.surfaceCard,
-          borderColor: theme.borderHairline,
+          border: `1px solid ${theme.borderHairline}`,
+          borderRadius: '20px',
+          padding: '16px',
           boxShadow: theme.cardShadow,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '8px',
+          width: '100%',
         }}
       >
-        <div className="text-xs font-semibold mb-2" style={{ color: theme.textPrimary }}>
+        <div
+          style={{
+            fontSize: '12px',
+            fontWeight: 600,
+            color: theme.textPrimary,
+            marginBottom: '4px',
+          }}
+        >
           Financial Configuration
         </div>
 
         {[
-          { label: 'Budget & Payday Cycle', icon: Sliders, action: onOpenBudgetConfig },
-          { label: 'Categories Management', icon: Tag, action: onOpenCategories },
-          { label: 'Document Vault & Receipts', icon: FolderLock, action: onOpenDocuments },
-          { label: 'Automated Email Alerts', icon: Bell, action: onOpenEmailConfig },
-          { label: 'Lock App (PIN Protection)', icon: Shield, action: onLockApp },
+          {
+            label: 'Budget & Payday Cycle',
+            desc: 'Cycle dates, targets & runway',
+            icon: Sliders,
+            action: onOpenBudgetConfig,
+          },
+          {
+            label: 'Categories Management',
+            desc: 'Custom tags, budgets & colors',
+            icon: Tag,
+            action: onOpenCategories,
+          },
+          {
+            label: 'Document Vault & Receipts',
+            desc: 'Encrypted bills & statements',
+            icon: FolderLock,
+            action: onOpenDocuments,
+          },
+          {
+            label: 'Automated Email Alerts',
+            desc: 'Scheduled digest & breach alerts',
+            icon: Bell,
+            action: onOpenEmailConfig,
+          },
+          {
+            label: 'Lock App (PIN Protection)',
+            desc: 'Security code on device resume',
+            icon: Shield,
+            action: onLockApp,
+          },
         ].map((item) => {
           const Icon = item.icon;
           return (
@@ -167,18 +370,75 @@ export const AppearanceSettingsView: React.FC<Props> = ({
               key={item.label}
               type="button"
               onClick={item.action}
-              className="w-full p-2.5 rounded-xl border flex items-center justify-between cursor-pointer transition active:scale-[0.99]"
               style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                width: '100%',
+                padding: '11px 14px',
+                borderRadius: '14px',
                 backgroundColor: theme.surfaceSubtle,
-                borderColor: theme.borderHairline,
-                color: theme.textPrimary,
+                border: `1px solid ${theme.borderHairline}`,
+                cursor: 'pointer',
+                textAlign: 'left',
+                transition: 'all 0.18s ease',
               }}
             >
-              <div className="flex items-center gap-2.5 text-xs font-medium">
-                <Icon size={15} style={{ color: theme.accentPrimary }} />
-                <span>{item.label}</span>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '12px',
+                  minWidth: 0,
+                  flex: 1,
+                }}
+              >
+                <div
+                  style={{
+                    width: '34px',
+                    height: '34px',
+                    borderRadius: '10px',
+                    backgroundColor: theme.accentSoft,
+                    color: theme.accentPrimary,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                  }}
+                >
+                  <Icon size={16} />
+                </div>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div
+                    style={{
+                      fontSize: '13px',
+                      fontWeight: 600,
+                      color: theme.textPrimary,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {item.label}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: '11px',
+                      color: theme.textMuted,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {item.desc}
+                  </div>
+                </div>
               </div>
-              <span style={{ color: theme.textMuted }}>›</span>
+
+              <ChevronRight
+                size={16}
+                style={{ color: theme.textMuted, flexShrink: 0, marginLeft: '8px' }}
+              />
             </button>
           );
         })}
@@ -187,14 +447,26 @@ export const AppearanceSettingsView: React.FC<Props> = ({
         <button
           type="button"
           onClick={onLogout}
-          className="w-full mt-2 p-2.5 rounded-xl border flex items-center justify-center gap-2 text-xs font-semibold cursor-pointer transition active:scale-[0.99]"
           style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: '8px',
+            width: '100%',
+            minHeight: '46px',
+            marginTop: '6px',
+            padding: '12px 16px',
+            borderRadius: '14px',
+            border: `1px solid ${theme.statusDanger}40`,
             backgroundColor: `${theme.statusDanger}15`,
-            borderColor: `${theme.statusDanger}40`,
             color: theme.statusDanger,
+            fontSize: '12px',
+            fontWeight: 600,
+            cursor: 'pointer',
+            transition: 'all 0.18s ease',
           }}
         >
-          <LogOut size={14} />
+          <LogOut size={15} />
           <span>Sign Out ({user?.email})</span>
         </button>
       </div>
