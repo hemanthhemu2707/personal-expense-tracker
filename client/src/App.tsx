@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useRef, Suspense, lazy } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo, Suspense, lazy } from 'react';
 import {
   DashboardPayload,
   CreateExpenseDTO,
@@ -11,6 +11,9 @@ import { api } from './services/api';
 import { getOfflineQueue } from './services/offlineSync';
 import { Navbar } from './components/Layout/Navbar';
 import { BottomNav } from './components/Layout/BottomNav';
+import { PRIMITIVES, SEMANTIC_THEMES, SemanticTheme } from './theme/tokens';
+import { BentoDashboardView } from './components/Dashboard/BentoDashboardView';
+import { AppearanceSettingsView } from './components/Settings/AppearanceSettingsView';
 import { EmotionalVibeBanner } from './components/Dashboard/EmotionalVibeBanner';
 import { MetricsGrid } from './components/Dashboard/MetricsGrid';
 import { SpendingCharts } from './components/Dashboard/SpendingCharts';
@@ -43,11 +46,125 @@ import {
   Download,
   Smartphone,
   FileText,
-  X
+  X,
+  Sun,
+  Moon,
+  Layers,
+  Code2,
+  Cpu,
+  Palette,
+  Check,
+  Copy,
+  SlidersHorizontal,
+  Home,
+  BarChart3,
+  Settings as SettingsIcon,
+  Maximize2,
+  Minimize2
 } from 'lucide-react';
 import { shareDailySummaryToWhatsApp, downloadJsonBackup } from './services/shareService';
 import { exportMonthlyFinancialDigestPDF } from './services/exportService';
 import { haptics } from './utils/haptics';
+
+// ============================================================================
+// ARCHITECTURE SOURCE FILES (For Desktop Inspector)
+// ============================================================================
+const SOURCE_FILES: Record<string, string> = {
+  'unistyles.ts': `import { UnistylesRegistry } from 'react-native-unistyles';
+import { lightTheme, darkTheme } from './semantic';
+
+export const breakpoints = {
+  xs: 0,
+  sm: 380,
+  md: 768,
+} as const;
+
+UnistylesRegistry
+  .addBreakpoints(breakpoints)
+  .addThemes({
+    light: lightTheme,
+    dark: darkTheme,
+  })
+  .addConfig({
+    adaptiveThemes: true,
+  });`,
+
+  'BentoCard.tsx': `import React from 'react';
+import { View, ViewProps } from 'react-native';
+import { createStyleSheet, useStyles } from 'react-native-unistyles';
+import { PressableScale } from './PressableScale';
+
+export function BentoCard({ interactive, onPress, style, children, ...rest }: any) {
+  const { styles } = useStyles(stylesheet);
+  const content = (
+    <View style={[styles.card, style]} {...rest}>
+      {children}
+    </View>
+  );
+
+  if (interactive && onPress) {
+    return <PressableScale onPress={onPress}>{content}</PressableScale>;
+  }
+  return content;
+}`,
+
+  'PressableScale.tsx': `import React from 'react';
+import { Pressable } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import * as Haptics from 'expo-haptics';
+
+const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+
+export function PressableScale({ children, onPressIn, onPressOut, ...props }: any) {
+  const scale = useSharedValue(1);
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: scale.value }],
+  }));
+
+  return (
+    <AnimatedPressable
+      onPressIn={(e) => {
+        scale.value = withSpring(0.97, { damping: 15, stiffness: 300 });
+        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+        onPressIn?.(e);
+      }}
+      onPressOut={(e) => {
+        scale.value = withSpring(1, { damping: 15, stiffness: 300 });
+        onPressOut?.(e);
+      }}
+      style={animatedStyle}
+      {...props}
+    >
+      {children}
+    </AnimatedPressable>
+  );
+}`,
+
+  'DashboardScreen.tsx': `import React from 'react';
+import { View } from 'react-native';
+import { ScreenContainer, BentoCard, AppText } from '@/components/ui';
+import { useDashboardData } from '../hooks/useDashboardData';
+
+export default function DashboardScreen() {
+  const { data } = useDashboardData();
+
+  return (
+    <ScreenContainer>
+      <View style={{ flexDirection: 'row', gap: 12 }}>
+        <BentoCard style={{ flex: 1 }} interactive>
+          <AppText variant="caption">Sprint Goal</AppText>
+          <AppText variant="metric">78%</AppText>
+        </BentoCard>
+        <BentoCard style={{ flex: 1 }} interactive>
+          <AppText variant="caption">Net Balance</AppText>
+          <AppText variant="metric">₹25,104.00</AppText>
+        </BentoCard>
+      </View>
+    </ScreenContainer>
+  );
+}`
+};
 
 // ============================================================================
 // LAZY-LOADED TABS & MODALS (Reduces initial bundle by ~85% for instant boot!)
@@ -127,8 +244,33 @@ export const App: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(() => !getCachedDashboard() && Boolean(localStorage.getItem('token')));
   const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'expenses' | 'debts' | 'analytics' | 'documents'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'expenses' | 'debts' | 'analytics' | 'documents' | 'settings'>('dashboard');
   const [showAllDashboardExpenses, setShowAllDashboardExpenses] = useState(false);
+
+  // 3-Tier Design System State (Obsidian / Elevated Slate / Light)
+  const [themePreference, setThemePreference] = useState<'light' | 'dark' | 'system'>(() => {
+    return (localStorage.getItem('fintracker_theme_pref') as any) || 'dark';
+  });
+
+  const resolvedThemeName = useMemo<'light' | 'dark'>(() => {
+    if (themePreference === 'system') {
+      return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    }
+    return themePreference === 'light' ? 'light' : 'dark';
+  }, [themePreference]);
+
+  const theme = SEMANTIC_THEMES[resolvedThemeName];
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', resolvedThemeName);
+    localStorage.setItem('fintracker_theme_pref', themePreference);
+  }, [resolvedThemeName, themePreference]);
+
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isStudioExpanded, setIsStudioExpanded] = useState(false);
+  const [inspectorTab, setInspectorTab] = useState<'tokens' | 'specs' | 'code'>('tokens');
+  const [selectedCodeFile, setSelectedCodeFile] = useState<string>('unistyles.ts');
+  const [copiedCode, setCopiedCode] = useState(false);
 
   // Modals state
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
@@ -511,455 +653,580 @@ export const App: React.FC = () => {
   }
 
   return (
-    <div className="app-mobile-backdrop">
-      <div className="app-mobile-shell">
-        {/* iOS Styled Glass Navbar */}
-        <Navbar
-          onOpenQuickAdd={() => setIsQuickAddOpen(true)}
-          dbStatus={(data as any).dbStatus}
-          user={data.user}
-          onRefresh={handleFullAppRefresh}
-          isRefreshing={refreshing}
-          isOnline={isOnline}
-          offlineCount={offlineCount}
-          onOpenProfile={() => setIsProfileOpen(true)}
-          onOpenCategories={() => setIsCategoriesOpen(true)}
-          onOpenEmailConfig={() => setIsEmailConfigOpen(true)}
-          onOpenDocuments={() => setActiveTab('documents')}
-          onOpenSubscriptions={() => setIsSubscriptionsOpen(true)}
-          onOpenSplitBill={() => setIsSplitBillOpen(true)}
-          onLockApp={() => {
-            sessionStorage.removeItem('finTracker_is_unlocked');
-            localStorage.setItem('finTracker_app_lock_enabled', 'true');
-            setIsAppLocked(true);
-          }}
-        />
-
-        <div className="px-2 px-sm-3 app-content-body flex-grow-1">
-          {/* iOS Native App Mode (PWA) Banner */}
-          {showIosPwaBanner && (
-            <div
-              className="glass-card p-2.5 mb-3 rounded-4 d-flex align-items-center justify-content-between gap-2 shadow-lg"
-              style={{
-                background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.22) 0%, rgba(15, 23, 42, 0.95) 100%)',
-                border: '1px solid rgba(56, 189, 248, 0.4)',
-                boxShadow: '0 4px 20px rgba(0, 0, 0, 0.5)'
-              }}
-            >
-              <div className="d-flex align-items-center gap-2">
-                <div
-                  className="rounded-3 d-flex align-items-center justify-content-center text-white flex-shrink-0"
-                  style={{ width: '32px', height: '32px', background: '#0ea5e9' }}
-                >
-                  <Smartphone size={16} />
-                </div>
-                <div>
-                  <span className="text-white fw-bold fs-8 d-block">Install FinTracker on iPhone</span>
-                  <span className="text-dim fs-8" style={{ fontSize: '11px' }}>
-                    Tap Share <strong className="text-white">⎋</strong> in Safari, then tap <strong className="text-white">'Add to Home Screen'</strong> for a full-screen native experience.
-                  </span>
-                </div>
-              </div>
-              <button
-                type="button"
-                className="btn btn-sm btn-link text-dim p-1 flex-shrink-0"
-                onClick={() => {
-                  setShowIosPwaBanner(false);
-                  localStorage.setItem('fintracker_pwa_dismissed', 'true');
-                }}
-                aria-label="Dismiss banner"
-              >
-                <X size={16} />
-              </button>
-            </div>
-          )}
-
-        {/* TAB 1: DASHBOARD VIEW (Instant Load) */}
-        {activeTab === 'dashboard' && (
+    <div
+      className="min-vh-100 d-flex flex-column"
+      style={{
+        backgroundColor: resolvedThemeName === 'dark' ? '#060911' : '#F1F5F9',
+        color: theme.textPrimary,
+        fontFamily: 'var(--ios-font)',
+      }}
+    >
+      {/* Top Studio Header (Desktop / Tablet) */}
+      <header
+        className="d-none d-lg-flex align-items-center justify-content-between px-4 py-2.5 border-bottom sticky-top z-3"
+        style={{
+          backgroundColor: resolvedThemeName === 'dark' ? 'rgba(15, 23, 42, 0.85)' : 'rgba(255, 255, 255, 0.85)',
+          backdropFilter: 'blur(16px)',
+          WebkitBackdropFilter: 'blur(16px)',
+          borderColor: theme.borderHairline,
+        }}
+      >
+        <div className="d-flex align-items-center gap-3">
+          <div
+            className="rounded-xl d-flex align-items-center justify-content-center"
+            style={{
+              width: '36px',
+              height: '36px',
+              backgroundColor: 'rgba(99, 102, 241, 0.15)',
+              border: '1px solid rgba(99, 102, 241, 0.3)',
+              color: '#6366F1',
+            }}
+          >
+            <Smartphone size={20} />
+          </div>
           <div>
-            {/* Dynamic Emotional Vibe Banner */}
-            <ErrorBoundary fallbackTitle="Could not load vibe banner">
-              <EmotionalVibeBanner metrics={data.metrics} />
-            </ErrorBoundary>
+            <div className="d-flex align-items-center gap-2">
+              <h1 className="fs-6 fw-bold mb-0" style={{ letterSpacing: '-0.02em', color: theme.textPrimary }}>
+                FinTracker • React Native Unistyles + Reanimated Studio
+              </h1>
+              <span
+                className="badge-soft badge-soft-success py-0 px-2 fw-semibold"
+                style={{ fontSize: '11px' }}
+              >
+                120 FPS UI-Thread
+              </span>
+            </div>
+            <p className="fs-9 mb-0" style={{ color: theme.textMuted }}>
+              Interactive Bento-Grid Output, 3-Tier Semantic Tokens &amp; Optimistic Mutation Flow
+            </p>
+          </div>
+        </div>
 
-            {/* Financial Health Score & 4 Pillars */}
-            <ErrorBoundary fallbackTitle="Could not load financial health score">
-              <FinancialHealthScoreCard
-                metrics={data.metrics}
-                loans={data.loans || []}
-                bankAccounts={data.bankAccounts || []}
-              />
-            </ErrorBoundary>
+        {/* Quick Studio Controls */}
+        <div className="d-flex align-items-center gap-2">
+          <button
+            type="button"
+            onClick={() => loadData(false)}
+            className="btn btn-sm d-flex align-items-center gap-1.5 px-3 py-1.5 rounded-3 fs-8 fw-semibold cursor-pointer"
+            style={{
+              backgroundColor: theme.surfaceCard,
+              borderColor: theme.borderHairline,
+              color: theme.textPrimary,
+            }}
+          >
+            <RefreshCw size={13} className={refreshing ? 'animate-spin text-indigo-400' : ''} />
+            <span>Simulate Fetch</span>
+          </button>
 
-            {/* Upcoming Fixed Bills & Subscriptions Reminder */}
-            <ErrorBoundary fallbackTitle="Could not load upcoming bills">
-              <UpcomingBillsBanner
-                bankAccounts={data.bankAccounts || []}
-                onOpenSubscriptions={() => setIsSubscriptionsOpen(true)}
-                onLogExpense={async (exp) => {
-                  return await handleQuickAdd({
-                    amount: exp.amount,
-                    description: exp.description,
-                    categoryId: exp.categoryId,
-                    paymentMethodId: 1,
-                    bankAccountId: exp.bankAccountId,
-                    expenseDate: exp.expenseDate
-                  });
-                }}
-              />
-            </ErrorBoundary>
+          <button
+            type="button"
+            onClick={() => setThemePreference(resolvedThemeName === 'dark' ? 'light' : 'dark')}
+            className="btn btn-sm d-flex align-items-center gap-1.5 px-3 py-1.5 rounded-3 fs-8 fw-semibold cursor-pointer text-white"
+            style={{ backgroundColor: theme.accentPrimary, border: 'none' }}
+          >
+            {resolvedThemeName === 'dark' ? <Sun size={13} /> : <Moon size={13} />}
+            <span>Toggle {resolvedThemeName === 'dark' ? 'Light' : 'Dark'}</span>
+          </button>
 
-            {/* Category Budget Watch & Warning Banner */}
-            <ErrorBoundary fallbackTitle="Could not load category budget watch">
-              <CategoryBudgetAlertBanner
-                categoryDistribution={data.categoryDistribution || []}
-                categories={data.categories || []}
-                monthlyIncome={data.user.monthlyIncome || data.metrics.monthlyIncome || 0}
-              />
-            </ErrorBoundary>
+          <button
+            type="button"
+            onClick={() => setIsStudioExpanded(!isStudioExpanded)}
+            className="btn btn-sm d-flex align-items-center gap-1.5 px-2.5 py-1.5 rounded-3 fs-8 fw-semibold cursor-pointer"
+            style={{
+              backgroundColor: theme.surfaceCard,
+              borderColor: theme.borderHairline,
+              color: theme.textSecondary,
+            }}
+            title={isStudioExpanded ? 'Switch to Split Studio' : 'Expand Device View'}
+          >
+            {isStudioExpanded ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
+            <span>{isStudioExpanded ? 'Split Studio' : 'Full Device'}</span>
+          </button>
+        </div>
+      </header>
 
-            {/* Evening 9 PM Review Banner & Streak */}
-            {new Date().getHours() >= 20 && (
+      {/* Main Workspace (Split on Desktop, Full-bleed on Mobile) */}
+      <div className="flex-grow-1 w-100 d-flex justify-content-center align-items-center p-0 p-lg-4">
+        <div
+          className={`w-100 ${isStudioExpanded ? 'd-flex justify-content-center' : 'row g-4 align-items-start justify-content-center'}`}
+          style={{ maxWidth: isStudioExpanded ? '460px' : '1400px' }}
+        >
+          {/* LEFT / CENTER COLUMN: INTERACTIVE MOBILE DEVICE PREVIEW */}
+          <div className={isStudioExpanded ? 'w-100' : 'col-12 col-lg-5 d-flex justify-content-center'}>
+            <div className="app-device-bezel">
               <div
-                className="p-2.5 mb-3 rounded-4 d-flex flex-wrap align-items-center justify-content-between gap-2 shadow-sm animate-fadeIn"
+                className="app-mobile-shell"
                 style={{
-                  background: 'linear-gradient(135deg, rgba(99, 102, 241, 0.16) 0%, rgba(15, 23, 42, 0.8) 100%)',
-                  border: '1px solid rgba(129, 140, 248, 0.35)'
+                  backgroundColor: theme.bgCanvas,
+                  color: theme.textPrimary,
                 }}
               >
-                <div className="d-flex align-items-center gap-2">
-                  <span className="fs-5">🌙</span>
-                  <div>
-                    <div className="d-flex align-items-center gap-1.5 flex-wrap">
-                      <span className="text-white fw-bold fs-8">Evening 9 PM Daily Check-in</span>
-                      {loggingStreak > 0 && (
-                        <span className="badge-soft badge-soft-warning py-0 px-1.5 fs-8 fw-bold">
-                          🔥 {loggingStreak} Day Streak
-                        </span>
-                      )}
+                {/* iOS Status Bar + Dynamic Island */}
+                <div
+                  className="pt-2.5 pb-2 px-5 d-flex align-items-center justify-content-between z-2 select-none border-bottom border-white border-opacity-5"
+                  style={{ fontSize: '12px', fontWeight: 600, color: theme.textPrimary }}
+                >
+                  <span style={{ fontVariantNumeric: 'tabular-nums' }}>9:41</span>
+
+                  {/* Dynamic Island */}
+                  <div
+                    className="rounded-pill d-flex align-items-center justify-content-end px-2"
+                    style={{ width: '104px', height: '26px', backgroundColor: '#000000', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.1)' }}
+                  >
+                    <div
+                      className="rounded-circle"
+                      style={{ width: '9px', height: '9px', backgroundColor: '#1e1b4b', border: '1px solid rgba(99,102,241,0.5)' }}
+                    />
+                  </div>
+
+                  {/* Status Icons */}
+                  <div className="d-flex align-items-center gap-1.5" style={{ color: theme.textSecondary }}>
+                    <div className="d-flex align-items-end" style={{ height: '10px', gap: '1.5px' }}>
+                      <span className="rounded-full" style={{ width: '2px', height: '4px', backgroundColor: 'currentColor' }} />
+                      <span className="rounded-full" style={{ width: '2px', height: '6px', backgroundColor: 'currentColor' }} />
+                      <span className="rounded-full" style={{ width: '2px', height: '8px', backgroundColor: 'currentColor' }} />
+                      <span className="rounded-full" style={{ width: '2px', height: '10px', backgroundColor: 'currentColor' }} />
                     </div>
-                    <span className="text-dim fs-9">
-                      Today's Spend: <strong className="text-white">{formatINR(data.metrics.spentToday)}</strong> / {formatINR(data.metrics.dailyTarget)}. All expenses recorded for today?
-                    </span>
+                    <div className="p-0.5 rounded-1 border border-current d-flex align-items-center" style={{ width: '20px', height: '10px' }}>
+                      <div className="w-100 h-100 rounded-1" style={{ backgroundColor: 'currentColor' }} />
+                    </div>
                   </div>
                 </div>
 
-                <div className="d-flex align-items-center gap-1.5 flex-shrink-0">
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-outline-success py-1 px-2.5 fs-8 rounded-3 d-flex align-items-center gap-1"
-                    onClick={() => {
-                      const todayStr = new Date().toISOString().split('T')[0];
-                      const todaySpends = (data.allExpenses || data.recentExpenses || []).filter(e => e.expenseDate === todayStr);
-                      shareDailySummaryToWhatsApp(todaySpends, data.metrics, (data.bankAccounts || []).reduce((s, a) => s + Number(a.currentBalance || 0), 0));
-                    }}
-                    title="Share daily digest to WhatsApp"
-                  >
-                    <Share2 size={12} />
-                    <span>WhatsApp</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-primary py-1 px-2.5 fs-8 rounded-3 fw-bold d-flex align-items-center gap-1"
-                    onClick={() => setIsQuickAddOpen(true)}
-                  >
-                    <Plus size={12} />
-                    <span>+ Log Spend</span>
-                  </button>
+                {/* Scrollable Screen Content */}
+                <div className="flex-grow-1 overflow-y-auto px-3.5 pt-2 pb-5 no-scrollbar">
+                  {/* TAB 1: BENTO DASHBOARD VIEW */}
+                  {activeTab === 'dashboard' && (
+                    <BentoDashboardView
+                      user={data.user}
+                      metrics={data.metrics}
+                      bankAccounts={data.bankAccounts || []}
+                      recentExpenses={data.recentExpenses || []}
+                      theme={theme}
+                      themeMode={resolvedThemeName}
+                      onToggleTheme={() => setThemePreference(resolvedThemeName === 'dark' ? 'light' : 'dark')}
+                      onOpenQuickAdd={() => {
+                        setEditingExpense(null);
+                        setIsQuickAddOpen(true);
+                      }}
+                      onOpenProfile={() => setIsProfileOpen(true)}
+                      onOpenBudgetConfig={() => setIsBudgetConfigOpen(true)}
+                      onOpenBankAction={(tab, bankId) => {
+                        setBankActionTab(tab || 'transfer');
+                        setBankActionBankId(bankId);
+                        setIsBankActionOpen(true);
+                      }}
+                      onOpenSplitBill={() => setIsSplitBillOpen(true)}
+                      onNavigateToLedger={() => setActiveTab('expenses')}
+                      onEditExpense={(exp) => {
+                        setEditingExpense(exp);
+                        setIsQuickAddOpen(true);
+                      }}
+                      onDeleteExpense={handleDeleteExpense}
+                      onRefresh={() => loadData(false)}
+                      isRefreshing={refreshing}
+                      toastMessage={toastMessage}
+                    />
+                  )}
+
+                  {/* TAB 2: EXPENSES & FULL LEDGER (Clean 2x2 Bento Grid) */}
+                  {activeTab === 'expenses' && (
+                    <ErrorBoundary fallbackTitle="Could not load transaction history">
+                      <Suspense fallback={<TabLoadingFallback />}>
+                        <div className="pb-24">
+                          <TransactionHistoryView
+                            expenses={data.allExpenses || data.recentExpenses || []}
+                            categories={data.categories || []}
+                            paymentMethods={data.paymentMethods || []}
+                            bankAccounts={data.bankAccounts || []}
+                            metrics={data.metrics}
+                            onDelete={handleDeleteExpense}
+                            onEdit={(exp) => {
+                              setEditingExpense(exp);
+                              setIsQuickAddOpen(true);
+                            }}
+                            onRefresh={() => loadData(false)}
+                          />
+                        </div>
+                      </Suspense>
+                    </ErrorBoundary>
+                  )}
+
+                  {/* TAB 3: LOANS & DEBT TRACKER MODULE */}
+                  {activeTab === 'debts' && (
+                    <ErrorBoundary fallbackTitle="Could not load loan tracker">
+                      <Suspense fallback={<TabLoadingFallback />}>
+                        <div className="pb-24">
+                          <LoanListView
+                            loans={data.loans || []}
+                            bankAccounts={data.bankAccounts}
+                            loanCategories={data.loanCategories}
+                            monthlyIncome={data.user?.monthlyIncome}
+                            onOpenCategoryManager={() => setIsCategoriesOpen(true)}
+                            onRefresh={() => loadData(false)}
+                          />
+                        </div>
+                      </Suspense>
+                    </ErrorBoundary>
+                  )}
+
+                  {/* TAB 4: ANALYTICS & REPORTS */}
+                  {activeTab === 'analytics' && (
+                    <ErrorBoundary fallbackTitle="Could not load financial analytics">
+                      <Suspense fallback={<TabLoadingFallback />}>
+                        <div className="pb-24">
+                          <AnalyticsView
+                            metrics={data.metrics}
+                            loans={data.loans || []}
+                            bankAccounts={data.bankAccounts}
+                            dailySpendingHistory={data.dailySpendingHistory || []}
+                            categoryDistribution={data.categoryDistribution || []}
+                            allExpenses={data.allExpenses || data.recentExpenses || []}
+                            user={data.user}
+                          />
+                        </div>
+                      </Suspense>
+                    </ErrorBoundary>
+                  )}
+
+                  {/* TAB 5: MY DOCUMENTS & SECURE VAULT */}
+                  {activeTab === 'documents' && (
+                    <ErrorBoundary fallbackTitle="Could not load document vault">
+                      <Suspense fallback={<TabLoadingFallback />}>
+                        <div className="pb-24">
+                          <DocumentsView />
+                        </div>
+                      </Suspense>
+                    </ErrorBoundary>
+                  )}
+
+                  {/* TAB 6: SETTINGS & LIVE THEME TOKENS */}
+                  {activeTab === 'settings' && (
+                    <AppearanceSettingsView
+                      theme={theme}
+                      themePreference={themePreference}
+                      setThemePreference={setThemePreference}
+                      user={data.user}
+                      metrics={data.metrics}
+                      bankAccounts={data.bankAccounts || []}
+                      onOpenCategories={() => setIsCategoriesOpen(true)}
+                      onOpenBudgetConfig={() => setIsBudgetConfigOpen(true)}
+                      onOpenEmailConfig={() => setIsEmailConfigOpen(true)}
+                      onOpenDocuments={() => setActiveTab('documents')}
+                      onLockApp={() => {
+                        sessionStorage.removeItem('finTracker_is_unlocked');
+                        localStorage.setItem('finTracker_app_lock_enabled', 'true');
+                        setIsAppLocked(true);
+                      }}
+                      onLogout={handleLogout}
+                    />
+                  )}
+                </div>
+
+                {/* Blurred Bottom Floating Dock (Expo Router Style) */}
+                <div
+                  className="position-absolute bottom-0 start-0 end-0 px-4 pt-2 pb-4 d-flex align-items-center justify-content-around z-3"
+                  style={{
+                    backgroundColor: theme.tabBlurBg,
+                    backdropFilter: 'blur(20px)',
+                    WebkitBackdropFilter: 'blur(20px)',
+                    borderTop: `1px solid ${theme.borderHairline}`,
+                  }}
+                >
+                  {[
+                    { id: 'dashboard', label: 'Overview', icon: Home },
+                    { id: 'expenses', label: 'Ledger', icon: BarChart3 },
+                    { id: 'debts', label: 'Debts', icon: Landmark },
+                    { id: 'settings', label: 'Settings', icon: SettingsIcon },
+                  ].map((tab) => {
+                    const Icon = tab.icon;
+                    const isActive = activeTab === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => {
+                          haptics.light();
+                          setActiveTab(tab.id as any);
+                        }}
+                        className="d-flex flex-column align-items-center gap-1 px-3 py-1.5 rounded-2xl border-0 cursor-pointer transition"
+                        style={{
+                          backgroundColor: isActive ? theme.accentSoft : 'transparent',
+                        }}
+                      >
+                        <Icon
+                          size={18}
+                          style={{ color: isActive ? theme.accentPrimary : theme.textMuted }}
+                        />
+                        <span
+                          className="fw-semibold"
+                          style={{
+                            fontSize: '10px',
+                            color: isActive ? theme.accentPrimary : theme.textMuted,
+                          }}
+                        >
+                          {tab.label}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* iOS Home Indicator */}
+                <div className="position-absolute bottom-0 start-0 end-0 pb-1 d-flex justify-content-center pointer-events-none z-3">
+                  <div
+                    className="rounded-full opacity-40"
+                    style={{ width: '128px', height: '4px', backgroundColor: theme.textPrimary }}
+                  />
                 </div>
               </div>
-            )}
-
-            {/* Smart Spend Leakage & Micro-Habit Detector */}
-            <ErrorBoundary fallbackTitle="Could not load spend insights">
-              <SpendLeakageInsights
-                expenses={data.allExpenses || data.recentExpenses || []}
-                metrics={data.metrics}
-              />
-            </ErrorBoundary>
-
-            {/* Core Metric Grid */}
-            <ErrorBoundary fallbackTitle="Could not load metrics grid">
-              <MetricsGrid
-                metrics={data.metrics}
-                bankAccounts={data.bankAccounts}
-                onUpdateIncome={handleUpdateIncome}
-                onOpenBudgetConfig={() => setIsBudgetConfigOpen(true)}
-                onOpenPaydayAllocation={() => setIsPaydayModalOpen(true)}
-                onOpenCreditMoney={(bankId) => {
-                  setBankActionTab('credit');
-                  setBankActionBankId(bankId);
-                  setIsBankActionOpen(true);
-                }}
-                onOpenBankAction={(tab, bankId) => {
-                  setBankActionTab(tab || 'transfer');
-                  setBankActionBankId(bankId);
-                  setIsBankActionOpen(true);
-                }}
-              />
-            </ErrorBoundary>
-
-            {/* Spending Trajectory & Category Doughnut */}
-            <ErrorBoundary fallbackTitle="Could not load spending charts">
-              <SpendingCharts
-                dailySpendingHistory={data.dailySpendingHistory}
-                categoryDistribution={data.categoryDistribution}
-                dailyTarget={data.metrics.dailyTarget}
-              />
-            </ErrorBoundary>
-
-            {/* Loan Due Dates & Deduction Reminders Banner */}
-            <ErrorBoundary fallbackTitle="Could not load loan reminders">
-              <LoanRemindersCard
-                loans={data.loans || []}
-                bankAccounts={data.bankAccounts}
-                onNavigateToDebts={() => setActiveTab('debts')}
-                onOpenRepay={() => setActiveTab('debts')}
-              />
-            </ErrorBoundary>
-
-            {/* Recent Expenses List with Quick Edit / Delete */}
-            <div className="glass-card p-3 p-md-4 mb-5">
-              {(() => {
-                const allLedger = data.allExpenses || data.recentExpenses || [];
-                const displayedExpenses = showAllDashboardExpenses ? allLedger : (data.recentExpenses || []);
-                return (
-                  <>
-                    <div className="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
-                      <div className="d-flex align-items-center gap-2 flex-wrap">
-                        <h6 className="text-white fw-bold mb-0">Expense Ledger</h6>
-                        <span className="badge-soft badge-soft-info py-0 px-2 fw-semibold fs-8">
-                          {displayedExpenses.length} of {allLedger.length} records
-                        </span>
-                        {allLedger.length > 15 && (
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-outline-secondary py-0.5 px-2 fs-9 rounded-pill text-light"
-                            onClick={() => setShowAllDashboardExpenses(!showAllDashboardExpenses)}
-                          >
-                            {showAllDashboardExpenses ? 'Show Top 15' : `Show All (${allLedger.length})`}
-                          </button>
-                        )}
-                      </div>
-
-                      {/* Action Pill Strip (Smooth Horizontal Swipe on Mobile) */}
-                      <div className="mobile-action-strip d-flex align-items-center gap-1.5 flex-nowrap overflow-x-auto no-scrollbar pb-1">
-                        {/* 1-Click WhatsApp Daily Digest */}
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-outline-success rounded-4 px-2.5 py-1 fs-8 fw-semibold d-flex align-items-center gap-1.5 text-nowrap flex-shrink-0"
-                          onClick={() => {
-                            const todayStr = new Date().toISOString().split('T')[0];
-                            const todayExpenses = (allLedger || []).filter(e => e.expenseDate === todayStr);
-                            const totalLiquid = (data.bankAccounts || []).reduce((s, a) => s + Number(a.currentBalance || 0), 0);
-                            shareDailySummaryToWhatsApp(todayExpenses, data.metrics, totalLiquid);
-                            haptics.light();
-                          }}
-                          title="Share today's spending summary directly to WhatsApp"
-                        >
-                          <Share2 size={13} className="text-emerald flex-shrink-0" />
-                          <span>WhatsApp</span>
-                        </button>
-
-                        {/* 1-Click Executive Monthly Financial Statement PDF */}
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-outline-info rounded-4 px-2.5 py-1 fs-8 fw-semibold d-flex align-items-center gap-1.5 text-nowrap flex-shrink-0"
-                          onClick={async () => {
-                            haptics.light();
-                            try {
-                              await exportMonthlyFinancialDigestPDF({
-                                user: data.user,
-                                metrics: data.metrics,
-                                bankAccounts: data.bankAccounts || [],
-                                categoryDistribution: data.categoryDistribution || [],
-                                expenses: allLedger,
-                                loans: data.loans || []
-                              });
-                              haptics.success();
-                            } catch (e) {
-                              alert('Failed to generate PDF digest');
-                            }
-                          }}
-                          title="Download executive monthly financial statement PDF"
-                        >
-                          <FileText size={13} className="text-info flex-shrink-0" />
-                          <span>PDF Digest</span>
-                        </button>
-
-                        {/* 1-Click Complete JSON Backup */}
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-outline-secondary rounded-4 px-2.5 py-1 fs-8 d-flex align-items-center gap-1 text-light text-nowrap flex-shrink-0"
-                          onClick={() => {
-                            downloadJsonBackup({
-                              user: data.user,
-                              expenses: allLedger,
-                              categories: data.categories || [],
-                              bankAccounts: data.bankAccounts || [],
-                              loans: data.loans || []
-                            });
-                            haptics.success();
-                          }}
-                          title="Download complete JSON data backup"
-                        >
-                          <Download size={13} className="flex-shrink-0" />
-                          <span>Backup</span>
-                        </button>
-
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-link text-dim text-hover-white p-0 fs-8 d-flex align-items-center gap-1 text-nowrap flex-shrink-0 ms-1"
-                          onClick={() => setActiveTab('expenses')}
-                        >
-                          Full Ledger ({allLedger.length}) <ArrowRight size={13} className="flex-shrink-0" />
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Native Mobile Card List View */}
-                    <div className="d-flex flex-column gap-2">
-                      {displayedExpenses.length > 0 ? (
-                        displayedExpenses.map(exp => (
-                          <div
-                            key={exp.id}
-                            className="p-2.5 rounded-3 d-flex align-items-center justify-content-between glass-card-interactive"
-                            style={{
-                              background: 'rgba(255, 255, 255, 0.035)',
-                              border: '1px solid rgba(255, 255, 255, 0.08)'
-                            }}
-                          >
-                            <div className="d-flex align-items-center gap-2.5 min-w-0 flex-grow-1 overflow-hidden">
-                              <div
-                                className="rounded-3 d-flex align-items-center justify-content-center flex-shrink-0"
-                                style={{
-                                  width: '38px',
-                                  height: '38px',
-                                  background: 'rgba(255, 255, 255, 0.06)',
-                                  fontSize: '18px'
-                                }}
-                              >
-                                {exp.categoryIcon || '📦'}
-                              </div>
-                              <div className="min-w-0 flex-grow-1 overflow-hidden">
-                                <span className="text-white fw-semibold fs-7 d-block text-truncate">
-                                  {exp.description || exp.categoryName || 'Expense'}
-                                </span>
-                                <div className="d-flex align-items-center gap-1.5 flex-wrap text-dim fs-8">
-                                  <span>{formatDateIndian(exp.expenseDate)}</span>
-                                  <span>•</span>
-                                  <span>{exp.paymentMethodName || 'UPI'}</span>
-                                  {exp.bankName && (
-                                    <>
-                                      <span>•</span>
-                                      <span className="text-info">{exp.bankName}</span>
-                                    </>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className="d-flex align-items-center gap-2 flex-shrink-0 ms-2">
-                              <span className="mono-font fw-bold text-white fs-7">
-                                {formatINR(exp.amount)}
-                              </span>
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-link text-dim text-hover-info p-1"
-                                onClick={() => {
-                                  setEditingExpense(exp);
-                                  setIsQuickAddOpen(true);
-                                }}
-                                title="Edit"
-                              >
-                                <Pencil size={14} />
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-link text-dim text-hover-danger p-1"
-                                onClick={() => handleDeleteExpense(exp.id)}
-                                title="Delete"
-                              >
-                                <Trash2 size={14} />
-                              </button>
-                            </div>
-                          </div>
-                        ))
-                      ) : (
-                        <div className="text-center py-4 text-dim fs-8">
-                          No expenses logged yet. Tap '+' to record your first transaction!
-                        </div>
-                      )}
-                    </div>
-                  </>
-                );
-              })()}
             </div>
           </div>
-        )}
 
-        {/* TAB 2: EXPENSES & FULL LEDGER (Lazy Loaded) */}
-        {activeTab === 'expenses' && (
-          <ErrorBoundary fallbackTitle="Could not load transaction history">
-            <Suspense fallback={<TabLoadingFallback />}>
-              <TransactionHistoryView
-                expenses={data.allExpenses || data.recentExpenses || []}
-                categories={data.categories || []}
-                paymentMethods={data.paymentMethods || []}
-                bankAccounts={data.bankAccounts || []}
-                metrics={data.metrics}
-                onDelete={handleDeleteExpense}
-                onEdit={(exp) => {
-                  setEditingExpense(exp);
-                  setIsQuickAddOpen(true);
+          {/* RIGHT COLUMN: ARCHITECTURE, TOKENS & CODE INSPECTOR (Desktop only) */}
+          {!isStudioExpanded && (
+            <div className="d-none d-lg-block col-lg-7">
+              <div
+                className="rounded-4 overflow-hidden border"
+                style={{
+                  backgroundColor: resolvedThemeName === 'dark' ? 'rgba(17, 24, 39, 0.75)' : '#FFFFFF',
+                  borderColor: theme.borderHairline,
+                  boxShadow: theme.cardShadow,
+                  minHeight: '820px',
                 }}
-                onRefresh={() => loadData(false)}
-              />
-            </Suspense>
-          </ErrorBoundary>
-        )}
+              >
+                {/* Inspector Navigation Tabs */}
+                <div
+                  className="px-4 pt-3 border-bottom d-flex align-items-center justify-content-between"
+                  style={{
+                    backgroundColor: theme.surfaceSubtle,
+                    borderColor: theme.borderHairline,
+                  }}
+                >
+                  <div className="d-flex align-items-center gap-2">
+                    {[
+                      { id: 'tokens', label: '3-Tier Design Tokens', icon: Palette },
+                      { id: 'specs', label: 'Component & Flow Specs', icon: Layers },
+                      { id: 'code', label: 'TypeScript Source', icon: Code2 },
+                    ].map((t) => {
+                      const Icon = t.icon;
+                      const active = inspectorTab === t.id;
+                      return (
+                        <button
+                          key={t.id}
+                          type="button"
+                          onClick={() => setInspectorTab(t.id as any)}
+                          className="px-3 py-2 fs-8 fw-bold d-flex align-items-center gap-1.5 border-0 bg-transparent cursor-pointer transition"
+                          style={{
+                            borderBottom: active ? `2px solid ${theme.accentPrimary}` : '2px solid transparent',
+                            color: active ? theme.accentPrimary : theme.textMuted,
+                          }}
+                        >
+                          <Icon size={14} />
+                          <span>{t.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
 
-        {/* TAB 3: LOANS & DEBT TRACKER MODULE (Lazy Loaded) */}
-        {activeTab === 'debts' && (
-          <ErrorBoundary fallbackTitle="Could not load loan tracker">
-            <Suspense fallback={<TabLoadingFallback />}>
-              <LoanListView
-                loans={data.loans || []}
-                bankAccounts={data.bankAccounts}
-                loanCategories={data.loanCategories}
-                monthlyIncome={data.user?.monthlyIncome}
-                onOpenCategoryManager={() => setIsCategoriesOpen(true)}
-                onRefresh={() => loadData(false)}
-              />
-            </Suspense>
-          </ErrorBoundary>
-        )}
+                  <span className="fs-9 font-mono" style={{ color: theme.textMuted }}>
+                    Active Theme: <strong style={{ color: theme.accentPrimary }}>{resolvedThemeName}</strong>
+                  </span>
+                </div>
 
-        {/* TAB 4: ANALYTICS & REPORTS (Lazy Loaded) */}
-        {activeTab === 'analytics' && (
-          <ErrorBoundary fallbackTitle="Could not load financial analytics">
-            <Suspense fallback={<TabLoadingFallback />}>
-              <AnalyticsView
-                metrics={data.metrics}
-                loans={data.loans || []}
-                bankAccounts={data.bankAccounts}
-                dailySpendingHistory={data.dailySpendingHistory || []}
-                categoryDistribution={data.categoryDistribution || []}
-                allExpenses={data.allExpenses || data.recentExpenses || []}
-                user={data.user}
-              />
-            </Suspense>
-          </ErrorBoundary>
-        )}
+                {/* Inspector Body */}
+                <div className="p-4 overflow-y-auto" style={{ maxHeight: '740px' }}>
+                  {/* TAB 1: TOKENS */}
+                  {inspectorTab === 'tokens' && (
+                    <div className="space-y-4">
+                      <div>
+                        <h6 className="fw-bold mb-1" style={{ color: theme.textPrimary }}>
+                          Tier 2: Live Semantic Token Mapping (<code>src/theme/semantic.ts</code>)
+                        </h6>
+                        <p className="fs-8 mb-3" style={{ color: theme.textMuted }}>
+                          Toggle Light/Dark mode in the header to inspect how semantic tokens remap native views directly.
+                        </p>
+                      </div>
 
-        {/* TAB 5: MY DOCUMENTS & SECURE VAULT (Lazy Loaded) */}
-        {activeTab === 'documents' && (
-          <ErrorBoundary fallbackTitle="Could not load document vault">
-            <Suspense fallback={<TabLoadingFallback />}>
-              <DocumentsView />
-            </Suspense>
-          </ErrorBoundary>
-        )}
+                      <div className="row g-2">
+                        {Object.entries(theme)
+                          .filter(([k]) => k !== 'name')
+                          .map(([key, value]) => (
+                            <div key={key} className="col-6">
+                              <div
+                                className="p-3 rounded-3 border d-flex align-items-center justify-content-between gap-2"
+                                style={{
+                                  backgroundColor: theme.surfaceSubtle,
+                                  borderColor: theme.borderHairline,
+                                }}
+                              >
+                                <div className="min-w-0">
+                                  <div className="font-mono fs-8 fw-bold truncate" style={{ color: theme.textPrimary }}>
+                                    theme.colors.{key}
+                                  </div>
+                                  <div className="font-mono fs-9 truncate" style={{ color: theme.textMuted }}>
+                                    {String(value)}
+                                  </div>
+                                </div>
+                                {String(value).startsWith('#') || String(value).startsWith('rgba') ? (
+                                  <div
+                                    className="rounded-2 border shrink-0"
+                                    style={{
+                                      width: '28px',
+                                      height: '28px',
+                                      backgroundColor: String(value),
+                                      borderColor: theme.borderHairline,
+                                    }}
+                                  />
+                                ) : (
+                                  <span className="badge-soft badge-soft-light fs-9 font-mono">shadow</span>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                      </div>
+
+                      <div
+                        className="p-3.5 rounded-3 border"
+                        style={{
+                          backgroundColor: `${theme.accentPrimary}10`,
+                          borderColor: `${theme.accentPrimary}30`,
+                        }}
+                      >
+                        <h6 className="fs-8 fw-bold mb-2 d-flex align-items-center gap-1.5" style={{ color: theme.accentPrimary }}>
+                          <Cpu size={14} />
+                          <span>Tier 1: Immutable Scale Tokens (4pt / 8pt Grid)</span>
+                        </h6>
+                        <div className="row g-2 font-mono fs-9 text-center">
+                          {Object.entries(PRIMITIVES.spacing).map(([k, v]) => (
+                            <div key={k} className="col">
+                              <div
+                                className="p-2 rounded-2 border"
+                                style={{
+                                  backgroundColor: theme.surfaceCard,
+                                  borderColor: theme.borderHairline,
+                                }}
+                              >
+                                <div style={{ color: theme.textMuted }}>space.{k}</div>
+                                <div className="fw-bold" style={{ color: theme.textPrimary }}>{v}px</div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* TAB 2: SPECS */}
+                  {inspectorTab === 'specs' && (
+                    <div className="space-y-3">
+                      <div>
+                        <h6 className="fw-bold mb-1" style={{ color: theme.textPrimary }}>
+                          Component Design Rules &amp; Runtime Data Lifecycle
+                        </h6>
+                        <p className="fs-8 mb-3" style={{ color: theme.textMuted }}>
+                          Click any card, quick action button, or chart point inside the mobile preview to test live.
+                        </p>
+                      </div>
+
+                      {[
+                        {
+                          name: '<BentoCard />',
+                          tag: 'Surface & Elevation',
+                          desc: '20px border radius, 16px internal padding. Uses soft low-opacity shadows in Light Mode and switches to 0 elevation + 1px hairline border (#1F2937) in Dark Mode for crisp OLED contrast.',
+                        },
+                        {
+                          name: '<PressableScale />',
+                          tag: 'Reanimated UI Thread',
+                          desc: 'Wraps interactive cards and buttons. Springs scale to 0.97 on press-in and fires expo-haptics Light impact feedback on the native UI thread.',
+                        },
+                        {
+                          name: '<AppText numeric />',
+                          tag: 'Tabular Typography',
+                          desc: 'Enforces fontVariant: ["tabular-nums"] on balances, percentages, and timestamps so live updates never cause horizontal layout jitter.',
+                        },
+                        {
+                          name: '<AppBottomSheet /> + TanStack Query',
+                          tag: 'Optimistic Mutation Flow',
+                          desc: 'Tapping Quick Actions opens @gorhom/bottom-sheet. Submitting immediately inserts the item into FlashList, increments Net Balance, closes the sheet, and triggers a non-blocking Toast.',
+                        },
+                      ].map((spec) => (
+                        <div
+                          key={spec.name}
+                          className="p-3.5 rounded-3 border"
+                          style={{
+                            backgroundColor: theme.surfaceSubtle,
+                            borderColor: theme.borderHairline,
+                          }}
+                        >
+                          <div className="d-flex align-items-center justify-content-between mb-1.5">
+                            <code className="fw-bold" style={{ color: theme.accentPrimary }}>{spec.name}</code>
+                            <span className="badge-soft badge-soft-light fs-9">{spec.tag}</span>
+                          </div>
+                          <p className="fs-8 mb-0" style={{ color: theme.textSecondary }}>{spec.desc}</p>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* TAB 3: CODE */}
+                  {inspectorTab === 'code' && (
+                    <div className="space-y-3">
+                      <div className="d-flex align-items-center justify-content-between gap-2 flex-wrap">
+                        <div className="d-flex gap-1.5 flex-wrap">
+                          {Object.keys(SOURCE_FILES).map((fileName) => (
+                            <button
+                              key={fileName}
+                              type="button"
+                              onClick={() => setSelectedCodeFile(fileName)}
+                              className="px-2.5 py-1 rounded-2 fs-9 font-mono border-0 cursor-pointer transition"
+                              style={{
+                                backgroundColor: selectedCodeFile === fileName ? theme.accentPrimary : theme.surfaceSubtle,
+                                color: selectedCodeFile === fileName ? '#FFFFFF' : theme.textSecondary,
+                              }}
+                            >
+                              {fileName}
+                            </button>
+                          ))}
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => {
+                            navigator.clipboard.writeText(SOURCE_FILES[selectedCodeFile]);
+                            setCopiedCode(true);
+                            setTimeout(() => setCopiedCode(false), 1800);
+                          }}
+                          className="btn btn-sm d-flex align-items-center gap-1.5 px-2.5 py-1 rounded-2 fs-9 cursor-pointer"
+                          style={{
+                            backgroundColor: theme.surfaceSubtle,
+                            borderColor: theme.borderHairline,
+                            color: theme.textPrimary,
+                          }}
+                        >
+                          {copiedCode ? <Check size={12} className="text-emerald" /> : <Copy size={12} />}
+                          <span>{copiedCode ? 'Copied' : 'Copy File'}</span>
+                        </button>
+                      </div>
+
+                      <pre
+                        className="p-3.5 rounded-3 border font-mono fs-8 overflow-x-auto"
+                        style={{
+                          backgroundColor: theme.surfaceSubtle,
+                          borderColor: theme.borderHairline,
+                          color: theme.textPrimary,
+                          lineHeight: 1.5,
+                        }}
+                      >
+                        <code>{SOURCE_FILES[selectedCodeFile]}</code>
+                      </pre>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Lazy Modals: Conditionally mounted only when active to save memory & network */}
@@ -1155,18 +1422,6 @@ export const App: React.FC = () => {
         />
       )}
 
-      {/* iOS Floating Dock (Bottom Nav) with Central Hero '+' button */}
-      <BottomNav
-        currentTab={activeTab}
-        onTabChange={tab => setActiveTab(tab as any)}
-        onOpenQuickAdd={() => {
-          setEditingExpense(null);
-          setIsQuickAddOpen(true);
-        }}
-        onOpenProfile={() => setIsProfileOpen(true)}
-        onOpenCategories={() => setIsCategoriesOpen(true)}
-      />
     </div>
-  </div>
-);
+  );
 };
