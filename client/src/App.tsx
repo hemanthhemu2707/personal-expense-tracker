@@ -14,6 +14,16 @@ import { BottomNav } from './components/Layout/BottomNav';
 import { PRIMITIVES, SEMANTIC_THEMES, SemanticTheme } from './theme/tokens';
 import { BentoDashboardView } from './components/Dashboard/BentoDashboardView';
 import { AppearanceSettingsView } from './components/Settings/AppearanceSettingsView';
+import {
+  getSavedBranding,
+  applyBrandingToDOM,
+  AppBrandingConfig,
+} from './services/brandingService';
+import {
+  startNotificationScheduler,
+  stopNotificationScheduler,
+} from './services/notificationService';
+import { NotificationToast } from './components/Notifications/NotificationToast';
 import { EmotionalVibeBanner } from './components/Dashboard/EmotionalVibeBanner';
 import { MetricsGrid } from './components/Dashboard/MetricsGrid';
 import { SpendingCharts } from './components/Dashboard/SpendingCharts';
@@ -265,6 +275,33 @@ export const App: React.FC = () => {
     document.documentElement.setAttribute('data-theme', resolvedThemeName);
     localStorage.setItem('fintracker_theme_pref', themePreference);
   }, [resolvedThemeName, themePreference]);
+
+  // Dynamic App Identity & Custom Branding State (Configurable from Settings)
+  const [branding, setBranding] = useState<AppBrandingConfig>(() => getSavedBranding());
+
+  useEffect(() => {
+    // Initial DOM synchronization (title, favicon, apple-touch-icon)
+    applyBrandingToDOM(branding);
+
+    const handleBrandingChange = (e: any) => {
+      const cfg = e.detail as AppBrandingConfig;
+      setBranding(cfg);
+      applyBrandingToDOM(cfg);
+    };
+    window.addEventListener('fintracker_branding_changed', handleBrandingChange);
+    return () => window.removeEventListener('fintracker_branding_changed', handleBrandingChange);
+  }, []);
+
+  // Background Push & In-App Notification Scheduler (Configurable intervals: 5m, 10m, etc.)
+  useEffect(() => {
+    startNotificationScheduler(
+      () => dataRef.current?.metrics,
+      () => branding.name
+    );
+    return () => {
+      stopNotificationScheduler();
+    };
+  }, [branding.name]);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isStudioExpanded, setIsStudioExpanded] = useState(false);
@@ -673,21 +710,20 @@ export const App: React.FC = () => {
       >
         <div className="d-flex align-items-center gap-3">
           <div
-            className="rounded-xl d-flex align-items-center justify-content-center"
+            className="rounded-3 d-flex align-items-center justify-content-center text-white fw-bold shadow-sm"
             style={{
               width: '36px',
               height: '36px',
-              backgroundColor: 'rgba(99, 102, 241, 0.15)',
-              border: '1px solid rgba(99, 102, 241, 0.3)',
-              color: '#6366F1',
+              background: branding.gradient,
+              fontSize: '18px',
             }}
           >
-            <Smartphone size={20} />
+            {branding.symbol}
           </div>
           <div>
             <div className="d-flex align-items-center gap-2">
               <h1 className="fs-6 fw-bold mb-0" style={{ letterSpacing: '-0.02em', color: theme.textPrimary }}>
-                FinTracker • React Native Unistyles + Reanimated Studio
+                {branding.name} • React Native Unistyles + Reanimated Studio
               </h1>
               <span
                 className="badge-soft badge-soft-success py-0 px-2 fw-semibold"
@@ -761,6 +797,9 @@ export const App: React.FC = () => {
                   color: theme.textPrimary,
                 }}
               >
+                {/* Dynamic Island & In-App Notification Toast Overlay */}
+                <NotificationToast theme={theme} />
+
                 {/* iOS Status Bar + Dynamic Island (Rendered on Desktop / Tablet Simulator) */}
                 <div
                   className="pt-2.5 pb-2 px-5 d-none d-sm-flex align-items-center justify-content-between z-2 select-none border-bottom border-white border-opacity-5"
@@ -811,6 +850,7 @@ export const App: React.FC = () => {
                       categoryDistribution={data.categoryDistribution || []}
                       theme={theme}
                       themeMode={resolvedThemeName}
+                      branding={branding}
                       onToggleTheme={() => setThemePreference(resolvedThemeName === 'dark' ? 'light' : 'dark')}
                       onOpenQuickAdd={() => {
                         setEditingExpense(null);

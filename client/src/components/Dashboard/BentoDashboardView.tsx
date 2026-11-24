@@ -22,6 +22,7 @@ import {
 import { formatINR, formatDateIndian, User, TargetMetrics, BankAccount, Expense } from '@expense-tracker/shared';
 import { SemanticTheme } from '../../theme/tokens';
 import { haptics } from '../../utils/haptics';
+import { AppBrandingConfig } from '../../services/brandingService';
 
 interface Props {
   user: User;
@@ -31,6 +32,7 @@ interface Props {
   categoryDistribution?: any[];
   theme: SemanticTheme;
   themeMode: 'light' | 'dark' | 'system';
+  branding?: AppBrandingConfig;
   onToggleTheme: () => void;
   onOpenQuickAdd: () => void;
   onOpenProfile: () => void;
@@ -53,6 +55,7 @@ export const BentoDashboardView: React.FC<Props> = ({
   categoryDistribution = [],
   theme,
   themeMode,
+  branding,
   onToggleTheme,
   onOpenQuickAdd,
   onOpenProfile,
@@ -154,18 +157,31 @@ export const BentoDashboardView: React.FC<Props> = ({
         </div>
       )}
 
-      {/* Header Row: Greeting & Zero-Runtime Theme Toggle */}
+      {/* Header Row: Dynamic App Branding, Greeting & Actions */}
       <div className="d-flex align-items-center justify-content-between pt-1">
-        <div>
-          <p className="text-xs font-medium mb-0" style={{ color: theme.textSecondary }}>
-            Welcome back,
-          </p>
-          <h2 className="text-xl font-bold tracking-tight mb-0" style={{ color: theme.textPrimary }}>
-            {user?.name || 'FinTracker'}
-          </h2>
+        <div className="d-flex align-items-center gap-2.5 min-w-0">
+          <div
+            className="rounded-2xl d-flex align-items-center justify-content-center text-white fw-bold shadow-sm flex-shrink-0"
+            style={{
+              width: '40px',
+              height: '40px',
+              background: branding?.gradient || 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
+              fontSize: '20px',
+            }}
+          >
+            {branding?.symbol || '₹'}
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-medium mb-0 text-truncate" style={{ color: theme.textSecondary }}>
+              {branding?.name || 'FinTracker'} • {user?.name ? user.name.split(' ')[0] : 'Personal'}
+            </p>
+            <h2 className="text-xl font-bold tracking-tight mb-0 text-truncate" style={{ color: theme.textPrimary }}>
+              Financial Overview
+            </h2>
+          </div>
         </div>
 
-        <div className="d-flex align-items-center gap-2">
+        <div className="d-flex align-items-center gap-2 flex-shrink-0">
           {/* Refresh / Sync Button */}
           <button
             type="button"

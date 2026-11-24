@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { Plus, ShieldCheck, Wallet, RefreshCw, WifiOff, User as UserIcon, Tag, Bell, FolderLock, Repeat, Users, Lock } from 'lucide-react';
 import { formatINR, User } from '@expense-tracker/shared';
+import { getSavedBranding, AppBrandingConfig } from '../../services/brandingService';
 
 interface Props {
   onOpenQuickAdd: () => void;
@@ -35,6 +36,15 @@ export const Navbar: React.FC<Props> = ({
   onOpenSplitBill,
   onLockApp
 }) => {
+  const [branding, setBranding] = useState<AppBrandingConfig>(() => getSavedBranding());
+
+  useEffect(() => {
+    const handler = (e: any) => {
+      setBranding(e.detail);
+    };
+    window.addEventListener('fintracker_branding_changed', handler);
+    return () => window.removeEventListener('fintracker_branding_changed', handler);
+  }, []);
   return (
     <nav
       className="ios-navbar mb-3 border-bottom border-white border-opacity-10"
@@ -58,7 +68,7 @@ export const Navbar: React.FC<Props> = ({
               height: '42px',
               minWidth: '42px',
               minHeight: '42px',
-              background: 'linear-gradient(135deg, #30d158 0%, #249d42 100%)',
+              background: branding.gradient,
               cursor: 'pointer',
               touchAction: 'manipulation'
             }}
@@ -66,7 +76,7 @@ export const Navbar: React.FC<Props> = ({
             title="Open Profile & Settings"
             aria-label="Open Profile & Settings"
           >
-            ₹
+            {branding.symbol}
           </button>
           <div>
             <div className="d-flex align-items-center gap-2">
@@ -75,7 +85,7 @@ export const Navbar: React.FC<Props> = ({
                 style={{ letterSpacing: '-0.02em', fontSize: '1.05rem', cursor: 'pointer' }}
                 onClick={onOpenProfile}
               >
-                FinTracker
+                {branding.name}
               </h5>
               <button
                 type="button"
