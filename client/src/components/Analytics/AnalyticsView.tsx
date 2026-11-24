@@ -201,7 +201,7 @@ export const AnalyticsView: React.FC<Props> = ({
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: 'rgba(15, 23, 42, 0.95)',
+        backgroundColor: '#111827',
         callbacks: {
           label: (ctx: any) => `Spent: ${formatINR(ctx.raw)}`
         }
@@ -251,7 +251,7 @@ export const AnalyticsView: React.FC<Props> = ({
         labels: { color: '#94a3b8', font: { size: 11 } }
       },
       tooltip: {
-        backgroundColor: 'rgba(15, 23, 42, 0.95)',
+        backgroundColor: '#111827',
         callbacks: {
           label: (ctx: any) => `${ctx.dataset.label}: ${formatINR(ctx.raw)}`
         }
@@ -403,8 +403,8 @@ export const AnalyticsView: React.FC<Props> = ({
       <div
         className="glass-card p-3 p-xl-4 mb-4 rounded-4"
         style={{
-          background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.12) 0%, rgba(15, 23, 42, 0.85) 100%)',
-          border: '1px solid rgba(14, 165, 233, 0.3)'
+          background: 'var(--ios-surface-card, #111827)',
+          border: '1px solid var(--ios-border-hairline, #1F2937)'
         }}
       >
         <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -820,8 +820,8 @@ export const AnalyticsView: React.FC<Props> = ({
           <div
             className="glass-card p-3 p-xl-4 rounded-4 h-100"
             style={{
-              background: 'rgba(15, 23, 42, 0.75)',
-              border: '1px solid rgba(255, 255, 255, 0.08)'
+              background: 'var(--ios-surface-card, #111827)',
+              border: '1px solid var(--ios-border-hairline, #1F2937)'
             }}
           >
             <div className="d-flex align-items-center justify-content-between mb-3">
@@ -850,8 +850,8 @@ export const AnalyticsView: React.FC<Props> = ({
           <div
             className="glass-card p-3 p-xl-4 rounded-4 h-100"
             style={{
-              background: 'rgba(15, 23, 42, 0.75)',
-              border: '1px solid rgba(255, 255, 255, 0.08)'
+              background: 'var(--ios-surface-card, #111827)',
+              border: '1px solid var(--ios-border-hairline, #1F2937)'
             }}
           >
             <div className="d-flex align-items-center justify-content-between mb-3">

@@ -761,9 +761,9 @@ export const App: React.FC = () => {
                   color: theme.textPrimary,
                 }}
               >
-                {/* iOS Status Bar + Dynamic Island */}
+                {/* iOS Status Bar + Dynamic Island (Rendered on Desktop / Tablet Simulator) */}
                 <div
-                  className="pt-2.5 pb-2 px-5 d-flex align-items-center justify-content-between z-2 select-none border-bottom border-white border-opacity-5"
+                  className="pt-2.5 pb-2 px-5 d-none d-sm-flex align-items-center justify-content-between z-2 select-none border-bottom border-white border-opacity-5"
                   style={{ fontSize: '12px', fontWeight: 600, color: theme.textPrimary }}
                 >
                   <span style={{ fontVariantNumeric: 'tabular-nums' }}>9:41</span>
@@ -793,8 +793,8 @@ export const App: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Scrollable Screen Content */}
-                <div className="flex-grow-1 overflow-y-auto px-3.5 pt-2 pb-5 no-scrollbar">
+                {/* Scrollable Screen Content (With ample pb-28 bottom dock clearance) */}
+                <div className="flex-grow-1 overflow-y-auto px-3.5 pt-2 pb-28 no-scrollbar">
                   {/* TAB 1: BENTO DASHBOARD VIEW */}
                   {activeTab === 'dashboard' && (
                     <BentoDashboardView
@@ -972,8 +972,8 @@ export const App: React.FC = () => {
                   })}
                 </div>
 
-                {/* iOS Home Indicator */}
-                <div className="position-absolute bottom-0 start-0 end-0 pb-1 d-flex justify-content-center pointer-events-none z-3">
+                {/* iOS Home Indicator (Rendered on Desktop / Tablet Simulator) */}
+                <div className="position-absolute bottom-0 start-0 end-0 pb-1 d-none d-sm-flex justify-content-center pointer-events-none z-3">
                   <div
                     className="rounded-full opacity-40"
                     style={{ width: '128px', height: '4px', backgroundColor: theme.textPrimary }}

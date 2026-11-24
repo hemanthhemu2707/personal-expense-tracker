@@ -41,6 +41,7 @@ import {
   Sparkles,
   Zap,
   ArrowRight,
+  ArrowUpRight,
   Layers,
   Landmark,
   Wallet,
@@ -360,7 +361,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: 'rgba(15, 23, 42, 0.95)',
+        backgroundColor: '#111827',
         titleColor: '#f8fafc',
         bodyColor: '#38bdf8',
         borderColor: 'rgba(255, 255, 255, 0.1)',
@@ -409,7 +410,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: 'rgba(15, 23, 42, 0.95)',
+        backgroundColor: '#111827',
         titleColor: '#f8fafc',
         bodyColor: '#10b981',
         borderColor: 'rgba(255, 255, 255, 0.1)',
@@ -484,7 +485,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
         labels: { color: '#94a3b8', font: { size: 10 } }
       },
       tooltip: {
-        backgroundColor: 'rgba(15, 23, 42, 0.95)',
+        backgroundColor: '#111827',
         callbacks: {
           label: (ctx: any) => `${ctx.dataset.label}: ₹${Number(ctx.raw).toLocaleString('en-IN')}`
         }
@@ -540,7 +541,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: 'rgba(15, 23, 42, 0.95)',
+        backgroundColor: '#111827',
         callbacks: {
           label: (ctx: any) => `Spent: ₹${Number(ctx.raw).toLocaleString('en-IN')}`
         }
@@ -594,7 +595,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
         labels: { color: '#94a3b8', font: { size: 10 } }
       },
       tooltip: {
-        backgroundColor: 'rgba(15, 23, 42, 0.95)',
+        backgroundColor: '#111827',
         callbacks: {
           label: (ctx: any) => `${ctx.dataset.label}: ₹${Number(ctx.raw).toLocaleString('en-IN')}`
         }
@@ -615,237 +616,170 @@ export const TransactionHistoryView: React.FC<Props> = ({
 
   return (
     <div className="d-flex flex-column gap-3 mb-4">
-      {/* 1. TOP ANALYTICAL HERO HEADER */}
-      <div
-        className="glass-card p-3 p-md-4 rounded-4 position-relative overflow-hidden"
-        style={{
-          background: 'linear-gradient(135deg, rgba(15, 23, 42, 0.9) 0%, rgba(13, 20, 36, 0.95) 100%)',
-          border: '1px solid rgba(255, 255, 255, 0.08)'
-        }}
-      >
-        <div className="d-flex flex-column gap-2.5 mb-3">
-          <div>
-            <div className="d-flex align-items-center gap-2 mb-1">
-              <span className="badge-soft badge-soft-success fs-9 px-2.5 py-1 text-uppercase fw-bold letter-spacing-1">
-                <BarChart3 size={12} className="me-1" /> Analytical Expense Ledger
-              </span>
-              <span className="badge-soft badge-soft-light text-dim fs-9">
-                {txCount} records
-              </span>
-            </div>
-            <h5 className="text-white fw-bold mb-0">Financial Ledger & Outflow Insights</h5>
-            <div className="text-dim fs-8 mt-1">
-              Deep analytical breakdown of categorized spending, transaction velocity & payment channels.
-            </div>
+      {/* 1. TOP BENTO LEDGER HEADER */}
+      <div className="d-flex align-items-center justify-content-between pt-1">
+        <div>
+          <p className="fs-9 fw-medium mb-0" style={{ color: 'var(--ios-text-secondary, #94A3B8)' }}>
+            Financial Records
+          </p>
+          <h2 className="fs-5 fw-bold tracking-tight mb-0" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>
+            Expense Ledger
+          </h2>
+        </div>
+
+        {/* View Switcher & Export */}
+        <div className="d-flex align-items-center gap-1.5">
+          <div
+            className="p-1 rounded-3 d-flex align-items-center border"
+            style={{
+              backgroundColor: 'var(--ios-surface-card, #111827)',
+              borderColor: 'var(--ios-border-hairline, #1F2937)'
+            }}
+          >
+            <button
+              type="button"
+              className={`btn btn-sm px-2.5 py-1 rounded-2 fs-8 fw-semibold border-0 cursor-pointer transition ${
+                viewMode === 'hybrid' || viewMode === 'ledger'
+                  ? 'btn-success text-white shadow-sm'
+                  : 'text-dim text-hover-white bg-transparent'
+              }`}
+              onClick={() => setViewMode('ledger')}
+            >
+              List
+            </button>
+            <button
+              type="button"
+              className={`btn btn-sm px-2.5 py-1 rounded-2 fs-8 fw-semibold border-0 cursor-pointer transition ${
+                viewMode === 'charts'
+                  ? 'btn-success text-white shadow-sm'
+                  : 'text-dim text-hover-white bg-transparent'
+              }`}
+              onClick={() => setViewMode('charts')}
+            >
+              Charts
+            </button>
           </div>
 
-          {/* Quick View Mode Switcher & Export */}
-          <div className="d-flex flex-wrap align-items-center gap-2">
-            {/* View Mode Switcher */}
-            <div
-              className="p-1 rounded-3 d-flex align-items-center"
-              style={{ background: 'rgba(255, 255, 255, 0.06)', border: '1px solid rgba(255, 255, 255, 0.1)' }}
-            >
-              <button
-                type="button"
-                className={`btn btn-sm px-2.5 py-1 rounded-2 fs-8 fw-semibold d-flex align-items-center gap-1 text-nowrap flex-shrink-0 ${
-                  viewMode === 'hybrid' ? 'btn-success text-white shadow-sm' : 'text-dim text-hover-white'
-                }`}
-                onClick={() => setViewMode('hybrid')}
-              >
-                <Layers size={13} className="flex-shrink-0" />
-                <span>Analytical</span>
-              </button>
-              <button
-                type="button"
-                className={`btn btn-sm px-2.5 py-1 rounded-2 fs-8 fw-semibold d-flex align-items-center gap-1 text-nowrap flex-shrink-0 ${
-                  viewMode === 'charts' ? 'btn-success text-white shadow-sm' : 'text-dim text-hover-white'
-                }`}
-                onClick={() => setViewMode('charts')}
-              >
-                <PieChart size={13} className="flex-shrink-0" />
-                <span>Charts</span>
-              </button>
-              <button
-                type="button"
-                className={`btn btn-sm px-2.5 py-1 rounded-2 fs-8 fw-semibold d-flex align-items-center gap-1 text-nowrap flex-shrink-0 ${
-                  viewMode === 'ledger' ? 'btn-success text-white shadow-sm' : 'text-dim text-hover-white'
-                }`}
-                onClick={() => setViewMode('ledger')}
-              >
-                <ListFilter size={13} className="flex-shrink-0" />
-                <span>Ledger</span>
-              </button>
-            </div>
+          <button
+            type="button"
+            className="btn btn-sm d-flex align-items-center justify-content-center p-2 rounded-3 border cursor-pointer transition"
+            style={{
+              backgroundColor: 'var(--ios-surface-card, #111827)',
+              borderColor: 'var(--ios-border-hairline, #1F2937)',
+              color: 'var(--ios-text-secondary, #94A3B8)'
+            }}
+            onClick={() => exportToCSV(filteredExpenses)}
+            title="Download CSV"
+          >
+            <Download size={14} />
+          </button>
+        </div>
+      </div>
 
-            {/* Export Suite */}
-            <div className="d-flex align-items-center gap-1 flex-wrap">
-              <button
-                className="btn btn-sm btn-outline-light d-flex align-items-center gap-1 px-2 py-1 fs-8 text-nowrap"
-                onClick={() => exportToCSV(filteredExpenses)}
-                title="Download CSV"
-              >
-                <Download size={13} className="flex-shrink-0" /> CSV
-              </button>
-              <button
-                className="btn btn-sm btn-outline-success d-flex align-items-center gap-1 px-2 py-1 fs-8 text-nowrap"
-                onClick={() => exportToExcel(filteredExpenses)}
-                title="Download Excel"
-              >
-                <FileSpreadsheet size={13} className="flex-shrink-0" /> Excel
-              </button>
-              <button
-                className="btn btn-sm btn-outline-danger d-flex align-items-center gap-1 px-2 py-1 fs-8 text-nowrap"
-                onClick={() => exportToPDF(filteredExpenses)}
-                title="Download PDF"
-              >
-                <FileText size={13} className="flex-shrink-0" /> PDF
-              </button>
+      {/* 2. 2-COLUMN BENTO METRIC CARDS (Clean tabular numbers, zero text wrapping bugs!) */}
+      <div className="row g-2.5">
+        <div className="col-6">
+          <div
+            className="p-3 rounded-4 border transition-all h-100"
+            style={{
+              backgroundColor: 'var(--ios-surface-card, #111827)',
+              borderColor: 'var(--ios-border-hairline, #1F2937)',
+              boxShadow: 'var(--ios-card-shadow, none)'
+            }}
+          >
+            <div className="d-flex align-items-center justify-content-between mb-1">
+              <span className="fs-9 fw-medium text-nowrap" style={{ color: 'var(--ios-text-secondary, #94A3B8)' }}>
+                Total Outflow
+              </span>
+              <ArrowUpRight size={13} style={{ color: 'var(--ios-status-danger, #F43F5E)' }} />
+            </div>
+            <div
+              className="fw-bold fs-6 tracking-tight text-truncate"
+              style={{ fontVariantNumeric: 'tabular-nums', color: 'var(--ios-text-primary, #F8FAFC)' }}
+            >
+              {formatINR(totalFilteredAmount)}
+            </div>
+            <div className="fs-9 text-dim mt-0.5 text-truncate">
+              {txCount} records logged
             </div>
           </div>
         </div>
 
-        {/* Dynamic Salary Runway & Weekly Budget Strip (Clean Mobile Alignment) */}
-        {metrics && (
+        <div className="col-6">
           <div
-            className="p-2.5 rounded-3 mb-2"
+            className="p-3 rounded-4 border transition-all h-100"
             style={{
-              background: 'linear-gradient(135deg, rgba(14, 165, 233, 0.14) 0%, rgba(15, 23, 42, 0.6) 100%)',
-              border: '1px solid rgba(14, 165, 233, 0.25)'
+              backgroundColor: 'var(--ios-surface-card, #111827)',
+              borderColor: 'var(--ios-border-hairline, #1F2937)',
+              boxShadow: 'var(--ios-card-shadow, none)'
             }}
           >
-            <div className="d-flex align-items-center justify-content-between gap-1 mb-1.5 flex-wrap">
-              <span className="badge-soft badge-soft-info fs-8 mono-font fw-bold d-flex align-items-center gap-1">
-                <Compass size={12} /> Safe Daily: {formatINR(metrics.dailySalaryRunway || 0)}/d
+            <div className="d-flex align-items-center justify-content-between mb-1">
+              <span className="fs-9 fw-medium text-nowrap" style={{ color: 'var(--ios-text-secondary, #94A3B8)' }}>
+                Velocity / Day
               </span>
-              <span className="text-light fs-9 text-nowrap">
-                {formatINR(metrics.remainingThisMonth)} pool • {metrics.salaryCycle?.remainingDaysToSalary || 9}d left
-              </span>
+              <Clock size={13} style={{ color: 'var(--ios-accent-primary, #6366F1)' }} />
             </div>
-            <div className="d-flex align-items-center justify-content-between gap-1 flex-wrap pt-1.5 border-top border-white border-opacity-10">
-              <span className="badge-soft badge-soft-primary fs-8 mono-font">
-                Week Cap: {formatINR(metrics.weeklyTargetFixed || 4900)}
-              </span>
-              <span className="text-dim fs-9 text-nowrap">
-                Spent: <strong className="text-white">{formatINR(metrics.spentThisWeek)}</strong> • Max:{' '}
-                <strong className="text-emerald">
-                  {formatINR(metrics.maxCanSpendThisWeek ?? Math.max(0, (metrics.weeklyTargetFixed || 4900) - metrics.spentThisWeek))}
-                </strong>
-              </span>
-            </div>
-          </div>
-        )}
-
-        {/* 2. DYNAMIC ANALYTICAL KPI METRIC TILES (Clean 2x2 Bento Grid) */}
-        <div className="row g-2 pt-2 border-top border-white border-opacity-10">
-          {/* Tile 1: Total Outflow */}
-          <div className="col-6">
             <div
-              className="p-2.5 rounded-3 h-100 position-relative overflow-hidden"
-              style={{
-                background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.12) 0%, rgba(5, 150, 105, 0.04) 100%)',
-                border: '1px solid rgba(16, 185, 129, 0.25)'
-              }}
+              className="fw-bold fs-6 tracking-tight text-truncate"
+              style={{ fontVariantNumeric: 'tabular-nums', color: 'var(--ios-text-primary, #F8FAFC)' }}
             >
-              <div className="d-flex align-items-center justify-content-between text-emerald fs-8 fw-semibold mb-1">
-                <span className="text-nowrap">Total Outflow</span>
-                <Sparkles size={13} className="flex-shrink-0" />
-              </div>
-              <div className="mono-font fw-bold fs-6 text-white text-nowrap">
-                {formatINR(totalFilteredAmount)}
-              </div>
-              <div className="fs-9 text-dim mt-1 text-truncate">
-                {txCount} txns logged
-              </div>
+              {formatINR(avgDailySpend)}
             </div>
-          </div>
-
-          {/* Tile 2: Spending Velocity / Avg Daily */}
-          <div className="col-6">
-            <div
-              className="p-2.5 rounded-3 h-100 position-relative overflow-hidden"
-              style={{
-                background: 'linear-gradient(135deg, rgba(56, 189, 248, 0.12) 0%, rgba(2, 132, 199, 0.04) 100%)',
-                border: '1px solid rgba(56, 189, 248, 0.25)'
-              }}
-            >
-              <div className="d-flex align-items-center justify-content-between text-info fs-8 fw-semibold mb-1">
-                <span className="text-nowrap">Velocity / Day</span>
-                <Clock size={13} className="flex-shrink-0" />
-              </div>
-              <div className="mono-font fw-bold fs-6 text-white text-nowrap">
-                {formatINR(avgDailySpend)}
-              </div>
-              <div className="fs-9 text-dim mt-1 text-truncate">
-                Avg {formatINR(avgTicket)}/txn
-              </div>
-            </div>
-          </div>
-
-          {/* Tile 3: Top Category Driver */}
-          <div className="col-6">
-            <div
-              className="p-2.5 rounded-3 h-100 position-relative overflow-hidden"
-              style={{
-                background: 'linear-gradient(135deg, rgba(129, 140, 248, 0.12) 0%, rgba(99, 102, 241, 0.04) 100%)',
-                border: '1px solid rgba(129, 140, 248, 0.25)'
-              }}
-            >
-              <div className="d-flex align-items-center justify-content-between text-indigo fs-8 fw-semibold mb-1">
-                <span className="text-nowrap">Top Category</span>
-                <Tag size={13} className="flex-shrink-0" />
-              </div>
-              {topCategory ? (
-                <>
-                  <div className="mono-font fw-bold fs-6 text-white text-truncate">
-                    {topCategory.icon} {topCategory.name}
-                  </div>
-                  <div className="fs-9 text-dim mt-1 text-nowrap">
-                    {formatINR(topCategory.amount)} ({topCategory.percentage}%)
-                  </div>
-                </>
-              ) : (
-                <div className="fs-8 text-dim mt-2">No records</div>
-              )}
-            </div>
-          </div>
-
-          {/* Tile 4: Dominant Account / Peak Ticket */}
-          <div className="col-6">
-            <div
-              className="p-2.5 rounded-3 h-100 position-relative overflow-hidden"
-              style={{
-                background: 'linear-gradient(135deg, rgba(245, 158, 11, 0.12) 0%, rgba(217, 119, 6, 0.04) 100%)',
-                border: '1px solid rgba(245, 158, 11, 0.25)'
-              }}
-            >
-              <div className="d-flex align-items-center justify-content-between text-warning fs-8 fw-semibold mb-1">
-                <span className="text-nowrap">Peak Spend</span>
-                <Zap size={13} className="flex-shrink-0" />
-              </div>
-              {maxExpense ? (
-                <>
-                  <div className="mono-font fw-bold fs-6 text-white text-nowrap">
-                    {formatINR(maxExpense.amount)}
-                  </div>
-                  <div className="fs-9 text-dim mt-1 text-truncate">
-                    {maxExpense.categoryIcon || '📦'} {maxExpense.description || maxExpense.categoryName}
-                  </div>
-                </>
-              ) : (
-                <div className="fs-8 text-dim mt-2">No records</div>
-              )}
+            <div className="fs-9 text-dim mt-0.5 text-truncate">
+              Avg {formatINR(avgTicket)}/txn
             </div>
           </div>
         </div>
       </div>
 
-      {/* 3. QUICK ANALYTICS PRESETS & FILTER BAR */}
+      {/* 3. DYNAMIC SALARY RUNWAY STRIP */}
+      {metrics && (
+        <div
+          className="p-2.5 rounded-3 border d-flex align-items-center justify-content-between gap-2"
+          style={{
+            backgroundColor: 'var(--ios-surface-card, #111827)',
+            borderColor: 'var(--ios-border-hairline, #1F2937)'
+          }}
+        >
+          <div className="d-flex align-items-center gap-2 min-w-0">
+            <div
+              className="rounded-2 d-flex align-items-center justify-content-center flex-shrink-0"
+              style={{
+                width: '28px',
+                height: '28px',
+                backgroundColor: 'var(--ios-accent-soft, rgba(99,102,241,0.16))',
+                color: 'var(--ios-accent-primary, #6366F1)'
+              }}
+            >
+              <Compass size={14} />
+            </div>
+            <div className="min-w-0">
+              <div className="fs-8 fw-bold text-truncate" style={{ color: 'var(--ios-text-primary, #F8FAFC)', fontVariantNumeric: 'tabular-nums' }}>
+                Safe Daily: {formatINR(metrics.dailySalaryRunway || 0)}/d
+              </div>
+              <div className="fs-9 text-dim text-truncate">
+                {formatINR(metrics.remainingThisMonth)} pool • {metrics.salaryCycle?.remainingDaysToSalary || 9}d left
+              </div>
+            </div>
+          </div>
+          <div className="text-end flex-shrink-0">
+            <div className="fs-8 fw-bold" style={{ color: 'var(--ios-status-success, #10B981)', fontVariantNumeric: 'tabular-nums' }}>
+              {formatINR(metrics.maxCanSpendThisWeek ?? Math.max(0, (metrics.weeklyTargetFixed || 4900) - metrics.spentThisWeek))} left
+            </div>
+            <div className="fs-9 text-dim">
+              of {formatINR(metrics.weeklyTargetFixed || 4900)}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 4. QUICK ANALYTICS PRESETS & FILTER BAR */}
       <div
         className="glass-card p-3 rounded-4"
         style={{
-          background: 'rgba(15, 23, 42, 0.75)',
-          border: '1px solid rgba(255, 255, 255, 0.08)'
+          background: 'var(--ios-surface-card, #111827)',
+          border: '1px solid var(--ios-border-hairline, #1F2937)'
         }}
       >
         {/* Preset Chips */}
@@ -1009,8 +943,8 @@ export const TransactionHistoryView: React.FC<Props> = ({
             <div
               className="glass-card p-3 p-md-4 rounded-4 h-100"
               style={{
-                background: 'rgba(15, 23, 42, 0.75)',
-                border: '1px solid rgba(255, 255, 255, 0.08)'
+                background: 'var(--ios-surface-card, #111827)',
+                border: '1px solid var(--ios-border-hairline, #1F2937)'
               }}
             >
               <div className="d-flex align-items-center justify-content-between mb-3">
@@ -1049,8 +983,8 @@ export const TransactionHistoryView: React.FC<Props> = ({
             <div
               className="glass-card p-3 p-md-4 rounded-4 h-100"
               style={{
-                background: 'rgba(15, 23, 42, 0.75)',
-                border: '1px solid rgba(255, 255, 255, 0.08)'
+                background: 'var(--ios-surface-card, #111827)',
+                border: '1px solid var(--ios-border-hairline, #1F2937)'
               }}
             >
               <div className="d-flex align-items-center justify-content-between mb-3">
@@ -1128,8 +1062,8 @@ export const TransactionHistoryView: React.FC<Props> = ({
               <div
                 className="glass-card p-3 p-md-4 rounded-4 h-100"
                 style={{
-                  background: 'rgba(15, 23, 42, 0.75)',
-                  border: '1px solid rgba(255, 255, 255, 0.08)'
+                  background: 'var(--ios-surface-card, #111827)',
+                  border: '1px solid var(--ios-border-hairline, #1F2937)'
                 }}
               >
                 <div className="d-flex align-items-center justify-content-between mb-3">
@@ -1161,8 +1095,8 @@ export const TransactionHistoryView: React.FC<Props> = ({
             <div
               className="glass-card p-3 p-md-4 rounded-4 h-100"
               style={{
-                background: 'rgba(15, 23, 42, 0.75)',
-                border: '1px solid rgba(255, 255, 255, 0.08)'
+                background: 'var(--ios-surface-card, #111827)',
+                border: '1px solid var(--ios-border-hairline, #1F2937)'
               }}
             >
               <div className="d-flex align-items-center justify-content-between mb-3">
@@ -1192,8 +1126,8 @@ export const TransactionHistoryView: React.FC<Props> = ({
               <div
                 className="glass-card p-3 p-md-4 rounded-4"
                 style={{
-                  background: 'rgba(15, 23, 42, 0.75)',
-                  border: '1px solid rgba(255, 255, 255, 0.08)'
+                  background: 'var(--ios-surface-card, #111827)',
+                  border: '1px solid var(--ios-border-hairline, #1F2937)'
                 }}
               >
                 <div className="d-flex align-items-center justify-content-between mb-3">
@@ -1223,8 +1157,8 @@ export const TransactionHistoryView: React.FC<Props> = ({
             <div
               className="p-3 rounded-4"
               style={{
-                background: 'rgba(15, 23, 42, 0.6)',
-                border: '1px solid rgba(255, 255, 255, 0.06)'
+                background: 'var(--ios-surface-card, #111827)',
+                border: '1px solid var(--ios-border-hairline, #1F2937)'
               }}
             >
               <div className="row g-3 align-items-center">
@@ -1306,14 +1240,15 @@ export const TransactionHistoryView: React.FC<Props> = ({
         <div
           className="glass-card p-3 p-md-4 rounded-4"
           style={{
-            background: 'rgba(15, 23, 42, 0.85)',
-            border: '1px solid rgba(255, 255, 255, 0.08)'
+            backgroundColor: 'var(--ios-surface-card, #111827)',
+            borderColor: 'var(--ios-border-hairline, #1F2937)',
+            boxShadow: 'var(--ios-card-shadow, none)'
           }}
         >
           {/* Subheader with Sorting & View Controls */}
-          <div className="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 mb-3 pb-2 border-bottom border-white border-opacity-10">
+          <div className="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between gap-2 mb-3 pb-2 border-bottom" style={{ borderColor: 'var(--ios-border-hairline, #1F2937)' }}>
             <div className="d-flex align-items-center gap-2">
-              <h6 className="text-white fw-bold mb-0">Logged Transactions</h6>
+              <h6 className="fw-bold mb-0" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>Logged Transactions</h6>
               <span className="badge-soft badge-soft-light fs-8">
                 {filteredExpenses.length} of {expenses.length} Records
               </span>
@@ -1362,142 +1297,138 @@ export const TransactionHistoryView: React.FC<Props> = ({
               groupByDate ? (
                 groupedExpenses.map(grp => (
                   <div key={grp.date} className="d-flex flex-column gap-2 mb-2">
-                    <div className="d-flex align-items-center justify-content-between px-2 pt-2 text-dim fs-8 border-top border-white border-opacity-10">
-                      <span className="fw-semibold text-light d-flex align-items-center gap-1">
+                    <div className="d-flex align-items-center justify-content-between px-2 pt-2 text-dim fs-8 border-top" style={{ borderColor: 'var(--ios-border-hairline, #1F2937)' }}>
+                      <span className="fw-semibold d-flex align-items-center gap-1" style={{ color: 'var(--ios-text-secondary, #94A3B8)' }}>
                         <Calendar size={12} className="text-emerald" /> {formatDateIndian(grp.date)}
                       </span>
-                      <span className="mono-font fw-bold text-emerald">
+                      <span className="mono-font fw-bold" style={{ color: 'var(--ios-status-success, #10B981)' }}>
                         {formatINR(grp.total)} ({grp.items.length} txns)
                       </span>
                     </div>
 
-                    {grp.items.map(exp => (
-                      <div
-                        key={exp.id}
-                        className="p-3 rounded-3 position-relative glass-card-interactive"
-                        style={{
-                          background: 'rgba(255, 255, 255, 0.035)',
-                          border: '1px solid rgba(255, 255, 255, 0.08)',
-                          borderLeft: '4px solid #10b981'
-                        }}
-                      >
-                        <div className="d-flex align-items-center justify-content-between mb-2 gap-2">
-                          <div className="d-flex align-items-center gap-1.5 flex-wrap min-w-0 flex-grow-1">
-                            <span className="badge-soft badge-soft-info fs-8 flex-shrink-0">
-                              {exp.categoryIcon || '📦'} {exp.categoryName || 'Other'}
-                            </span>
-                            <span className="badge-soft badge-soft-light text-dim fs-9 flex-shrink-0">
-                              {exp.paymentMethodName || 'UPI'}
-                            </span>
-                            {exp.bankName && (
-                              <span className="badge-soft badge-soft-light text-info fs-9 flex-shrink-0">
-                                {exp.bankName}
-                              </span>
-                            )}
+                    {grp.items.map(exp => {
+                      const avatarText = exp.categoryIcon || (exp.categoryName ? exp.categoryName.slice(0, 2).toUpperCase() : 'EX');
+                      return (
+                        <div
+                          key={exp.id}
+                          className="p-3 rounded-3 border d-flex align-items-center justify-content-between transition-all cursor-pointer"
+                          style={{
+                            backgroundColor: 'var(--ios-surface-card, #111827)',
+                            borderColor: 'var(--ios-border-hairline, #1F2937)'
+                          }}
+                          onClick={() => onEdit && onEdit(exp)}
+                        >
+                          <div className="d-flex align-items-center gap-2.5 min-w-0">
+                            <div
+                              className="rounded-full d-flex align-items-center justify-content-center fs-8 fw-bold flex-shrink-0"
+                              style={{
+                                width: '36px',
+                                height: '36px',
+                                backgroundColor: 'var(--ios-accent-soft, rgba(99,102,241,0.16))',
+                                color: 'var(--ios-accent-primary, #6366F1)'
+                              }}
+                            >
+                              {avatarText}
+                            </div>
+                            <div className="min-w-0">
+                              <div className="fs-8 fw-bold text-truncate" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>
+                                {exp.description || exp.categoryName}
+                              </div>
+                              <div className="fs-9 text-dim text-truncate">
+                                {exp.categoryName} • {exp.paymentMethodName || 'UPI'}
+                                {exp.bankName ? ` • ${exp.bankName}` : ''}
+                              </div>
+                            </div>
                           </div>
-                          <div className="mono-font fw-bold fs-7 text-white flex-shrink-0 ms-1">
-                            {formatINR(exp.amount)}
-                          </div>
-                        </div>
 
-                        {exp.description && (
-                          <div className="text-light fs-8 mb-2" style={{ wordBreak: 'break-word' }}>
-                            {exp.description}
-                          </div>
-                        )}
-
-                        <div className="d-flex align-items-center justify-content-between pt-2 border-top border-secondary border-opacity-10">
-                          <span className="mono-font fs-9 text-dim">
-                            {formatDateIndian(exp.expenseDate)}
-                          </span>
-                          <div className="d-flex align-items-center gap-2">
-                            {onEdit && (
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-link text-info p-1"
-                                onClick={() => onEdit(exp)}
-                                title="Edit expense"
-                              >
-                                <Pencil size={15} />
-                              </button>
-                            )}
+                          <div className="d-flex align-items-center gap-2 flex-shrink-0 ms-2">
+                            <span
+                              className="fs-8 fw-bold"
+                              style={{
+                                color: 'var(--ios-status-danger, #F43F5E)',
+                                fontVariantNumeric: 'tabular-nums'
+                              }}
+                            >
+                              -{formatINR(exp.amount)}
+                            </span>
                             <button
                               type="button"
-                              className="btn btn-sm btn-link text-dim text-hover-danger p-1"
-                              onClick={() => onDelete(exp.id)}
+                              className="btn btn-sm btn-link text-dim text-hover-danger p-0 border-0"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onDelete(exp.id);
+                              }}
                               title="Delete expense"
                             >
-                              <Trash2 size={15} />
+                              <Trash2 size={14} />
                             </button>
                           </div>
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 ))
               ) : (
-                filteredExpenses.map(exp => (
-                  <div
-                    key={exp.id}
-                    className="p-3 rounded-3 position-relative glass-card-interactive"
-                    style={{
-                      background: 'rgba(255, 255, 255, 0.035)',
-                      border: '1px solid rgba(255, 255, 255, 0.08)',
-                      borderLeft: '4px solid #10b981'
-                    }}
-                  >
-                    <div className="d-flex align-items-center justify-content-between mb-2 gap-2">
-                      <div className="d-flex align-items-center gap-1.5 flex-wrap min-w-0 flex-grow-1">
-                        <span className="badge-soft badge-soft-info fs-8 flex-shrink-0">
-                          {exp.categoryIcon || '📦'} {exp.categoryName || 'Other'}
-                        </span>
-                        <span className="badge-soft badge-soft-light text-dim fs-9 flex-shrink-0">
-                          {exp.paymentMethodName || 'UPI'}
-                        </span>
-                        {exp.bankName && (
-                          <span className="badge-soft badge-soft-light text-info fs-9 flex-shrink-0">
-                            {exp.bankName}
-                          </span>
-                        )}
+                filteredExpenses.map(exp => {
+                  const avatarText = exp.categoryIcon || (exp.categoryName ? exp.categoryName.slice(0, 2).toUpperCase() : 'EX');
+                  return (
+                    <div
+                      key={exp.id}
+                      className="p-3 rounded-3 border d-flex align-items-center justify-content-between transition-all cursor-pointer"
+                      style={{
+                        backgroundColor: 'var(--ios-surface-card, #111827)',
+                        borderColor: 'var(--ios-border-hairline, #1F2937)'
+                      }}
+                      onClick={() => onEdit && onEdit(exp)}
+                    >
+                      <div className="d-flex align-items-center gap-2.5 min-w-0">
+                        <div
+                          className="rounded-full d-flex align-items-center justify-content-center fs-8 fw-bold flex-shrink-0"
+                          style={{
+                            width: '36px',
+                            height: '36px',
+                            backgroundColor: 'var(--ios-accent-soft, rgba(99,102,241,0.16))',
+                            color: 'var(--ios-accent-primary, #6366F1)'
+                          }}
+                        >
+                          {avatarText}
+                        </div>
+                        <div className="min-w-0">
+                          <div className="fs-8 fw-bold text-truncate" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>
+                            {exp.description || exp.categoryName}
+                          </div>
+                          <div className="fs-9 text-dim text-truncate">
+                            {exp.categoryName} • {exp.paymentMethodName || 'UPI'}
+                            {exp.bankName ? ` • ${exp.bankName}` : ''}
+                          </div>
+                        </div>
                       </div>
-                      <div className="mono-font fw-bold fs-7 text-white flex-shrink-0 ms-1">
-                        {formatINR(exp.amount)}
-                      </div>
-                    </div>
 
-                    {exp.description && (
-                      <div className="text-light fs-8 mb-2" style={{ wordBreak: 'break-word' }}>
-                        {exp.description}
-                      </div>
-                    )}
-
-                    <div className="d-flex align-items-center justify-content-between pt-2 border-top border-secondary border-opacity-10">
-                      <span className="mono-font fs-9 text-dim">
-                        {formatDateIndian(exp.expenseDate)}
-                      </span>
-                      <div className="d-flex align-items-center gap-2">
-                        {onEdit && (
-                          <button
-                            type="button"
-                            className="btn btn-sm btn-link text-info p-1"
-                            onClick={() => onEdit(exp)}
-                            title="Edit expense"
-                          >
-                            <Pencil size={15} />
-                          </button>
-                        )}
+                      <div className="d-flex align-items-center gap-2 flex-shrink-0 ms-2">
+                        <span
+                          className="fs-8 fw-bold"
+                          style={{
+                            color: 'var(--ios-status-danger, #F43F5E)',
+                            fontVariantNumeric: 'tabular-nums'
+                          }}
+                        >
+                          -{formatINR(exp.amount)}
+                        </span>
                         <button
                           type="button"
-                          className="btn btn-sm btn-link text-dim text-hover-danger p-1"
-                          onClick={() => onDelete(exp.id)}
+                          className="btn btn-sm btn-link text-dim text-hover-danger p-0 border-0"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onDelete(exp.id);
+                          }}
                           title="Delete expense"
                         >
-                          <Trash2 size={15} />
+                          <Trash2 size={14} />
                         </button>
                       </div>
                     </div>
-                  </div>
-                ))
+                  );
+                })
               )
             ) : (
               <div className="text-center py-5 text-dim fs-8">
