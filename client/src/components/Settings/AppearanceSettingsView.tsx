@@ -337,9 +337,9 @@ export const AppearanceSettingsView: React.FC<Props> = ({
               fontWeight: 600,
               padding: '4px 10px',
               borderRadius: '9999px',
-              backgroundColor: `${theme.accentPrimary}25`,
-              border: `1px solid ${theme.accentPrimary}50`,
-              color: theme.accentText || '#FFFFFF',
+              backgroundColor: theme.name === 'light' ? `${theme.accentPrimary}18` : `${theme.accentPrimary}35`,
+              border: `1px solid ${theme.accentPrimary}60`,
+              color: theme.name === 'light' ? theme.accentPrimary : '#FFFFFF',
               whiteSpace: 'nowrap',
             }}
           >

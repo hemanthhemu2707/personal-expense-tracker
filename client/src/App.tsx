@@ -1789,6 +1789,10 @@ export const App: React.FC = () => {
             onClose={() => setIsInfographicShareOpen(false)}
             user={data.user}
             metrics={data.metrics}
+            bankAccounts={data.bankAccounts || []}
+            expenses={data.allExpenses || data.recentExpenses || []}
+            dailySpendingHistory={data.dailySpendingHistory || []}
+            categoryDistribution={data.categoryDistribution || []}
             branding={branding}
             theme={theme}
             isPrivacyMode={isPrivacyMode}

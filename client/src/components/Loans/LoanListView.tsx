@@ -682,8 +682,7 @@ export const LoanListView: React.FC<Props> = ({
             onClick={() => setDirectionTab('BORROWED')}
           >
             <CreditCard size={14} className="flex-shrink-0 me-1" />
-            <span>Debts</span>
-            <span className="d-none d-sm-inline ms-1">I Owe</span>
+            <span>Debts<span className="d-none d-sm-inline"> I Owe</span></span>
             <span className="mono-font opacity-75 ms-1">({borrowedLoans.length})</span>
           </button>
           <button
@@ -692,8 +691,7 @@ export const LoanListView: React.FC<Props> = ({
             onClick={() => setDirectionTab('LENT')}
           >
             <HandCoins size={14} className="flex-shrink-0 me-1" />
-            <span>Lent</span>
-            <span className="d-none d-sm-inline ms-1">Out</span>
+            <span>Lent<span className="d-none d-sm-inline"> Out</span></span>
             <span className="mono-font opacity-75 ms-1">({lentLoans.length})</span>
           </button>
           <button
@@ -702,8 +700,7 @@ export const LoanListView: React.FC<Props> = ({
             onClick={() => setDirectionTab('HISTORY')}
           >
             <History size={14} className="flex-shrink-0 me-1" />
-            <span>Ledger</span>
-            <span className="d-none d-sm-inline ms-1">History</span>
+            <span>Ledger<span className="d-none d-sm-inline"> History</span></span>
             <span className="mono-font opacity-75 ms-1">({allRepayments.length})</span>
           </button>
         </div>
@@ -737,10 +734,10 @@ export const LoanListView: React.FC<Props> = ({
           <Plus size={16} className="flex-shrink-0" />
           <span className="text-nowrap">
             {directionTab === 'BORROWED'
-              ? '+ Add Debt'
+              ? 'Add Debt'
               : directionTab === 'LENT'
-              ? '+ Record Lent'
-              : '+ Log Repay'}
+              ? 'Record Lent'
+              : 'Log Repay'}
           </span>
         </button>
       </div>
@@ -1037,7 +1034,7 @@ export const LoanListView: React.FC<Props> = ({
       ) : directionTab === 'BORROWED' ? (
         <>
           {/* Top Debt Summary Banner */}
-          <div className="glass-card p-4 mb-4 border-danger border-opacity-25">
+          <div className="glass-card p-4 mb-4 border-danger border-opacity-25" style={{ backgroundColor: "var(--ios-surface-card)" }}>
             <div className="row g-4 align-items-center">
               <div className="col-12 col-md-4">
                 <span className="text-dim fs-7 text-uppercase fw-bold d-block mb-1">
