@@ -141,24 +141,29 @@ export const SplitBillModal: React.FC<Props> = ({
       >
         <div className="ios-grab-handle flex-shrink-0" />
 
-        {/* Header */}
-        <div className="d-flex align-items-center justify-content-between pb-2 mb-2 border-bottom" style={{ borderColor: 'var(--ios-border-hairline, #1F2937)' }}>
-          <div className="d-flex align-items-center gap-2">
+        {/* Header (44px min touch target compliant) */}
+        <div className="d-flex align-items-center justify-content-between pb-3 mb-3 border-bottom" style={{ borderColor: 'var(--ios-border-hairline, #1F2937)' }}>
+          <div className="d-flex align-items-center gap-3">
             <div
-              className="rounded-3 d-flex align-items-center justify-content-center text-white flex-shrink-0"
-              style={{ width: '36px', height: '36px', background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)' }}
+              className="d-flex align-items-center justify-content-center text-white flex-shrink-0"
+              style={{ width: '40px', height: '40px', borderRadius: '12px', background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)' }}
             >
-              <QrCode size={18} />
+              <QrCode size={20} />
             </div>
             <div>
-              <span className="fw-bold fs-7 d-block" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>
+              <span className="fw-bold d-block" style={{ fontSize: '18px', lineHeight: '24px', color: 'var(--ios-text-primary, #F8FAFC)' }}>
                 {mode === 'direct' ? 'Instant UPI Payment QR' : 'Split Bill & Group Expense'}
               </span>
-              <span className="text-dim fs-8">Scan &amp; pay with GPay, PhonePe or Paytm</span>
+              <span className="text-dim" style={{ fontSize: '14px', lineHeight: '20px' }}>Scan &amp; pay with GPay, PhonePe or Paytm</span>
             </div>
           </div>
-          <button type="button" className="btn btn-sm btn-link text-dim p-1" onClick={onClose}>
-            <X size={18} />
+          <button
+            type="button"
+            className="d-flex align-items-center justify-content-center rounded-full border-0 cursor-pointer text-dim"
+            style={{ width: '44px', height: '44px', backgroundColor: 'var(--ios-surface-subtle, #1E293B)' }}
+            onClick={onClose}
+          >
+            <X size={20} />
           </button>
         </div>
 
@@ -327,17 +332,23 @@ export const SplitBillModal: React.FC<Props> = ({
             </div>
           )}
 
-          {/* 3. DESCRIPTION & UPI ID INPUTS */}
-          <div className="d-flex flex-column gap-2.5 mb-3">
+          {/* 3. DESCRIPTION & UPI ID INPUTS (Rule 4: Standard 50px input height, 16px font size) */}
+          <div className="d-flex flex-column gap-3 mb-3">
             <div>
-              <label className="text-dim fs-9 fw-bold text-uppercase d-block mb-1">Description / Note</label>
+              <label style={{ fontSize: '12px', lineHeight: '16px', fontWeight: 600, color: 'var(--ios-text-secondary, #94A3B8)', display: 'block', marginBottom: '8px', textTransform: 'uppercase' }}>
+                Description / Note
+              </label>
               <input
                 type="text"
-                className="form-control rounded-3 fs-8 p-2 border"
+                className="form-control"
                 style={{
+                  height: '50px',
                   backgroundColor: 'var(--ios-surface-card, #111827)',
                   borderColor: 'var(--ios-border-hairline, #1F2937)',
-                  color: 'var(--ios-text-primary, #F8FAFC)'
+                  color: 'var(--ios-text-primary, #F8FAFC)',
+                  borderRadius: '12px',
+                  fontSize: '16px', // Rule 2: Minimum 16px
+                  padding: '0 16px',
                 }}
                 placeholder="e.g. Dinner, Groceries, Movie"
                 value={description}
@@ -346,15 +357,21 @@ export const SplitBillModal: React.FC<Props> = ({
             </div>
 
             <div>
-              <label className="text-dim fs-9 fw-bold text-uppercase d-block mb-1">Receiving UPI ID</label>
-              <div className="d-flex gap-1.5">
+              <label style={{ fontSize: '12px', lineHeight: '16px', fontWeight: 600, color: 'var(--ios-text-secondary, #94A3B8)', display: 'block', marginBottom: '8px', textTransform: 'uppercase' }}>
+                Receiving UPI ID
+              </label>
+              <div className="d-flex gap-2">
                 <input
                   type="text"
-                  className="form-control rounded-3 fs-8 p-2 border mono-font"
+                  className="form-control mono-font flex-1"
                   style={{
+                    height: '50px',
                     backgroundColor: 'var(--ios-surface-card, #111827)',
                     borderColor: 'var(--ios-border-hairline, #1F2937)',
-                    color: 'var(--ios-text-primary, #F8FAFC)'
+                    color: 'var(--ios-text-primary, #F8FAFC)',
+                    borderRadius: '12px',
+                    fontSize: '16px', // Rule 2: Minimum 16px
+                    padding: '0 16px',
                   }}
                   placeholder="yourname@okhdfcbank"
                   value={upiId}
@@ -362,11 +379,18 @@ export const SplitBillModal: React.FC<Props> = ({
                 />
                 <button
                   type="button"
-                  className="btn btn-sm btn-outline-secondary py-1 px-2.5 rounded-3 fs-8 d-flex align-items-center gap-1 flex-shrink-0"
+                  className="btn btn-outline-secondary d-flex align-items-center gap-1.5 flex-shrink-0"
+                  style={{
+                    height: '50px',
+                    padding: '0 16px',
+                    borderRadius: '12px',
+                    fontSize: '14px',
+                    fontWeight: 600,
+                  }}
                   onClick={handleCopyUPI}
                   title="Copy UPI ID"
                 >
-                  {copiedLink ? <Check size={13} className="text-success" /> : <Copy size={13} />}
+                  {copiedLink ? <Check size={16} className="text-success" /> : <Copy size={16} />}
                   <span>{copiedLink ? 'Copied' : 'Copy'}</span>
                 </button>
               </div>
@@ -376,10 +400,11 @@ export const SplitBillModal: React.FC<Props> = ({
           {/* 4. INSTANT HIGH-RES UPI QR CODE CARD */}
           {targetAmount > 0 && (
             <div
-              className="p-3 mb-3 rounded-4 animate-fadeIn text-center border"
+              className="p-3 mb-3 border animate-fadeIn text-center"
               style={{
                 backgroundColor: 'var(--ios-surface-card, #111827)',
-                borderColor: 'var(--ios-border-hairline, #1F2937)'
+                borderColor: 'var(--ios-border-hairline, #1F2937)',
+                borderRadius: '16px',
               }}
             >
               <div className="d-flex justify-content-between align-items-center mb-2 px-1">
@@ -403,25 +428,37 @@ export const SplitBillModal: React.FC<Props> = ({
                 </div>
               )}
 
-              {/* Action Buttons */}
-              <div className="d-flex flex-column gap-2 mt-3">
+              {/* Action Buttons (Rule 4: Standard button height 50px, full-width, 16px bold text) */}
+              <div className="d-flex flex-column gap-2.5 mt-3">
                 <button
                   type="button"
-                  className="btn py-2 px-3 rounded-3 fs-8 fw-bold d-flex align-items-center justify-content-center gap-1.5 shadow-sm text-white border-0 transition active:scale-95"
+                  className="w-100 d-flex align-items-center justify-content-center gap-2 border-0 text-white cursor-pointer transition active:scale-95 shadow-sm"
                   onClick={handleShareWhatsApp}
-                  style={{ background: '#25D366' }}
+                  style={{
+                    height: '50px',
+                    borderRadius: '12px',
+                    fontSize: '16px',
+                    fontWeight: 600,
+                    background: '#25D366',
+                  }}
                 >
-                  <Share2 size={14} />
+                  <Share2 size={18} />
                   <span>Share Request on WhatsApp</span>
                 </button>
 
                 <button
                   type="button"
-                  className="btn btn-outline-success py-2 px-3 rounded-3 fs-8 fw-bold d-flex align-items-center justify-content-center gap-1.5 transition active:scale-95"
+                  className="w-100 btn btn-outline-success d-flex align-items-center justify-content-center gap-2 cursor-pointer transition active:scale-95"
                   onClick={handleLogMyShare}
                   disabled={isSubmitting}
+                  style={{
+                    height: '50px',
+                    borderRadius: '12px',
+                    fontSize: '16px',
+                    fontWeight: 600,
+                  }}
                 >
-                  <Check size={14} />
+                  <Check size={18} />
                   <span>{isSubmitting ? 'Logging...' : `Log ${formatINR(targetAmount)} to Expenses`}</span>
                 </button>
               </div>

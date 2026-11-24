@@ -271,56 +271,82 @@ export const FastVoiceLoggerModal: React.FC<Props> = ({
     <div
       className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center px-3"
       style={{
-        backgroundColor: 'rgba(0, 0, 0, 0.7)',
-        backdropFilter: 'blur(12px)',
-        WebkitBackdropFilter: 'blur(12px)',
+        backgroundColor: 'rgba(9, 13, 22, 0.75)',
+        backdropFilter: 'blur(16px)',
+        WebkitBackdropFilter: 'blur(16px)',
         zIndex: 1050,
       }}
       onClick={onClose}
     >
       <div
-        className="w-100 max-w-md rounded-3xl border shadow-2xl p-4 animate-scaleUp"
+        className="w-100 border shadow-2xl animate-scaleUp"
         style={{
           backgroundColor: theme.surfaceCard,
           borderColor: theme.borderHairline,
+          borderRadius: '20px',
+          padding: '20px',
+          maxWidth: '480px',
           boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
-          maxWidth: '460px',
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Modal Header */}
-        <div className="d-flex align-items-center justify-content-between mb-3">
-          <div className="d-flex align-items-center gap-2">
+        {/* Modal Header (8pt rhythm & 44px min touch target) */}
+        <div className="d-flex align-items-center justify-content-between mb-4">
+          <div className="d-flex align-items-center gap-3">
             <div
-              className="w-8 h-8 rounded-xl d-flex align-items-center justify-content-center"
+              className="d-flex align-items-center justify-content-center text-white flex-shrink-0"
               style={{
+                width: '40px',
+                height: '40px',
+                borderRadius: '12px',
                 background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
-                color: '#FFFFFF',
               }}
             >
-              <Sparkles size={16} />
+              <Sparkles size={20} />
             </div>
             <div>
-              <h5 className="fs-6 fw-bold mb-0" style={{ color: theme.textPrimary }}>
-                1-Second Fast Logger
-              </h5>
-              <span className="fs-9" style={{ color: theme.textMuted }}>
-                Speak or type naturally — AI parses all details
-              </span>
+              <h3
+                className="mb-0"
+                style={{
+                  fontSize: '18px',
+                  lineHeight: '24px',
+                  fontWeight: 600,
+                  color: theme.textPrimary,
+                }}
+              >
+                Voice &amp; AI Quick Logger
+              </h3>
+              <p
+                className="mb-0"
+                style={{
+                  fontSize: '14px',
+                  lineHeight: '20px',
+                  fontWeight: 400,
+                  color: theme.textSecondary,
+                }}
+              >
+                Speak or type naturally — AI parses details instantly
+              </p>
             </div>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            className="btn btn-sm btn-link p-1 text-dim border-0"
-            style={{ color: theme.textMuted }}
+            className="d-flex align-items-center justify-content-center rounded-full border-0 cursor-pointer transition active:scale-90"
+            style={{
+              width: '44px',
+              height: '44px',
+              backgroundColor: theme.surfaceSubtle,
+              color: theme.textSecondary,
+            }}
+            title="Close modal"
           >
-            <X size={18} />
+            <X size={20} />
           </button>
         </div>
 
-        {/* Natural Language Input with Integrated Mic Button */}
+        {/* Natural Language Input with Integrated 44px Mic Button */}
         <div className="position-relative mb-3">
           <textarea
             rows={2}
@@ -332,11 +358,13 @@ export const FastVoiceLoggerModal: React.FC<Props> = ({
               backgroundColor: theme.surfaceSubtle,
               borderColor: isListening ? theme.statusSuccess : theme.borderHairline,
               color: theme.textPrimary,
-              borderRadius: '16px',
-              fontSize: '14px',
-              fontWeight: 500,
-              padding: '12px 48px 12px 14px',
+              borderRadius: '12px',
+              fontSize: '16px', // Rule 2: Minimum 16px to prevent iOS auto-zoom
+              lineHeight: '24px',
+              fontWeight: 400,
+              padding: '14px 54px 14px 16px',
               resize: 'none',
+              minHeight: '84px',
               boxShadow: isListening ? `0 0 0 3px ${theme.statusSuccess}25` : 'none',
               transition: 'all 0.2s ease',
             }}
@@ -346,70 +374,110 @@ export const FastVoiceLoggerModal: React.FC<Props> = ({
             <button
               type="button"
               onClick={toggleListening}
-              className={`position-absolute top-50 translate-middle-y end-0 me-2.5 rounded-circle border-0 d-flex align-items-center justify-content-center cursor-pointer transition ${
-                isListening ? 'animate-pulse' : ''
+              className={`position-absolute top-50 translate-middle-y end-0 me-2 border-0 d-flex align-items-center justify-content-center cursor-pointer transition ${
+                isListening ? 'animate-pulse' : 'active:scale-95'
               }`}
               style={{
-                width: '36px',
-                height: '36px',
+                width: '44px',
+                height: '44px',
+                borderRadius: '12px',
                 backgroundColor: isListening ? theme.statusDanger : theme.accentPrimary,
                 color: '#FFFFFF',
-                boxShadow: isListening ? `0 0 12px ${theme.statusDanger}80` : '0 2px 6px rgba(0,0,0,0.2)',
+                boxShadow: isListening ? `0 0 14px ${theme.statusDanger}80` : '0 2px 8px rgba(0,0,0,0.2)',
               }}
               title={isListening ? 'Listening... Tap to stop' : 'Tap to speak your expense'}
             >
-              {isListening ? <MicOff size={16} /> : <Mic size={16} />}
+              {isListening ? <MicOff size={20} /> : <Mic size={20} />}
             </button>
           )}
         </div>
 
         {/* Listening Wave / Recognition Error */}
         {isListening && (
-          <div className="d-flex align-items-center justify-content-center gap-2 mb-3 text-emerald fs-9 fw-semibold animate-pulse">
-            <Volume2 size={14} />
-            <span>Listening... Say amount, category and payment method</span>
+          <div
+            className="d-flex align-items-center justify-content-center gap-2 mb-3 fw-semibold animate-pulse"
+            style={{
+              fontSize: '14px',
+              lineHeight: '20px',
+              color: theme.statusSuccess,
+            }}
+          >
+            <Volume2 size={16} />
+            <span>Listening... Say amount, category and payment mode</span>
           </div>
         )}
 
         {recognitionError && (
-          <div className="mb-2 text-warning fs-9 text-center">
+          <div
+            className="mb-3 text-center"
+            style={{
+              fontSize: '14px',
+              lineHeight: '20px',
+              color: theme.statusWarning,
+            }}
+          >
             {recognitionError}
           </div>
         )}
 
-        {/* Live Extracted Smart Attributes Card */}
+        {/* Live Extracted Smart Attributes Card (Concentric 12px radius, 16px padding) */}
         <div
-          className="rounded-2xl p-3 mb-3 border"
+          className="border mb-4"
           style={{
             backgroundColor: theme.surfaceSubtle,
             borderColor: theme.borderHairline,
+            borderRadius: '12px',
+            padding: '16px',
           }}
         >
-          <div className="fs-9 fw-bold text-uppercase tracking-wider mb-2" style={{ color: theme.textMuted }}>
-            Live AI Parsed Attributes
+          <div
+            className="d-flex align-items-center justify-content-between mb-3"
+            style={{
+              fontSize: '12px',
+              lineHeight: '16px',
+              fontWeight: 600,
+              letterSpacing: '0.5px',
+              color: theme.textSecondary,
+              textTransform: 'uppercase',
+            }}
+          >
+            <span>Live AI Parsed Attributes</span>
+            {parsed.amount ? (
+              <span className="badge rounded-pill" style={{ backgroundColor: `${theme.statusSuccess}20`, color: theme.statusSuccess, fontSize: '11px', padding: '4px 8px' }}>
+                ✓ Ready to Log
+              </span>
+            ) : (
+              <span className="badge rounded-pill" style={{ backgroundColor: `${theme.textMuted}20`, color: theme.textMuted, fontSize: '11px', padding: '4px 8px' }}>
+                Awaiting Amount
+              </span>
+            )}
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px' }}>
             {/* Amount */}
             <div
-              className="p-2 rounded-xl border d-flex align-items-center gap-2"
+              className="border d-flex align-items-center gap-2.5 px-3"
               style={{
                 backgroundColor: theme.surfaceCard,
-                borderColor: parsed.amount ? `${theme.statusSuccess}40` : theme.borderHairline,
+                borderColor: parsed.amount ? `${theme.statusSuccess}50` : theme.borderHairline,
+                borderRadius: '10px',
+                height: '50px',
               }}
             >
               <div
-                className="w-7 h-7 rounded-lg d-flex align-items-center justify-content-center shrink-0"
+                className="rounded-lg d-flex align-items-center justify-content-center flex-shrink-0"
                 style={{
+                  width: '32px',
+                  height: '32px',
                   backgroundColor: parsed.amount ? `${theme.statusSuccess}20` : `${theme.textMuted}15`,
                   color: parsed.amount ? theme.statusSuccess : theme.textMuted,
                 }}
               >
-                <DollarSign size={14} />
+                <DollarSign size={18} />
               </div>
               <div className="min-w-0">
-                <div className="fs-9" style={{ color: theme.textMuted }}>Amount</div>
-                <div className="fs-8 fw-bold truncate" style={{ color: parsed.amount ? theme.statusSuccess : theme.textMuted }}>
+                <div style={{ fontSize: '11px', lineHeight: '14px', fontWeight: 600, color: theme.textMuted }}>Amount</div>
+                <div className="text-truncate fw-bold" style={{ fontSize: '14px', lineHeight: '20px', color: parsed.amount ? theme.statusSuccess : theme.textMuted }}>
                   {parsed.amount ? formatINR(parsed.amount) : 'Not detected'}
                 </div>
               </div>
@@ -417,23 +485,28 @@ export const FastVoiceLoggerModal: React.FC<Props> = ({
 
             {/* Category */}
             <div
-              className="p-2 rounded-xl border d-flex align-items-center gap-2"
+              className="border d-flex align-items-center gap-2.5 px-3"
               style={{
                 backgroundColor: theme.surfaceCard,
                 borderColor: `${theme.accentPrimary}40`,
+                borderRadius: '10px',
+                height: '50px',
               }}
             >
               <div
-                className="w-7 h-7 rounded-lg d-flex align-items-center justify-content-center shrink-0 text-sm"
+                className="rounded-lg d-flex align-items-center justify-content-center flex-shrink-0"
                 style={{
+                  width: '32px',
+                  height: '32px',
                   backgroundColor: `${theme.accentPrimary}20`,
+                  fontSize: '16px',
                 }}
               >
                 {parsed.categoryIcon}
               </div>
               <div className="min-w-0">
-                <div className="fs-9" style={{ color: theme.textMuted }}>Category</div>
-                <div className="fs-8 fw-bold truncate" style={{ color: theme.textPrimary }}>
+                <div style={{ fontSize: '11px', lineHeight: '14px', fontWeight: 600, color: theme.textMuted }}>Category</div>
+                <div className="text-truncate fw-bold" style={{ fontSize: '14px', lineHeight: '20px', color: theme.textPrimary }}>
                   {parsed.categoryName}
                 </div>
               </div>
@@ -441,24 +514,28 @@ export const FastVoiceLoggerModal: React.FC<Props> = ({
 
             {/* Bank Account */}
             <div
-              className="p-2 rounded-xl border d-flex align-items-center gap-2"
+              className="border d-flex align-items-center gap-2.5 px-3"
               style={{
                 backgroundColor: theme.surfaceCard,
                 borderColor: theme.borderHairline,
+                borderRadius: '10px',
+                height: '50px',
               }}
             >
               <div
-                className="w-7 h-7 rounded-lg d-flex align-items-center justify-content-center shrink-0"
+                className="rounded-lg d-flex align-items-center justify-content-center flex-shrink-0"
                 style={{
+                  width: '32px',
+                  height: '32px',
                   backgroundColor: `${theme.textSecondary}15`,
                   color: theme.textSecondary,
                 }}
               >
-                <Landmark size={14} />
+                <Landmark size={18} />
               </div>
               <div className="min-w-0">
-                <div className="fs-9" style={{ color: theme.textMuted }}>Bank Account</div>
-                <div className="fs-8 fw-bold truncate" style={{ color: theme.textPrimary }}>
+                <div style={{ fontSize: '11px', lineHeight: '14px', fontWeight: 600, color: theme.textMuted }}>Bank Account</div>
+                <div className="text-truncate fw-bold" style={{ fontSize: '14px', lineHeight: '20px', color: theme.textPrimary }}>
                   {parsed.bankName || 'Default'}
                 </div>
               </div>
@@ -466,24 +543,28 @@ export const FastVoiceLoggerModal: React.FC<Props> = ({
 
             {/* Payment Method */}
             <div
-              className="p-2 rounded-xl border d-flex align-items-center gap-2"
+              className="border d-flex align-items-center gap-2.5 px-3"
               style={{
                 backgroundColor: theme.surfaceCard,
                 borderColor: theme.borderHairline,
+                borderRadius: '10px',
+                height: '50px',
               }}
             >
               <div
-                className="w-7 h-7 rounded-lg d-flex align-items-center justify-content-center shrink-0"
+                className="rounded-lg d-flex align-items-center justify-content-center flex-shrink-0"
                 style={{
+                  width: '32px',
+                  height: '32px',
                   backgroundColor: `${theme.textSecondary}15`,
                   color: theme.textSecondary,
                 }}
               >
-                <CreditCard size={14} />
+                <CreditCard size={18} />
               </div>
               <div className="min-w-0">
-                <div className="fs-9" style={{ color: theme.textMuted }}>Payment Mode</div>
-                <div className="fs-8 fw-bold truncate" style={{ color: theme.textPrimary }}>
+                <div style={{ fontSize: '11px', lineHeight: '14px', fontWeight: 600, color: theme.textMuted }}>Payment Mode</div>
+                <div className="text-truncate fw-bold" style={{ fontSize: '14px', lineHeight: '20px', color: theme.textPrimary }}>
                   {parsed.paymentMethodName || 'UPI'}
                 </div>
               </div>
@@ -491,17 +572,33 @@ export const FastVoiceLoggerModal: React.FC<Props> = ({
           </div>
 
           {/* Description line */}
-          <div className="mt-2 pt-2 border-top d-flex align-items-center justify-content-between text-[11px]" style={{ borderColor: theme.borderHairline }}>
-            <span style={{ color: theme.textMuted }}>Note / Memo:</span>
-            <span className="fw-semibold text-truncate ms-2" style={{ color: theme.textPrimary, maxWidth: '240px' }}>
+          <div
+            className="mt-3 pt-2.5 border-top d-flex align-items-center justify-content-between"
+            style={{ borderColor: theme.borderHairline }}
+          >
+            <span style={{ fontSize: '12px', lineHeight: '16px', color: theme.textMuted, fontWeight: 500 }}>Note / Memo:</span>
+            <span
+              className="fw-semibold text-truncate ms-2"
+              style={{ fontSize: '14px', lineHeight: '20px', color: theme.textPrimary, maxWidth: '280px' }}
+            >
               {parsed.description}
             </span>
           </div>
         </div>
 
-        {/* Quick Example Presets */}
-        <div className="d-flex align-items-center gap-1.5 overflow-x-auto pb-2 mb-3 scrollbar-none">
-          <span className="fs-9 text-dim text-nowrap">Try:</span>
+        {/* Quick Example Presets (8pt horizontal pill rhythm) */}
+        <div className="d-flex align-items-center gap-2 overflow-x-auto pb-2 mb-4 scrollbar-none">
+          <span
+            style={{
+              fontSize: '12px',
+              lineHeight: '16px',
+              fontWeight: 600,
+              color: theme.textMuted,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            Try:
+          </span>
           {[
             '₹350 Swiggy biryani via UPI',
             '1200 Petrol Shell ICICI card',
@@ -515,10 +612,17 @@ export const FastVoiceLoggerModal: React.FC<Props> = ({
                 haptics.light();
                 setInputText(sample);
               }}
-              className="btn btn-sm py-0.5 px-2 rounded-pill fs-9 text-nowrap border-0"
+              className="border-0 cursor-pointer transition active:scale-95"
               style={{
+                height: '32px',
+                padding: '0 12px',
+                borderRadius: '9999px',
                 backgroundColor: theme.surfaceSubtle,
                 color: theme.textSecondary,
+                fontSize: '12px',
+                lineHeight: '16px',
+                fontWeight: 500,
+                whiteSpace: 'nowrap',
               }}
             >
               {sample}
@@ -526,25 +630,31 @@ export const FastVoiceLoggerModal: React.FC<Props> = ({
           ))}
         </div>
 
-        {/* 1-Tap Action Button */}
+        {/* Primary 50px Full-Width Action Button (Rule 4: Standard button height 50px, 16px bold text) */}
         <button
           type="button"
           onClick={handleConfirmLog}
           disabled={!parsed.amount || isSubmitting}
-          className="btn w-100 py-3 rounded-2xl fw-bold fs-7 d-flex align-items-center justify-content-center gap-2 border-0 cursor-pointer transition active:scale-[0.98]"
+          className="d-flex align-items-center justify-content-center gap-2 border-0 cursor-pointer transition active:scale-[0.98]"
           style={{
+            height: '50px',
+            width: '100%',
+            borderRadius: '12px',
+            fontSize: '16px',
+            lineHeight: '24px',
+            fontWeight: 600,
             background: parsed.amount
               ? 'linear-gradient(135deg, #10B981 0%, #059669 100%)'
               : theme.surfaceSubtle,
             color: parsed.amount ? '#FFFFFF' : theme.textMuted,
-            boxShadow: parsed.amount ? '0 8px 20px rgba(16, 185, 129, 0.4)' : 'none',
+            boxShadow: parsed.amount ? '0 4px 16px rgba(16, 185, 129, 0.35)' : 'none',
           }}
         >
           {isSubmitting ? (
             <span>Logging expense...</span>
           ) : (
             <>
-              <CheckCircle2 size={18} />
+              <CheckCircle2 size={20} />
               <span>
                 {parsed.amount ? `Confirm & Log ${formatINR(parsed.amount)}` : 'Speak or Type an Expense'}
               </span>

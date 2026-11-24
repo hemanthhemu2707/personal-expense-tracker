@@ -574,7 +574,8 @@ export const QuickExpenseModal: React.FC<Props> = ({
           </div>
           <button
             type="button"
-            className="btn btn-sm btn-link text-dim p-1"
+            className="d-flex align-items-center justify-content-center rounded-full border-0 cursor-pointer text-dim"
+            style={{ width: '44px', height: '44px', backgroundColor: 'var(--ios-surface-subtle, #1E293B)' }}
             onClick={onClose}
             aria-label="Close"
           >
@@ -1391,20 +1392,22 @@ export const QuickExpenseModal: React.FC<Props> = ({
             >
               <button
                 type="submit"
-                className="btn btn-success btn-lg w-100 py-2 fw-bold rounded-4 d-flex align-items-center justify-content-center gap-2 shadow-lg"
+                className="w-100 d-flex align-items-center justify-content-center gap-2 border-0 text-white cursor-pointer transition active:scale-95 shadow-lg"
                 style={{
+                  height: '50px',
+                  borderRadius: '12px',
+                  fontSize: '16px',
+                  fontWeight: 600,
                   background: isEditMode
                     ? 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)'
                     : 'linear-gradient(135deg, #30d158 0%, #249d42 100%)',
-                  border: 'none',
                   boxShadow: isEditMode
                     ? '0 4px 16px rgba(14, 165, 233, 0.4)'
                     : '0 4px 16px rgba(48, 209, 88, 0.4)',
-                  fontSize: '13px'
                 }}
                 disabled={isSubmitting || numAmount <= 0}
               >
-                <Check size={16} />
+                <Check size={20} />
                 <span>
                   {isSubmitting
                     ? 'Saving...'

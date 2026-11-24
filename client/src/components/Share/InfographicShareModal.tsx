@@ -242,66 +242,96 @@ export const InfographicShareModal: React.FC<Props> = ({
     <div
       className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center px-3"
       style={{
-        backgroundColor: 'rgba(0, 0, 0, 0.75)',
-        backdropFilter: 'blur(12px)',
-        WebkitBackdropFilter: 'blur(12px)',
+        backgroundColor: 'rgba(9, 13, 22, 0.75)',
+        backdropFilter: 'blur(16px)',
+        WebkitBackdropFilter: 'blur(16px)',
         zIndex: 1050,
       }}
       onClick={onClose}
     >
       <div
-        className="w-100 max-w-md rounded-3xl border shadow-2xl p-4 animate-scaleUp overflow-y-auto"
+        className="w-100 border shadow-2xl animate-scaleUp overflow-y-auto"
         style={{
           backgroundColor: theme.surfaceCard,
           borderColor: theme.borderHairline,
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
-          maxWidth: '440px',
+          borderRadius: '20px',
+          padding: '20px',
+          maxWidth: '460px',
           maxHeight: '90vh',
+          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="d-flex align-items-center justify-content-between mb-3">
-          <div className="d-flex align-items-center gap-2">
+        {/* Modal Header (8pt rhythm & 44px min touch target) */}
+        <div className="d-flex align-items-center justify-content-between mb-4">
+          <div className="d-flex align-items-center gap-3">
             <div
-              className="w-8 h-8 rounded-xl d-flex align-items-center justify-content-center text-white"
-              style={{ background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)' }}
+              className="d-flex align-items-center justify-content-center text-white flex-shrink-0"
+              style={{
+                width: '40px',
+                height: '40px',
+                borderRadius: '12px',
+                background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
+              }}
             >
-              <Share2 size={16} />
+              <Share2 size={20} />
             </div>
             <div>
-              <h5 className="fs-6 fw-bold mb-0" style={{ color: theme.textPrimary }}>
+              <h3
+                className="mb-0"
+                style={{
+                  fontSize: '18px',
+                  lineHeight: '24px',
+                  fontWeight: 600,
+                  color: theme.textPrimary,
+                }}
+              >
                 1-Tap Story Infographic
-              </h5>
-              <span className="fs-9" style={{ color: theme.textMuted }}>
+              </h3>
+              <p
+                className="mb-0"
+                style={{
+                  fontSize: '14px',
+                  lineHeight: '20px',
+                  fontWeight: 400,
+                  color: theme.textSecondary,
+                }}
+              >
                 Share your financial discipline to WhatsApp or Instagram
-              </span>
+              </p>
             </div>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            className="btn btn-sm btn-link p-1 text-dim border-0"
-            style={{ color: theme.textMuted }}
+            className="d-flex align-items-center justify-content-center rounded-full border-0 cursor-pointer transition active:scale-90"
+            style={{
+              width: '44px',
+              height: '44px',
+              backgroundColor: theme.surfaceSubtle,
+              color: theme.textSecondary,
+            }}
+            title="Close modal"
           >
-            <X size={18} />
+            <X size={20} />
           </button>
         </div>
 
-        {/* Live Canvas Preview */}
+        {/* Live Canvas Preview (Concentric 16px radius) */}
         <div
-          className="rounded-2xl overflow-hidden border shadow-inner mb-3 text-center"
+          className="overflow-hidden border mb-4 text-center"
           style={{
             backgroundColor: '#030712',
             borderColor: theme.borderHairline,
+            borderRadius: '16px',
           }}
         >
           <canvas
             ref={canvasRef}
             style={{
               width: '100%',
-              maxHeight: '360px',
+              maxHeight: '340px',
               objectFit: 'contain',
               display: 'block',
               margin: '0 auto',
@@ -309,30 +339,43 @@ export const InfographicShareModal: React.FC<Props> = ({
           />
         </div>
 
-        {/* Action Buttons */}
-        <div className="d-flex flex-column gap-2">
+        {/* Action Buttons (Rule 4: Standard button height 50px, full-width, 16px bold text) */}
+        <div className="d-flex flex-column gap-3">
           {/* Share to WhatsApp */}
           <button
             type="button"
             onClick={handleShareWhatsApp}
-            className="btn w-100 py-2.5 rounded-2xl fw-bold fs-8 d-flex align-items-center justify-content-center gap-2 border-0 text-white cursor-pointer transition active:scale-95"
+            className="d-flex align-items-center justify-content-center gap-2 border-0 text-white cursor-pointer transition active:scale-95"
             style={{
+              height: '50px',
+              width: '100%',
+              borderRadius: '12px',
+              fontSize: '16px',
+              lineHeight: '24px',
+              fontWeight: 600,
               background: 'linear-gradient(135deg, #25D366 0%, #128C7E 100%)',
               boxShadow: '0 4px 14px rgba(37, 211, 102, 0.4)',
             }}
           >
-            <Send size={16} />
+            <Send size={20} />
             <span>Share Summary to WhatsApp</span>
           </button>
 
-          <div className="d-flex gap-2">
+          <div className="d-flex gap-3">
             {/* Download PNG */}
             <button
               type="button"
               onClick={handleDownload}
-              className="btn btn-emerald flex-1 py-2.5 rounded-2xl fw-bold fs-8 d-flex align-items-center justify-content-center gap-1.5 cursor-pointer transition active:scale-95"
+              className="flex-1 d-flex align-items-center justify-content-center gap-2 border-0 text-white cursor-pointer transition active:scale-95"
+              style={{
+                height: '50px',
+                borderRadius: '12px',
+                fontSize: '14px',
+                fontWeight: 600,
+                background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
+              }}
             >
-              <Download size={15} />
+              <Download size={18} />
               <span>Download PNG</span>
             </button>
 
@@ -340,14 +383,18 @@ export const InfographicShareModal: React.FC<Props> = ({
             <button
               type="button"
               onClick={handleCopyText}
-              className="btn flex-1 py-2.5 rounded-2xl fw-bold fs-8 d-flex align-items-center justify-content-center gap-1.5 border cursor-pointer transition active:scale-95"
+              className="flex-1 d-flex align-items-center justify-content-center gap-2 border cursor-pointer transition active:scale-95"
               style={{
+                height: '50px',
+                borderRadius: '12px',
+                fontSize: '14px',
+                fontWeight: 600,
                 backgroundColor: theme.surfaceSubtle,
                 borderColor: theme.borderHairline,
                 color: theme.textPrimary,
               }}
             >
-              <Copy size={15} />
+              <Copy size={18} />
               <span>Copy Text</span>
             </button>
           </div>

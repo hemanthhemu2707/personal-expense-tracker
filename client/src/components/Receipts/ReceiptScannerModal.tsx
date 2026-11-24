@@ -139,50 +139,79 @@ export const ReceiptScannerModal: React.FC<Props> = ({
     <div
       className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center px-3"
       style={{
-        backgroundColor: 'rgba(0, 0, 0, 0.7)',
-        backdropFilter: 'blur(12px)',
-        WebkitBackdropFilter: 'blur(12px)',
+        backgroundColor: 'rgba(9, 13, 22, 0.75)',
+        backdropFilter: 'blur(16px)',
+        WebkitBackdropFilter: 'blur(16px)',
         zIndex: 1050,
       }}
       onClick={onClose}
     >
       <div
-        className="w-100 max-w-md rounded-3xl border shadow-2xl p-4 animate-scaleUp overflow-y-auto"
+        className="w-100 border shadow-2xl animate-scaleUp overflow-y-auto"
         style={{
           backgroundColor: theme.surfaceCard,
           borderColor: theme.borderHairline,
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
+          borderRadius: '20px',
+          padding: '20px',
           maxWidth: '480px',
           maxHeight: '90vh',
+          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Header */}
-        <div className="d-flex align-items-center justify-content-between mb-3">
-          <div className="d-flex align-items-center gap-2.5">
+        {/* Modal Header (8pt rhythm & 44px min touch target) */}
+        <div className="d-flex align-items-center justify-content-between mb-4">
+          <div className="d-flex align-items-center gap-3">
             <div
-              className="w-9 h-9 rounded-2xl d-flex align-items-center justify-content-center text-white"
-              style={{ background: 'linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)' }}
+              className="d-flex align-items-center justify-content-center text-white flex-shrink-0"
+              style={{
+                width: '40px',
+                height: '40px',
+                borderRadius: '12px',
+                background: 'linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)',
+              }}
             >
-              <Camera size={18} />
+              <Camera size={20} />
             </div>
             <div>
-              <h5 className="fs-6 fw-bold mb-0" style={{ color: theme.textPrimary }}>
-                Smart Receipt / Bill Scanner
-              </h5>
-              <span className="fs-9" style={{ color: theme.textMuted }}>
-                Upload receipt photo or GPay screenshot to auto-extract
-              </span>
+              <h3
+                className="mb-0"
+                style={{
+                  fontSize: '18px',
+                  lineHeight: '24px',
+                  fontWeight: 600,
+                  color: theme.textPrimary,
+                }}
+              >
+                Smart Receipt OCR Scanner
+              </h3>
+              <p
+                className="mb-0"
+                style={{
+                  fontSize: '14px',
+                  lineHeight: '20px',
+                  fontWeight: 400,
+                  color: theme.textSecondary,
+                }}
+              >
+                Snap receipt or UPI invoice to extract instantly
+              </p>
             </div>
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            className="btn btn-sm btn-link p-1 text-dim border-0"
-            style={{ color: theme.textMuted }}
+            className="d-flex align-items-center justify-content-center rounded-full border-0 cursor-pointer transition active:scale-90"
+            style={{
+              width: '44px',
+              height: '44px',
+              backgroundColor: theme.surfaceSubtle,
+              color: theme.textSecondary,
+            }}
+            title="Close modal"
           >
-            <X size={18} />
+            <X size={20} />
           </button>
         </div>
 
@@ -196,34 +225,53 @@ export const ReceiptScannerModal: React.FC<Props> = ({
           className="d-none"
         />
 
-        {/* Image Upload Zone */}
+        {/* Image Upload Zone (Concentric 16px radius, 24px padding) */}
         {!imagePreview ? (
           <div
             onClick={() => fileInputRef.current?.click()}
-            className="rounded-3xl border border-dashed p-4 text-center cursor-pointer transition active:scale-95 mb-3"
+            className="border border-dashed text-center cursor-pointer transition active:scale-95 mb-4"
             style={{
               backgroundColor: theme.surfaceSubtle,
-              borderColor: theme.accentPrimary,
+              borderColor: `${theme.accentPrimary}60`,
+              borderRadius: '16px',
+              padding: '24px 16px',
             }}
           >
             <div
-              className="w-12 h-12 rounded-full mx-auto mb-2.5 d-flex align-items-center justify-content-center"
+              className="mx-auto mb-3 d-flex align-items-center justify-content-center"
               style={{
+                width: '48px',
+                height: '48px',
+                borderRadius: '12px',
                 backgroundColor: `${theme.accentPrimary}20`,
                 color: theme.accentPrimary,
               }}
             >
-              <Upload size={22} />
+              <Upload size={24} />
             </div>
-            <div className="fs-7 fw-bold mb-0.5" style={{ color: theme.textPrimary }}>
+            <div
+              className="mb-1"
+              style={{
+                fontSize: '16px',
+                lineHeight: '24px',
+                fontWeight: 600,
+                color: theme.textPrimary,
+              }}
+            >
               Snap Photo or Upload Bill
             </div>
-            <div className="fs-9" style={{ color: theme.textMuted }}>
+            <div
+              style={{
+                fontSize: '12px',
+                lineHeight: '16px',
+                color: theme.textSecondary,
+              }}
+            >
               Supports paper invoices, grocery slips &amp; UPI payment screenshots
             </div>
           </div>
         ) : (
-          <div className="mb-3 position-relative rounded-2xl overflow-hidden border" style={{ borderColor: theme.borderHairline }}>
+          <div className="mb-4 position-relative overflow-hidden border" style={{ borderRadius: '16px', borderColor: theme.borderHairline }}>
             <img
               src={imagePreview}
               alt="Scanned receipt"
@@ -232,10 +280,10 @@ export const ReceiptScannerModal: React.FC<Props> = ({
             {isScanning && (
               <div
                 className="position-absolute top-0 start-0 w-100 h-100 d-flex flex-column align-items-center justify-content-center"
-                style={{ backgroundColor: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(4px)' }}
+                style={{ backgroundColor: 'rgba(0,0,0,0.65)', backdropFilter: 'blur(4px)' }}
               >
                 <div className="spinner-border text-emerald mb-2" role="status" style={{ width: '2rem', height: '2rem' }} />
-                <span className="fs-8 fw-bold text-white">Extracting Merchant &amp; Totals...</span>
+                <span className="fw-bold text-white" style={{ fontSize: '14px' }}>Extracting Merchant &amp; Totals...</span>
               </div>
             )}
             <button
@@ -244,74 +292,104 @@ export const ReceiptScannerModal: React.FC<Props> = ({
                 setImagePreview(null);
                 setDetectedAmount(null);
               }}
-              className="btn btn-sm btn-dark position-absolute top-2 end-2 rounded-circle p-1"
+              className="position-absolute top-2 end-2 d-flex align-items-center justify-content-center rounded-full border-0 cursor-pointer text-white"
+              style={{
+                width: '36px',
+                height: '36px',
+                backgroundColor: 'rgba(0, 0, 0, 0.7)',
+              }}
               title="Remove image"
             >
-              <X size={14} />
+              <X size={16} />
             </button>
           </div>
         )}
 
-        {/* Extracted Form Details */}
+        {/* Extracted Form Details (Strictly adheres to 8pt spacing, 50px inputs, 16px font size) */}
         {detectedAmount !== null && (
           <div
-            className="rounded-2xl p-3 mb-3 border animate-fadeIn"
+            className="border mb-4 animate-fadeIn"
             style={{
               backgroundColor: theme.surfaceSubtle,
               borderColor: theme.borderHairline,
+              borderRadius: '12px',
+              padding: '16px',
             }}
           >
-            <div className="fs-9 fw-bold text-uppercase tracking-wider mb-2 text-emerald">
+            <div
+              className="mb-3"
+              style={{
+                fontSize: '12px',
+                lineHeight: '16px',
+                fontWeight: 600,
+                color: theme.statusSuccess,
+                textTransform: 'uppercase',
+                letterSpacing: '0.5px',
+              }}
+            >
               ✓ Smart OCR Extraction Results
             </div>
 
-            <div className="d-flex flex-column gap-2">
+            <div className="d-flex flex-column gap-3">
               <div>
-                <label className="fs-9 fw-semibold mb-1" style={{ color: theme.textSecondary }}>
+                <label style={{ fontSize: '12px', lineHeight: '16px', fontWeight: 600, color: theme.textSecondary, display: 'block', marginBottom: '8px' }}>
                   Extracted Total Amount (₹)
                 </label>
                 <input
                   type="number"
                   value={detectedAmount || ''}
                   onChange={(e) => setDetectedAmount(parseFloat(e.target.value) || 0)}
-                  className="form-control form-control-sm rounded-xl fw-bold fs-7 text-emerald"
+                  className="form-control fw-bold"
                   style={{
+                    height: '50px',
                     backgroundColor: theme.surfaceCard,
                     borderColor: theme.borderHairline,
+                    color: theme.statusSuccess,
+                    borderRadius: '12px',
+                    fontSize: '18px', // High visibility for parsed amount
+                    padding: '0 16px',
                   }}
                 />
               </div>
 
               <div>
-                <label className="fs-9 fw-semibold mb-1" style={{ color: theme.textSecondary }}>
+                <label style={{ fontSize: '12px', lineHeight: '16px', fontWeight: 600, color: theme.textSecondary, display: 'block', marginBottom: '8px' }}>
                   Merchant / Bill Memo
                 </label>
                 <input
                   type="text"
                   value={detectedMerchant}
                   onChange={(e) => setDetectedMerchant(e.target.value)}
-                  className="form-control form-control-sm rounded-xl"
+                  className="form-control"
                   style={{
+                    height: '50px',
                     backgroundColor: theme.surfaceCard,
                     borderColor: theme.borderHairline,
                     color: theme.textPrimary,
+                    borderRadius: '12px',
+                    fontSize: '16px', // Rule 2: Minimum 16px
+                    padding: '0 16px',
                   }}
                 />
               </div>
 
-              <div className="d-flex gap-2">
+              <div className="d-flex gap-3">
                 <div className="flex-1">
-                  <label className="fs-9 fw-semibold mb-1" style={{ color: theme.textSecondary }}>
+                  <label style={{ fontSize: '12px', lineHeight: '16px', fontWeight: 600, color: theme.textSecondary, display: 'block', marginBottom: '8px' }}>
                     Category
                   </label>
                   <select
                     value={selectedCategory}
                     onChange={(e) => setSelectedCategory(Number(e.target.value))}
-                    className="form-select form-select-sm rounded-xl"
+                    className="form-select"
                     style={{
+                      height: '50px',
                       backgroundColor: theme.surfaceCard,
                       borderColor: theme.borderHairline,
                       color: theme.textPrimary,
+                      borderRadius: '12px',
+                      fontSize: '16px', // Rule 2: Minimum 16px
+                      padding: '0 16px',
                     }}
                   >
                     {categories.map((c) => (
@@ -323,18 +401,22 @@ export const ReceiptScannerModal: React.FC<Props> = ({
                 </div>
 
                 <div className="flex-1">
-                  <label className="fs-9 fw-semibold mb-1" style={{ color: theme.textSecondary }}>
-                    Date
+                  <label style={{ fontSize: '12px', lineHeight: '16px', fontWeight: 600, color: theme.textSecondary, display: 'block', marginBottom: '8px' }}>
+                    Expense Date
                   </label>
                   <input
                     type="date"
                     value={detectedDate}
                     onChange={(e) => setDetectedDate(e.target.value)}
-                    className="form-control form-control-sm rounded-xl"
+                    className="form-control"
                     style={{
+                      height: '50px',
                       backgroundColor: theme.surfaceCard,
                       borderColor: theme.borderHairline,
                       color: theme.textPrimary,
+                      borderRadius: '12px',
+                      fontSize: '16px',
+                      padding: '0 16px',
                     }}
                   />
                 </div>
@@ -343,21 +425,27 @@ export const ReceiptScannerModal: React.FC<Props> = ({
           </div>
         )}
 
-        {/* Action Button */}
+        {/* Primary 50px Action Button (Rule 4: Standard button height 50px, full-width, 16px bold text) */}
         <button
           type="button"
           disabled={!detectedAmount || isScanning}
           onClick={handleSave}
-          className="btn w-100 py-3 rounded-2xl fw-bold fs-7 d-flex align-items-center justify-content-center gap-2 border-0 cursor-pointer transition active:scale-[0.98]"
+          className="d-flex align-items-center justify-content-center gap-2 border-0 cursor-pointer transition active:scale-[0.98]"
           style={{
+            height: '50px',
+            width: '100%',
+            borderRadius: '12px',
+            fontSize: '16px',
+            lineHeight: '24px',
+            fontWeight: 600,
             background: detectedAmount
               ? 'linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)'
               : theme.surfaceSubtle,
             color: detectedAmount ? '#FFFFFF' : theme.textMuted,
-            boxShadow: detectedAmount ? '0 8px 20px rgba(59, 130, 246, 0.4)' : 'none',
+            boxShadow: detectedAmount ? '0 4px 16px rgba(59, 130, 246, 0.35)' : 'none',
           }}
         >
-          <CheckCircle2 size={18} />
+          <CheckCircle2 size={20} />
           <span>{detectedAmount ? `Confirm & Save ${formatINR(detectedAmount)}` : 'Upload a Receipt to Begin'}</span>
         </button>
       </div>

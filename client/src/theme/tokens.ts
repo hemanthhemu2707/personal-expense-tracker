@@ -66,3 +66,6 @@ export const SEMANTIC_THEMES = {
 
 export type ThemeName = 'light' | 'dark';
 export type SemanticTheme = typeof SEMANTIC_THEMES['dark'];
+
+export * from './theme';
+

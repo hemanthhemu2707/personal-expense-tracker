@@ -277,9 +277,9 @@ export const BentoDashboardView: React.FC<Props> = ({
 
       {/* Header Row: Dynamic App Branding, Greeting & Actions */}
       <div className="d-flex align-items-center justify-content-between pt-1">
-        <div className="d-flex align-items-center gap-2.5 min-w-0">
+        <div className="d-flex align-items-center gap-3 min-w-0">
           <div
-            className="rounded-2xl d-flex align-items-center justify-content-center text-white fw-bold shadow-sm flex-shrink-0"
+            className="rounded-full d-flex align-items-center justify-content-center text-white fw-bold shadow-sm flex-shrink-0"
             style={{
               width: '40px',
               height: '40px',
@@ -290,16 +290,42 @@ export const BentoDashboardView: React.FC<Props> = ({
             {branding?.symbol || '₹'}
           </div>
           <div className="min-w-0">
-            <p className="text-xs font-medium mb-0 text-truncate" style={{ color: theme.textSecondary }}>
+            <p
+              className="mb-0 text-truncate"
+              style={{
+                fontSize: '14px',
+                lineHeight: '20px',
+                fontWeight: 500,
+                color: theme.textSecondary,
+              }}
+            >
               {branding?.name || 'FinTracker'} • {user?.name ? user.name.split(' ')[0] : 'Personal'}
             </p>
-            <h2 className="text-xl font-bold tracking-tight mb-0 text-truncate" style={{ color: theme.textPrimary }}>
+            <h2
+              className="mb-0 text-truncate tracking-tight"
+              style={{
+                fontSize: '22px',
+                lineHeight: '28px',
+                fontWeight: 700,
+                color: theme.textPrimary,
+              }}
+            >
               Financial Overview
             </h2>
           </div>
         </div>
 
-        <div className="d-flex align-items-center gap-2 flex-shrink-0">
+        {/* Unified Frosted Action Capsule Toolbar (44px min touch target compliant) */}
+        <div
+          className="d-flex align-items-center border flex-shrink-0 p-1"
+          style={{
+            backgroundColor: theme.surfaceCard,
+            borderColor: theme.borderHairline,
+            borderRadius: '9999px',
+            gap: '4px',
+            boxShadow: theme.cardShadow,
+          }}
+        >
           {/* Share Story Infographic Button */}
           <button
             type="button"
@@ -307,15 +333,16 @@ export const BentoDashboardView: React.FC<Props> = ({
               haptics.light();
               onOpenInfographicShare();
             }}
-            className="w-9 h-9 rounded-full d-flex align-items-center justify-content-center border cursor-pointer transition active:scale-90"
+            className="rounded-full d-flex align-items-center justify-content-center border-0 cursor-pointer transition active:scale-90"
             style={{
-              backgroundColor: theme.surfaceCard,
-              borderColor: theme.borderHairline,
+              width: '36px',
+              height: '36px',
+              backgroundColor: 'transparent',
               color: theme.statusSuccess,
             }}
             title="Share 1-Tap Story Infographic"
           >
-            <Share2 size={15} />
+            <Share2 size={18} />
           </button>
 
           {/* Privacy Mode Eye Toggle */}
@@ -325,15 +352,16 @@ export const BentoDashboardView: React.FC<Props> = ({
               haptics.light();
               onTogglePrivacyMode?.();
             }}
-            className="w-9 h-9 rounded-full d-flex align-items-center justify-content-center border cursor-pointer transition active:scale-90"
+            className="rounded-full d-flex align-items-center justify-content-center border-0 cursor-pointer transition active:scale-90"
             style={{
-              backgroundColor: isPrivacyMode ? `${theme.accentPrimary}22` : theme.surfaceCard,
-              borderColor: isPrivacyMode ? theme.accentPrimary : theme.borderHairline,
+              width: '36px',
+              height: '36px',
+              backgroundColor: isPrivacyMode ? `${theme.accentPrimary}22` : 'transparent',
               color: isPrivacyMode ? theme.accentPrimary : theme.textSecondary,
             }}
             title={isPrivacyMode ? 'Disable Privacy Mode (Reveal figures)' : 'Enable Privacy Mode (Mask figures)'}
           >
-            {isPrivacyMode ? <EyeOff size={15} /> : <Eye size={15} />}
+            {isPrivacyMode ? <EyeOff size={18} /> : <Eye size={18} />}
           </button>
 
           {/* Refresh / Sync Button */}
@@ -343,15 +371,16 @@ export const BentoDashboardView: React.FC<Props> = ({
               haptics.light();
               onRefresh();
             }}
-            className="w-9 h-9 rounded-full d-flex align-items-center justify-content-center border cursor-pointer transition active:scale-90"
+            className="rounded-full d-flex align-items-center justify-content-center border-0 cursor-pointer transition active:scale-90"
             style={{
-              backgroundColor: theme.surfaceCard,
-              borderColor: theme.borderHairline,
+              width: '36px',
+              height: '36px',
+              backgroundColor: 'transparent',
               color: theme.textSecondary,
             }}
             title="Refresh Ledger"
           >
-            <RefreshCw size={15} className={isRefreshing ? 'animate-spin text-indigo-400' : ''} />
+            <RefreshCw size={18} className={isRefreshing ? 'animate-spin text-indigo-400' : ''} />
           </button>
 
           {/* Theme Toggle Button */}
@@ -361,17 +390,18 @@ export const BentoDashboardView: React.FC<Props> = ({
               haptics.light();
               onToggleTheme();
             }}
-            className="w-9 h-9 rounded-full d-flex align-items-center justify-content-center border cursor-pointer transition active:scale-90"
+            className="rounded-full d-flex align-items-center justify-content-center border-0 cursor-pointer transition active:scale-90"
             style={{
-              backgroundColor: theme.surfaceCard,
-              borderColor: theme.borderHairline,
+              width: '36px',
+              height: '36px',
+              backgroundColor: 'transparent',
             }}
             title={`Active Theme: ${themeMode}`}
           >
             {themeMode === 'dark' ? (
-              <Sun size={15} className="text-amber-400" />
+              <Sun size={18} className="text-amber-400" />
             ) : (
-              <Moon size={15} className="text-indigo-600" />
+              <Moon size={18} className="text-indigo-600" />
             )}
           </button>
 
@@ -382,24 +412,25 @@ export const BentoDashboardView: React.FC<Props> = ({
               haptics.light();
               onOpenProfile();
             }}
-            className="relative w-9 h-9 rounded-full d-flex align-items-center justify-content-center border cursor-pointer transition active:scale-90"
+            className="relative rounded-full d-flex align-items-center justify-content-center border-0 cursor-pointer transition active:scale-90"
             style={{
-              backgroundColor: theme.surfaceCard,
-              borderColor: theme.borderHairline,
+              width: '36px',
+              height: '36px',
+              backgroundColor: 'transparent',
               color: theme.textPrimary,
             }}
             title="Profile & Settings"
           >
-            <Bell size={15} />
+            <Bell size={18} />
             <span
-              className="absolute top-2 right-2.5 w-1.5 h-1.5 rounded-full"
+              className="absolute top-2 right-2 w-2 h-2 rounded-full"
               style={{ backgroundColor: theme.statusDanger }}
             />
           </button>
         </div>
       </div>
 
-      {/* 1. HERO 1-TAP QUICK ACTION HUB (Apple Wallet / Revolut Style) */}
+      {/* 1. HERO 1-TAP QUICK ACTION HUB (Apple Wallet 8pt Rhythm, Uniform Geometry) */}
       <div
         style={{
           display: 'grid',
@@ -410,96 +441,80 @@ export const BentoDashboardView: React.FC<Props> = ({
       >
         {[
           {
-            label: '+ Outflow',
-            sub: 'Quick Add',
+            label: 'Add Spend',
+            sub: '+ Outflow',
             icon: Plus,
             color: '#10B981',
-            bg: 'linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, rgba(5, 150, 105, 0.06) 100%)',
-            border: 'rgba(16, 185, 129, 0.35)',
             action: () => {
               haptics.medium();
               onOpenQuickAdd();
             },
           },
           {
-            label: '🎙️ Voice AI',
+            label: 'Voice AI',
             sub: '1-Sec Log',
             icon: Mic,
             color: '#6366F1',
-            bg: 'linear-gradient(135deg, rgba(99, 102, 241, 0.14) 0%, rgba(79, 70, 229, 0.06) 100%)',
-            border: 'rgba(99, 102, 241, 0.35)',
             action: () => {
               haptics.medium();
               onOpenVoiceLogger();
             },
           },
           {
-            label: '🧾 Scan Bill',
+            label: 'Scan Bill',
             sub: 'Camera OCR',
             icon: Camera,
             color: '#3B82F6',
-            bg: 'linear-gradient(135deg, rgba(59, 130, 246, 0.14) 0%, rgba(29, 78, 216, 0.06) 100%)',
-            border: 'rgba(59, 130, 246, 0.35)',
             action: () => {
               haptics.light();
               onOpenReceiptScanner();
             },
           },
           {
-            label: '⇄ Transfer',
-            sub: 'Bank to Bank',
+            label: 'Transfer',
+            sub: 'Bank2Bank',
             icon: Send,
             color: '#06B6D4',
-            bg: 'linear-gradient(135deg, rgba(6, 182, 212, 0.14) 0%, rgba(8, 145, 178, 0.06) 100%)',
-            border: 'rgba(6, 182, 212, 0.35)',
             action: () => {
               haptics.light();
               onOpenBankAction('transfer');
             },
           },
           {
-            label: '🎯 Goals',
+            label: 'Goals',
             sub: 'Gullak Pot',
             icon: PiggyBank,
             color: '#F59E0B',
-            bg: 'linear-gradient(135deg, rgba(245, 158, 11, 0.14) 0%, rgba(217, 119, 6, 0.06) 100%)',
-            border: 'rgba(245, 158, 11, 0.35)',
             action: () => {
               haptics.light();
               onOpenSavingsGoals();
             },
           },
           {
-            label: '📅 Radar',
-            sub: 'Due Bills',
+            label: 'Bill Radar',
+            sub: 'Due Dates',
             icon: Repeat,
             color: '#EC4899',
-            bg: 'linear-gradient(135deg, rgba(236, 72, 153, 0.14) 0%, rgba(190, 24, 93, 0.06) 100%)',
-            border: 'rgba(236, 72, 153, 0.35)',
             action: () => {
               haptics.light();
               onOpenBillRadar();
             },
           },
           {
-            label: '👥 Split Bill',
+            label: 'Split Bill',
             sub: 'Instant QR',
             icon: Users,
             color: '#8B5CF6',
-            bg: 'linear-gradient(135deg, rgba(139, 92, 246, 0.14) 0%, rgba(109, 40, 217, 0.06) 100%)',
-            border: 'rgba(139, 92, 246, 0.35)',
             action: () => {
               haptics.light();
               onOpenSplitBill();
             },
           },
           {
-            label: '📄 Ledger',
+            label: 'Ledger',
             sub: 'History',
             icon: FileText,
             color: '#64748B',
-            bg: 'linear-gradient(135deg, rgba(100, 116, 139, 0.14) 0%, rgba(71, 85, 105, 0.06) 100%)',
-            border: 'rgba(100, 116, 139, 0.35)',
             action: () => {
               haptics.light();
               onNavigateToLedger();
@@ -514,32 +529,50 @@ export const BentoDashboardView: React.FC<Props> = ({
               onClick={act.action}
               className="d-flex flex-column align-items-center justify-content-center text-center border cursor-pointer transition active:scale-95"
               style={{
-                background: act.bg,
-                borderColor: act.border,
+                backgroundColor: theme.surfaceCard,
+                borderColor: theme.borderHairline,
                 borderRadius: '16px',
                 padding: '10px 4px',
+                height: '84px',
+                minHeight: '84px',
+                width: '100%',
                 boxShadow: theme.cardShadow,
               }}
             >
               <div
-                className="w-8 h-8 rounded-xl d-flex align-items-center justify-content-center mb-1 shadow-sm"
+                className="d-flex align-items-center justify-content-center mb-1.5 transition-transform"
                 style={{
-                  backgroundColor: `${act.color}22`,
+                  width: '40px',
+                  height: '40px',
+                  borderRadius: '12px',
+                  backgroundColor: `${act.color}15`,
                   color: act.color,
-                  border: `1px solid ${act.color}44`,
+                  border: `1px solid ${act.color}30`,
                 }}
               >
-                <Icon size={16} strokeWidth={2.4} />
+                <Icon size={20} strokeWidth={2.2} />
               </div>
               <span
-                className="text-[11px] font-bold leading-tight truncate w-100 px-0.5"
-                style={{ color: theme.textPrimary }}
+                className="w-100 text-truncate px-1"
+                style={{
+                  fontSize: '12px',
+                  lineHeight: '16px',
+                  fontWeight: 600,
+                  color: theme.textPrimary,
+                  letterSpacing: '-0.2px',
+                }}
               >
                 {act.label}
               </span>
               <span
-                className="text-[9px] leading-tight truncate w-100 px-0.5 mt-0.5"
-                style={{ color: theme.textMuted }}
+                className="w-100 text-truncate px-1"
+                style={{
+                  fontSize: '11px',
+                  lineHeight: '14px',
+                  fontWeight: 500,
+                  color: theme.textMuted,
+                  marginTop: '1px',
+                }}
               >
                 {act.sub}
               </span>
