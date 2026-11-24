@@ -201,6 +201,8 @@ const SavingsGoalsModal = lazy(() => import('./components/Goals/SavingsGoalsModa
 const BillRadarModal = lazy(() => import('./components/Subscriptions/BillRadarModal').then(m => ({ default: m.BillRadarModal })));
 const ReceiptScannerModal = lazy(() => import('./components/Receipts/ReceiptScannerModal').then(m => ({ default: m.ReceiptScannerModal })));
 const InfographicShareModal = lazy(() => import('./components/Share/InfographicShareModal').then(m => ({ default: m.InfographicShareModal })));
+const PhonePeSuccessModal = lazy(() => import('./components/Common/PhonePeSuccessModal').then(m => ({ default: m.PhonePeSuccessModal })));
+import type { PhonePeReceiptData } from './components/Common/PhonePeSuccessModal';
 
 // ============================================================================
 // STALE-WHILE-REVALIDATE LOCAL CACHE (Instant 0ms First Paint on returning visits!)
@@ -263,22 +265,26 @@ export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'dashboard' | 'expenses' | 'debts' | 'analytics' | 'documents' | 'settings'>('dashboard');
   const [showAllDashboardExpenses, setShowAllDashboardExpenses] = useState(false);
 
-  // 3-Tier Design System State (Obsidian / Elevated Slate / Light)
-  const [themePreference, setThemePreference] = useState<'light' | 'dark' | 'system'>(() => {
-    return (localStorage.getItem('fintracker_theme_pref') as any) || 'dark';
+  // 3-Tier Design System State (PhonePe Purple / Slate / Light)
+  const [themePreference, setThemePreference] = useState<string>(() => {
+    return localStorage.getItem('fintracker_theme') || localStorage.getItem('fintracker_theme_pref') || 'phonepe';
   });
 
-  const resolvedThemeName = useMemo<'light' | 'dark'>(() => {
+  const resolvedThemeName = useMemo<'phonepe' | 'light' | 'dark'>(() => {
+    if (themePreference === 'phonepe') return 'phonepe';
+    if (themePreference === 'light') return 'light';
+    if (themePreference === 'dark') return 'dark';
     if (themePreference === 'system') {
-      return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      return typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'phonepe' : 'light';
     }
-    return themePreference === 'light' ? 'light' : 'dark';
+    return 'phonepe';
   }, [themePreference]);
 
-  const theme = SEMANTIC_THEMES[resolvedThemeName];
+  const theme = SEMANTIC_THEMES[resolvedThemeName] || SEMANTIC_THEMES.phonepe;
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', resolvedThemeName);
+    const activeTheme = localStorage.getItem('fintracker_theme') || resolvedThemeName;
+    document.documentElement.setAttribute('data-theme', activeTheme);
     localStorage.setItem('fintracker_theme_pref', themePreference);
   }, [resolvedThemeName, themePreference]);
 
@@ -331,6 +337,7 @@ export const App: React.FC = () => {
   const [isBillRadarOpen, setIsBillRadarOpen] = useState(false);
   const [isReceiptScannerOpen, setIsReceiptScannerOpen] = useState(false);
   const [isInfographicShareOpen, setIsInfographicShareOpen] = useState(false);
+  const [phonePeReceipt, setPhonePeReceipt] = useState<PhonePeReceiptData | null>(null);
   const [isAppLocked, setIsAppLocked] = useState(() => {
     if (typeof window === 'undefined') return false;
     const isEnabled = localStorage.getItem('finTracker_app_lock_enabled') === 'true';
@@ -545,6 +552,19 @@ export const App: React.FC = () => {
       }
       await loadData(false);
       setOfflineCount(getOfflineQueue().length);
+
+      // Trigger PhonePe payment success modal & audio feedback
+      const cat = data?.categories?.find(c => c.id === dto.categoryId);
+      const bank = data?.bankAccounts?.find(b => b.id === dto.bankAccountId);
+      setPhonePeReceipt({
+        amount: dto.amount,
+        description: dto.description || cat?.name || 'Expense Payment',
+        categoryName: cat?.name,
+        categoryIcon: cat?.icon,
+        bankName: bank?.bankName || (bank as any)?.name || 'Primary Bank Account',
+        date: dto.expenseDate,
+      });
+
       return true;
     } catch (err: any) {
       alert(err.message || 'Failed to add expense');
@@ -875,7 +895,7 @@ export const App: React.FC = () => {
                 <div
                   className="flex-grow-1 overflow-y-auto no-scrollbar app-scroll-content"
                   style={{
-                    padding: '14px 16px 120px 16px',
+                    padding: '16px 16px 120px 16px',
                     width: '100%',
                   }}
                 >
@@ -1668,6 +1688,16 @@ export const App: React.FC = () => {
             branding={branding}
             theme={theme}
             isPrivacyMode={isPrivacyMode}
+          />
+        </Suspense>
+      )}
+
+      {phonePeReceipt && (
+        <Suspense fallback={null}>
+          <PhonePeSuccessModal
+            isOpen={Boolean(phonePeReceipt)}
+            onClose={() => setPhonePeReceipt(null)}
+            data={phonePeReceipt}
           />
         </Suspense>
       )}

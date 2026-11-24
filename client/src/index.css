@@ -37,8 +37,49 @@
 }
 
 /* ============================================================================
-   FINTRACKER DYNAMIC THEME SYSTEM (Obsidian Slate / OLED / Light)
+   FINTRACKER DYNAMIC THEME SYSTEM (PhonePe / Obsidian Slate / OLED / Light)
    ============================================================================ */
+
+/* 0. PhonePe Purple (Official UPI Palette) */
+[data-theme="phonepe"] {
+  --ios-bg: #0B071A;
+  --ios-bg-canvas: #0B071A;
+  --ios-bg-secondary: #140E2E;
+  --ios-surface-card: #140E2E;
+  --ios-surface-subtle: #1E173D;
+  --ios-border-hairline: #34296B;
+  --ios-border: #34296B;
+  --ios-text: #FFFFFF;
+  --ios-text-primary: #FFFFFF;
+  --ios-text-secondary: #B8B0D6;
+  --ios-text-dim: #7C71A3;
+  --ios-text-muted: #7C71A3;
+  --ios-accent: #6739B7;
+  --ios-accent-primary: #5F259F;
+  --ios-accent-soft: rgba(103, 57, 183, 0.22);
+  --ios-accent-text: #FFFFFF;
+  --ios-green: #00B386;
+  --ios-status-success: #00B386;
+  --ios-orange: #FF9800;
+  --ios-status-warning: #FF9800;
+  --ios-red: #FA3E54;
+  --ios-status-danger: #FA3E54;
+  --ios-glass-card: #140E2E;
+  --ios-glass-modal: #140E2E;
+  --ios-glass-nav: rgba(20, 14, 46, 0.94);
+  --ios-dock-bg: rgba(20, 14, 46, 0.96);
+  --ios-card-shadow: 0 8px 24px rgba(11, 7, 26, 0.6);
+}
+
+[data-theme="phonepe"] body {
+  background-color: #0B071A !important;
+  color: #FFFFFF !important;
+}
+
+[data-theme="phonepe"] .glass-card {
+  box-shadow: 0 8px 30px rgba(11, 7, 26, 0.7);
+  border-color: #34296B;
+}
 
 /* 1. Obsidian Slate (Default 3-Tier Production Theme) */
 [data-theme="midnight"],

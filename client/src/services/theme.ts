@@ -1,4 +1,4 @@
-export type AppTheme = 'midnight' | 'oled' | 'slate' | 'light';
+export type AppTheme = 'midnight' | 'oled' | 'slate' | 'light' | 'phonepe';
 
 export const THEME_STORAGE_KEY = 'fintracker_theme';
 
@@ -12,6 +12,14 @@ export interface ThemeOption {
 }
 
 export const THEME_OPTIONS: ThemeOption[] = [
+  {
+    id: 'phonepe',
+    name: 'PhonePe Purple',
+    icon: '🟣',
+    desc: 'Signature PhonePe Indigo-Purple & UPI Emerald',
+    badgeBg: '#140E2E',
+    swatch: 'linear-gradient(135deg, #6739B7 0%, #5f259f 100%)'
+  },
   {
     id: 'midnight',
     name: 'Midnight Navy',
@@ -49,11 +57,11 @@ export const THEME_OPTIONS: ThemeOption[] = [
 export function getSavedTheme(): AppTheme {
   try {
     const saved = localStorage.getItem(THEME_STORAGE_KEY);
-    if (saved && ['midnight', 'oled', 'slate', 'light'].includes(saved)) {
+    if (saved && ['midnight', 'oled', 'slate', 'light', 'phonepe'].includes(saved)) {
       return saved as AppTheme;
     }
   } catch (e) {}
-  return 'midnight';
+  return 'phonepe';
 }
 
 export function applyTheme(theme: AppTheme) {
@@ -66,12 +74,13 @@ export function applyTheme(theme: AppTheme) {
     const metaThemeColor = document.querySelector('meta[name="theme-color"]');
     if (metaThemeColor) {
       const colors: Record<AppTheme, string> = {
+        phonepe: '#0B071A',
         midnight: '#070a13',
         oled: '#000000',
         slate: '#0b1120',
         light: '#f8fafc'
       };
-      metaThemeColor.setAttribute('content', colors[theme] || '#070a13');
+      metaThemeColor.setAttribute('content', colors[theme] || '#0B071A');
     }
   } catch (e) {
     console.warn('Failed to apply theme:', e);

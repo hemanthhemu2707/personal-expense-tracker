@@ -43,8 +43,8 @@ import { haptics } from '../../utils/haptics';
 
 interface Props {
   theme: SemanticTheme;
-  themePreference: 'light' | 'dark' | 'system';
-  setThemePreference: (pref: 'light' | 'dark' | 'system') => void;
+  themePreference: string;
+  setThemePreference: (pref: any) => void;
   user: User;
   metrics: TargetMetrics;
   bankAccounts: BankAccount[];

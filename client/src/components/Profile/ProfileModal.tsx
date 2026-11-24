@@ -128,38 +128,48 @@ export const ProfileModal: React.FC<Props> = ({
       >
         <div className="ios-grab-handle flex-shrink-0" />
 
-        {/* Header */}
+        {/* Header (44px min touch target compliant) */}
         <div className="d-flex justify-content-between align-items-center mb-3 flex-shrink-0">
-          <div className="d-flex align-items-center gap-2">
+          <div className="d-flex align-items-center gap-3">
             <div
-              className="d-flex align-items-center justify-content-center text-white fw-bold rounded-4 shadow-sm"
+              className="d-flex align-items-center justify-content-center text-white fw-bold shadow-sm flex-shrink-0"
               style={{
                 width: '40px',
                 height: '40px',
+                borderRadius: '12px',
                 background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)'
               }}
             >
               <UserIcon size={20} />
             </div>
             <div>
-              <h5 className="text-white fw-bold mb-0">{user.name || (user.email ? user.email.split('@')[0] : 'User Profile')}</h5>
-              <span className="text-dim fs-8">{user.email || 'user@example.com'}</span>
+              <h5 className="text-white fw-bold mb-0" style={{ fontSize: '18px', lineHeight: '24px' }}>
+                {user.name || (user.email ? user.email.split('@')[0] : 'User Profile')}
+              </h5>
+              <span className="text-dim" style={{ fontSize: '14px', lineHeight: '20px' }}>
+                {user.email || 'user@example.com'}
+              </span>
             </div>
           </div>
-          <button className="btn btn-sm btn-link text-dim p-0" onClick={onClose}>
-            <X size={22} />
+          <button
+            type="button"
+            className="d-flex align-items-center justify-content-center rounded-full border-0 cursor-pointer text-dim"
+            style={{ width: '44px', height: '44px', backgroundColor: 'var(--ios-surface-subtle, #1E293B)' }}
+            onClick={onClose}
+          >
+            <X size={20} />
           </button>
         </div>
 
         <div className="overflow-y-auto pe-1 flex-grow-1" style={{ minHeight: 0, paddingBottom: '16px' }}>
-          {/* 1. Monthly Inflow Section */}
+          {/* 1. Monthly Inflow Section (Rule 4: Standard 50px input & button heights, 16px font size) */}
         <div className="glass-card p-3 mb-3">
           <div className="d-flex justify-content-between align-items-center mb-2">
-            <span className="fs-8 fw-bold text-uppercase text-dim">
+            <span style={{ fontSize: '12px', lineHeight: '16px', fontWeight: 600, color: 'var(--ios-text-secondary, #94A3B8)', textTransform: 'uppercase' }}>
               Monthly Inflow (Salary/Earnings)
             </span>
             {saveSuccess && (
-              <span className="text-success fs-8 fw-bold d-flex align-items-center gap-1">
+              <span className="text-success fw-bold d-flex align-items-center gap-1" style={{ fontSize: '12px' }}>
                 <Check size={14} /> Saved!
               </span>
             )}
@@ -167,13 +177,22 @@ export const ProfileModal: React.FC<Props> = ({
 
           <form onSubmit={handleSaveIncome}>
             <div className="d-flex gap-2">
-              <div className="ios-input-group flex-grow-1 d-flex align-items-center gap-2">
-                <span className="mono-font fw-bold text-emerald">₹</span>
+              <div
+                className="ios-input-group flex-grow-1 d-flex align-items-center gap-2 px-3 border"
+                style={{
+                  height: '50px',
+                  borderRadius: '12px',
+                  backgroundColor: 'var(--ios-surface-card, #111827)',
+                  borderColor: 'var(--ios-border-hairline, #1F2937)',
+                }}
+              >
+                <span className="mono-font fw-bold text-emerald fs-5">₹</span>
                 <input
                   type="text"
                   inputMode="decimal"
                   pattern="[0-9]*\.?[0-9]*"
-                  className="ios-input mono-font fs-5 fw-bold"
+                  className="ios-input mono-font fw-bold flex-1 border-0 bg-transparent"
+                  style={{ fontSize: '18px', color: 'var(--ios-text-primary, #F8FAFC)', outline: 'none' }}
                   value={incomeVal}
                   onChange={e => {
                     const val = e.target.value;
@@ -186,14 +205,15 @@ export const ProfileModal: React.FC<Props> = ({
               </div>
               <button
                 type="submit"
-                className="btn btn-success fw-bold px-3 rounded-4"
+                className="btn btn-success fw-bold px-4 cursor-pointer transition active:scale-95"
+                style={{ height: '50px', borderRadius: '12px', fontSize: '16px' }}
                 disabled={isSaving}
               >
                 {isSaving ? '...' : 'Save'}
               </button>
             </div>
           </form>
-          <span className="text-dim fs-8 mt-1 d-block">
+          <span className="text-dim mt-2 d-block" style={{ fontSize: '12px', lineHeight: '16px' }}>
             Used by the Dynamic Target Engine to calculate your daily variable budget cap.
           </span>
         </div>
@@ -417,12 +437,13 @@ export const ProfileModal: React.FC<Props> = ({
           </div>
 
           {isEditingPin && (
-            <form onSubmit={handleSavePin} className="p-2.5 rounded-3 bg-black bg-opacity-30 border border-white border-opacity-10 animate-fadeIn">
-              <div className="d-flex justify-content-between align-items-center mb-1.5">
-                <span className="fs-8 fw-bold text-white">Enter New 4-Digit PIN</span>
+            <form onSubmit={handleSavePin} className="p-3 border animate-fadeIn" style={{ borderRadius: '12px', backgroundColor: 'var(--ios-surface-subtle, #1E293B)', borderColor: 'var(--ios-border-hairline, #1F2937)' }}>
+              <div className="d-flex justify-content-between align-items-center mb-2">
+                <span className="fw-bold text-white" style={{ fontSize: '14px' }}>Enter New 4-Digit PIN</span>
                 <button
                   type="button"
-                  className="btn btn-sm btn-link text-dim p-0 fs-8"
+                  className="btn btn-sm btn-link text-dim p-0"
+                  style={{ fontSize: '12px' }}
                   onClick={() => setIsEditingPin(false)}
                 >
                   Cancel
@@ -434,14 +455,23 @@ export const ProfileModal: React.FC<Props> = ({
                   inputMode="numeric"
                   maxLength={4}
                   placeholder="••••"
-                  className="ios-input mono-font fs-6 fw-bold text-center letter-spacing-lg flex-grow-1"
+                  className="ios-input mono-font fw-bold text-center letter-spacing-lg flex-grow-1"
+                  style={{
+                    height: '50px',
+                    borderRadius: '12px',
+                    fontSize: '18px',
+                    backgroundColor: 'var(--ios-surface-card, #111827)',
+                    borderColor: 'var(--ios-border-hairline, #1F2937)',
+                    color: 'var(--ios-text-primary, #F8FAFC)',
+                  }}
                   value={pinInput}
                   onChange={e => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
                   autoFocus
                 />
                 <button
                   type="submit"
-                  className="btn btn-success fw-bold px-3 rounded-3 fs-8"
+                  className="btn btn-success fw-bold px-4"
+                  style={{ height: '50px', borderRadius: '12px', fontSize: '16px' }}
                   disabled={pinInput.length !== 4}
                 >
                   Save PIN
@@ -451,19 +481,20 @@ export const ProfileModal: React.FC<Props> = ({
           )}
         </div>
 
-        {/* 5. Account Meta & Sign Out */}
+        {/* 5. Account Meta & Sign Out (Rule 4: Standard button height 50px, 16px bold text) */}
         <div className="glass-card p-3 mb-3">
-          <div className="d-flex justify-content-between align-items-center text-dim fs-8 mb-2">
+          <div className="d-flex justify-content-between align-items-center text-dim fs-8 mb-3">
             <span>Account Created</span>
             <span className="mono-font">{formatDateIndian(user.createdAt)}</span>
           </div>
 
           <button
             type="button"
-            className="btn btn-outline-danger w-100 py-2 rounded-4 fw-bold d-flex align-items-center justify-content-center gap-2"
+            className="btn btn-outline-danger w-100 fw-bold d-flex align-items-center justify-content-center gap-2 cursor-pointer transition active:scale-95"
+            style={{ height: '50px', borderRadius: '12px', fontSize: '16px' }}
             onClick={onLogout}
           >
-            <LogOut size={16} /> Sign Out / Switch Account
+            <LogOut size={18} /> Sign Out / Switch Account
           </button>
         </div>
         </div>

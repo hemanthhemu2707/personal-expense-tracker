@@ -44,7 +44,7 @@ interface Props {
   loans?: Loan[];
   categoryDistribution?: any[];
   theme: SemanticTheme;
-  themeMode: 'light' | 'dark' | 'system';
+  themeMode: 'light' | 'dark' | 'system' | 'phonepe';
   branding?: AppBrandingConfig;
   isPrivacyMode?: boolean;
   onTogglePrivacyMode?: () => void;
@@ -248,6 +248,9 @@ export const BentoDashboardView: React.FC<Props> = ({
     { time: '7pm', value: Math.round(spentToday) || 950, y: 14 },
   ];
   const [scrubIndex, setScrubIndex] = useState(3);
+  const [internalToast, setInternalToast] = useState<string | null>(null);
+
+  const activeToast = toastMessage || internalToast;
 
   return (
     <div
@@ -260,7 +263,7 @@ export const BentoDashboardView: React.FC<Props> = ({
       }}
     >
       {/* Dynamic Toast Feedback */}
-      {toastMessage && (
+      {activeToast && (
         <div
           className="p-3 rounded-2xl flex items-center gap-2.5 shadow-lg border animate-bounce"
           style={{
@@ -270,7 +273,7 @@ export const BentoDashboardView: React.FC<Props> = ({
         >
           <CheckCircle2 size={16} className="shrink-0" style={{ color: theme.statusSuccess }} />
           <span className="text-xs font-semibold truncate" style={{ color: theme.textPrimary }}>
-            {toastMessage}
+            {activeToast}
           </span>
         </div>
       )}
@@ -430,155 +433,335 @@ export const BentoDashboardView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* 1. HERO 1-TAP QUICK ACTION HUB (Apple Wallet 8pt Rhythm, Uniform Geometry) */}
+      {/* PhonePe UPI ID Bar with 1-Tap Copy & QR */}
       <div
+        className="d-flex align-items-center justify-content-between px-3 py-2 border cursor-pointer transition active:opacity-80"
         style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-          gap: '8px',
-          width: '100%',
+          backgroundColor: theme.surfaceCard,
+          borderColor: theme.borderHairline,
+          borderRadius: '16px',
+          boxShadow: theme.cardShadow,
+        }}
+        onClick={() => {
+          const upiId = `expense.${(user?.email || 'user').split('@')[0].replace(/[^a-zA-Z0-9]/g, '')}@ibl`;
+          navigator.clipboard.writeText(upiId);
+          setInternalToast(`Copied UPI ID: ${upiId}`);
+          haptics.light();
+          setTimeout(() => setInternalToast(null), 2500);
         }}
       >
-        {[
-          {
-            label: 'Add Spend',
-            sub: '+ Outflow',
-            icon: Plus,
-            color: '#10B981',
-            action: () => {
-              haptics.medium();
-              onOpenQuickAdd();
-            },
-          },
-          {
-            label: 'Voice AI',
-            sub: '1-Sec Log',
-            icon: Mic,
-            color: '#6366F1',
-            action: () => {
-              haptics.medium();
-              onOpenVoiceLogger();
-            },
-          },
-          {
-            label: 'Scan Bill',
-            sub: 'Camera OCR',
-            icon: Camera,
-            color: '#3B82F6',
-            action: () => {
-              haptics.light();
-              onOpenReceiptScanner();
-            },
-          },
-          {
-            label: 'Transfer',
-            sub: 'Bank2Bank',
-            icon: Send,
-            color: '#06B6D4',
-            action: () => {
-              haptics.light();
-              onOpenBankAction('transfer');
-            },
-          },
-          {
-            label: 'Goals',
-            sub: 'Gullak Pot',
-            icon: PiggyBank,
-            color: '#F59E0B',
-            action: () => {
-              haptics.light();
-              onOpenSavingsGoals();
-            },
-          },
-          {
-            label: 'Bill Radar',
-            sub: 'Due Dates',
-            icon: Repeat,
-            color: '#EC4899',
-            action: () => {
-              haptics.light();
-              onOpenBillRadar();
-            },
-          },
-          {
-            label: 'Split Bill',
-            sub: 'Instant QR',
-            icon: Users,
-            color: '#8B5CF6',
-            action: () => {
-              haptics.light();
-              onOpenSplitBill();
-            },
-          },
-          {
-            label: 'Ledger',
-            sub: 'History',
-            icon: FileText,
-            color: '#64748B',
-            action: () => {
-              haptics.light();
-              onNavigateToLedger();
-            },
-          },
-        ].map((act) => {
-          const Icon = act.icon;
-          return (
-            <button
-              key={act.label}
-              type="button"
-              onClick={act.action}
-              className="d-flex flex-column align-items-center justify-content-center text-center border cursor-pointer transition active:scale-95"
+        <div className="d-flex align-items-center gap-2.5 min-w-0">
+          <div
+            className="d-flex align-items-center justify-content-center flex-shrink-0 text-white font-bold"
+            style={{
+              width: '32px',
+              height: '32px',
+              borderRadius: '10px',
+              background: 'linear-gradient(135deg, #6739B7 0%, #5f259f 100%)',
+              fontSize: '13px',
+              boxShadow: '0 2px 8px rgba(95, 37, 159, 0.35)',
+            }}
+          >
+            Pe
+          </div>
+          <div className="min-w-0">
+            <span
               style={{
-                backgroundColor: theme.surfaceCard,
-                borderColor: theme.borderHairline,
-                borderRadius: '16px',
-                padding: '10px 4px',
-                height: '84px',
-                minHeight: '84px',
-                width: '100%',
-                boxShadow: theme.cardShadow,
+                fontSize: '11px',
+                fontWeight: 600,
+                color: theme.textSecondary,
+                display: 'block',
+                lineHeight: '14px',
+                letterSpacing: '0.3px',
               }}
             >
-              <div
-                className="d-flex align-items-center justify-content-center mb-1.5 transition-transform"
+              DEFAULT UPI ID
+            </span>
+            <span
+              className="text-truncate fw-semibold"
+              style={{
+                fontSize: '13px',
+                color: theme.textPrimary,
+                display: 'block',
+                lineHeight: '18px',
+              }}
+            >
+              {`expense.${(user?.email || 'user').split('@')[0].replace(/[^a-zA-Z0-9]/g, '')}@ibl`}
+            </span>
+          </div>
+        </div>
+        <div className="d-flex align-items-center gap-2 flex-shrink-0">
+          <span
+            className="px-2 py-0.5 rounded-full font-semibold"
+            style={{
+              backgroundColor: `${theme.accentPrimary}18`,
+              color: theme.accentPrimary,
+              fontSize: '11px',
+              lineHeight: '16px',
+            }}
+          >
+            Copy
+          </span>
+          <QrCode size={18} style={{ color: theme.textSecondary }} />
+        </div>
+      </div>
+
+      {/* 1. TRANSFER MONEY HUB (PhonePe 4-Column Layout) */}
+      <div
+        className="border"
+        style={{
+          backgroundColor: theme.surfaceCard,
+          borderColor: theme.borderHairline,
+          borderRadius: '20px',
+          padding: '16px',
+          boxShadow: theme.cardShadow,
+        }}
+      >
+        <div className="d-flex align-items-center justify-content-between mb-3">
+          <span
+            style={{
+              fontSize: '12px',
+              fontWeight: 700,
+              letterSpacing: '0.8px',
+              color: theme.textSecondary,
+              textTransform: 'uppercase',
+            }}
+          >
+            Transfer Money
+          </span>
+        </div>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+            gap: '8px',
+            width: '100%',
+          }}
+        >
+          {[
+            {
+              label: 'Add Spend',
+              sub: '+ Outflow',
+              icon: Plus,
+              color: '#00B386',
+              action: () => {
+                haptics.medium();
+                onOpenQuickAdd();
+              },
+            },
+            {
+              label: 'To Bank',
+              sub: 'Bank2Bank',
+              icon: Send,
+              color: '#06B6D4',
+              action: () => {
+                haptics.light();
+                onOpenBankAction('transfer');
+              },
+            },
+            {
+              label: 'Split Bill',
+              sub: 'Instant QR',
+              icon: Users,
+              color: '#8B5CF6',
+              action: () => {
+                haptics.light();
+                onOpenSplitBill();
+              },
+            },
+            {
+              label: 'Passbook',
+              sub: 'Ledger',
+              icon: FileText,
+              color: '#64748B',
+              action: () => {
+                haptics.light();
+                onNavigateToLedger();
+              },
+            },
+          ].map((act) => {
+            const Icon = act.icon;
+            return (
+              <button
+                key={act.label}
+                type="button"
+                onClick={act.action}
+                className="d-flex flex-column align-items-center justify-content-center text-center border-0 cursor-pointer transition active:scale-95 bg-transparent p-1"
                 style={{
-                  width: '40px',
-                  height: '40px',
-                  borderRadius: '12px',
-                  backgroundColor: `${act.color}15`,
-                  color: act.color,
-                  border: `1px solid ${act.color}30`,
+                  minHeight: '80px',
+                  width: '100%',
                 }}
               >
-                <Icon size={20} strokeWidth={2.2} />
-              </div>
-              <span
-                className="w-100 text-truncate px-1"
+                <div
+                  className="d-flex align-items-center justify-content-center mb-1.5 transition-transform"
+                  style={{
+                    width: '46px',
+                    height: '46px',
+                    borderRadius: '14px',
+                    backgroundColor: `${act.color}15`,
+                    color: act.color,
+                    border: `1px solid ${act.color}35`,
+                  }}
+                >
+                  <Icon size={22} strokeWidth={2.2} />
+                </div>
+                <span
+                  className="w-100 text-truncate px-1"
+                  style={{
+                    fontSize: '12px',
+                    lineHeight: '16px',
+                    fontWeight: 600,
+                    color: theme.textPrimary,
+                    letterSpacing: '-0.2px',
+                  }}
+                >
+                  {act.label}
+                </span>
+                <span
+                  className="w-100 text-truncate px-1"
+                  style={{
+                    fontSize: '11px',
+                    lineHeight: '14px',
+                    fontWeight: 500,
+                    color: theme.textMuted,
+                    marginTop: '1px',
+                  }}
+                >
+                  {act.sub}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 2. RECHARGE & BILLS HUB (PhonePe Financial Tools) */}
+      <div
+        className="border"
+        style={{
+          backgroundColor: theme.surfaceCard,
+          borderColor: theme.borderHairline,
+          borderRadius: '20px',
+          padding: '16px',
+          boxShadow: theme.cardShadow,
+        }}
+      >
+        <div className="d-flex align-items-center justify-content-between mb-3">
+          <span
+            style={{
+              fontSize: '12px',
+              fontWeight: 700,
+              letterSpacing: '0.8px',
+              color: theme.textSecondary,
+              textTransform: 'uppercase',
+            }}
+          >
+            Recharge &amp; Pay Bills
+          </span>
+        </div>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+            gap: '8px',
+            width: '100%',
+          }}
+        >
+          {[
+            {
+              label: 'Voice AI',
+              sub: '1-Sec Log',
+              icon: Mic,
+              color: '#6739B7',
+              action: () => {
+                haptics.medium();
+                onOpenVoiceLogger();
+              },
+            },
+            {
+              label: 'Scan Bill',
+              sub: 'Camera OCR',
+              icon: Camera,
+              color: '#3B82F6',
+              action: () => {
+                haptics.light();
+                onOpenReceiptScanner();
+              },
+            },
+            {
+              label: 'Bill Radar',
+              sub: 'Due Dates',
+              icon: Repeat,
+              color: '#EC4899',
+              action: () => {
+                haptics.light();
+                onOpenBillRadar();
+              },
+            },
+            {
+              label: 'Goals',
+              sub: 'Gullak Pot',
+              icon: PiggyBank,
+              color: '#F59E0B',
+              action: () => {
+                haptics.light();
+                onOpenSavingsGoals();
+              },
+            },
+          ].map((act) => {
+            const Icon = act.icon;
+            return (
+              <button
+                key={act.label}
+                type="button"
+                onClick={act.action}
+                className="d-flex flex-column align-items-center justify-content-center text-center border-0 cursor-pointer transition active:scale-95 bg-transparent p-1"
                 style={{
-                  fontSize: '12px',
-                  lineHeight: '16px',
-                  fontWeight: 600,
-                  color: theme.textPrimary,
-                  letterSpacing: '-0.2px',
+                  minHeight: '80px',
+                  width: '100%',
                 }}
               >
-                {act.label}
-              </span>
-              <span
-                className="w-100 text-truncate px-1"
-                style={{
-                  fontSize: '11px',
-                  lineHeight: '14px',
-                  fontWeight: 500,
-                  color: theme.textMuted,
-                  marginTop: '1px',
-                }}
-              >
-                {act.sub}
-              </span>
-            </button>
-          );
-        })}
+                <div
+                  className="d-flex align-items-center justify-content-center mb-1.5 transition-transform"
+                  style={{
+                    width: '46px',
+                    height: '46px',
+                    borderRadius: '14px',
+                    backgroundColor: `${act.color}15`,
+                    color: act.color,
+                    border: `1px solid ${act.color}35`,
+                  }}
+                >
+                  <Icon size={22} strokeWidth={2.2} />
+                </div>
+                <span
+                  className="w-100 text-truncate px-1"
+                  style={{
+                    fontSize: '12px',
+                    lineHeight: '16px',
+                    fontWeight: 600,
+                    color: theme.textPrimary,
+                    letterSpacing: '-0.2px',
+                  }}
+                >
+                  {act.label}
+                </span>
+                <span
+                  className="w-100 text-truncate px-1"
+                  style={{
+                    fontSize: '11px',
+                    lineHeight: '14px',
+                    fontWeight: 500,
+                    color: theme.textMuted,
+                    marginTop: '1px',
+                  }}
+                >
+                  {act.sub}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* 2. DAILY SPENT VS TARGET HERO BENTO CARD */}
@@ -595,7 +778,7 @@ export const BentoDashboardView: React.FC<Props> = ({
           display: 'flex',
           flexDirection: 'column',
           gap: '12px',
-          padding: '18px 16px',
+          padding: '16px',
         }}
       >
         <div className="d-flex align-items-center justify-content-between">
@@ -717,7 +900,7 @@ export const BentoDashboardView: React.FC<Props> = ({
             backgroundColor: theme.surfaceCard,
             borderColor: theme.borderHairline,
             boxShadow: theme.cardShadow,
-            padding: '14px 16px',
+            padding: '16px',
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between',
@@ -785,7 +968,7 @@ export const BentoDashboardView: React.FC<Props> = ({
             backgroundColor: theme.surfaceCard,
             borderColor: theme.borderHairline,
             boxShadow: theme.cardShadow,
-            padding: '14px 16px',
+            padding: '16px',
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between',
@@ -1189,7 +1372,7 @@ export const BentoDashboardView: React.FC<Props> = ({
           display: 'flex',
           flexDirection: 'column',
           gap: '12px',
-          padding: '18px 16px',
+          padding: '16px',
         }}
       >
         <div className="d-flex align-items-center justify-content-between">

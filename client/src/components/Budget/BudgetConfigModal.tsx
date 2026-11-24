@@ -98,26 +98,37 @@ export const BudgetConfigModal: React.FC<Props> = ({
       >
         <div className="ios-grab-handle flex-shrink-0" />
 
-        {/* Header */}
-        <div className="d-flex justify-content-between align-items-center mb-2.5 flex-shrink-0">
-          <div className="d-flex align-items-center gap-2">
+        {/* Header (44px min touch target compliant) */}
+        <div className="d-flex justify-content-between align-items-center mb-3 flex-shrink-0">
+          <div className="d-flex align-items-center gap-3">
             <div
-              className="d-flex align-items-center justify-content-center text-white fw-bold rounded-4 shadow-sm"
+              className="d-flex align-items-center justify-content-center text-white fw-bold shadow-sm flex-shrink-0"
               style={{
-                width: '38px',
-                height: '38px',
+                width: '40px',
+                height: '40px',
+                borderRadius: '12px',
                 background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)'
               }}
             >
               <Sliders size={20} />
             </div>
             <div>
-              <h5 className="text-white fw-bold mb-0 fs-6">Budget & Salary Config</h5>
-              <span className="text-dim fs-8">Configure salary cycle & daily budget targets</span>
+              <h5 className="text-white fw-bold mb-0" style={{ fontSize: '18px', lineHeight: '24px' }}>
+                Budget &amp; Salary Config
+              </h5>
+              <span className="text-dim" style={{ fontSize: '14px', lineHeight: '20px' }}>
+                Configure salary cycle &amp; daily budget targets
+              </span>
             </div>
           </div>
-          <button className="btn btn-sm btn-link text-dim p-0" onClick={onClose} aria-label="Close">
-            <X size={22} />
+          <button
+            type="button"
+            className="d-flex align-items-center justify-content-center rounded-full border-0 cursor-pointer text-dim"
+            style={{ width: '44px', height: '44px', backgroundColor: 'var(--ios-surface-subtle, #1E293B)' }}
+            onClick={onClose}
+            aria-label="Close"
+          >
+            <X size={20} />
           </button>
         </div>
 
@@ -299,20 +310,22 @@ export const BudgetConfigModal: React.FC<Props> = ({
             </div>
           </div>
 
-          {/* Sticky Bottom Action Button */}
-          <div className="pt-2.5 border-top border-white border-opacity-10 flex-shrink-0 mt-auto pb-safe">
+          {/* Sticky Bottom Action Button (Rule 4: Standard button height 50px, full-width, 16px bold text) */}
+          <div className="pt-3 border-top border-white border-opacity-10 flex-shrink-0 mt-auto pb-safe">
             <button
               type="submit"
-              className="btn btn-primary w-100 py-2.5 fw-bold rounded-4 d-flex align-items-center justify-content-center gap-2 text-white"
+              className="w-100 fw-bold d-flex align-items-center justify-content-center gap-2 text-white border-0 cursor-pointer transition active:scale-95 shadow-lg"
               style={{
+                height: '50px',
+                borderRadius: '12px',
+                fontSize: '16px',
                 background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)',
-                border: 'none',
-                boxShadow: '0 6px 20px rgba(14, 165, 233, 0.4)'
+                boxShadow: '0 4px 16px rgba(14, 165, 233, 0.4)'
               }}
               disabled={isSubmitting}
             >
-              <Check size={18} />
-              {isSubmitting ? 'Saving Configuration...' : 'Save Budget Configuration'}
+              <Check size={20} />
+              <span>{isSubmitting ? 'Saving Configuration...' : 'Save Budget Configuration'}</span>
             </button>
           </div>
         </form>

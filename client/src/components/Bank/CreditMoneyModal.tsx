@@ -3,6 +3,7 @@ import { BankAccount, formatINR, formatDateIndian } from '@expense-tracker/share
 import { X, Building2, Calendar, Sparkles, Check, ArrowDownLeft, Receipt, Tag, User } from 'lucide-react';
 import { api } from '../../services/api';
 import confetti from 'canvas-confetti';
+import { playPhonePeChime } from '../../services/phonepeAudio';
 
 interface Props {
   isOpen: boolean;
@@ -80,6 +81,7 @@ export const CreditMoneyModal: React.FC<Props> = ({
 
       setSuccessData(res);
       onSuccess();
+      playPhonePeChime();
 
       try {
         confetti({
@@ -127,25 +129,35 @@ export const CreditMoneyModal: React.FC<Props> = ({
       >
         <div className="ios-grab-handle flex-shrink-0" />
 
-        {/* Header */}
-        <div className="d-flex justify-content-between align-items-center mb-2 flex-shrink-0">
-          <div className="d-flex align-items-center gap-2">
+        {/* Header (44px min touch target compliant) */}
+        <div className="d-flex justify-content-between align-items-center mb-3 flex-shrink-0">
+          <div className="d-flex align-items-center gap-3">
             <div
-              className="d-flex align-items-center justify-content-center text-white fw-bold rounded-4 shadow-sm"
+              className="d-flex align-items-center justify-content-center text-white fw-bold shadow-sm flex-shrink-0"
               style={{
-                width: '38px',
-                height: '38px',
+                width: '40px',
+                height: '40px',
+                borderRadius: '12px',
                 background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)'
               }}
             >
               <ArrowDownLeft size={20} />
             </div>
             <div>
-              <h6 className="text-white fw-bold mb-0">Credit Money / Inflow</h6>
-              <span className="text-dim fs-8">Deposit money from friends, splits, refunds & sources</span>
+              <h6 className="text-white fw-bold mb-0" style={{ fontSize: '18px', lineHeight: '24px' }}>
+                Credit Money / Inflow
+              </h6>
+              <span className="text-dim" style={{ fontSize: '14px', lineHeight: '20px' }}>
+                Deposit money from friends, splits, refunds &amp; sources
+              </span>
             </div>
           </div>
-          <button className="btn btn-sm btn-link text-dim p-1" onClick={handleDone}>
+          <button
+            type="button"
+            className="d-flex align-items-center justify-content-center rounded-full border-0 cursor-pointer text-dim"
+            style={{ width: '44px', height: '44px', backgroundColor: 'var(--ios-surface-subtle, #1E293B)' }}
+            onClick={handleDone}
+          >
             <X size={20} />
           </button>
         </div>
@@ -453,19 +465,21 @@ export const CreditMoneyModal: React.FC<Props> = ({
               </div>
             </div>
 
-            {/* Submit Button */}
-            <div className="pt-2 border-top border-white border-opacity-10 mt-auto flex-shrink-0 pb-safe">
+            {/* Submit Button (Rule 4: Standard button height 50px, full-width, 16px bold text) */}
+            <div className="pt-3 border-top border-white border-opacity-10 mt-auto flex-shrink-0 pb-safe">
               <button
                 type="submit"
-                className="btn btn-primary w-100 py-2.5 fw-bold rounded-4 d-flex align-items-center justify-content-center gap-2"
+                className="w-100 fw-bold d-flex align-items-center justify-content-center gap-2 text-white border-0 cursor-pointer transition active:scale-95 shadow-lg"
                 style={{
+                  height: '50px',
+                  borderRadius: '12px',
+                  fontSize: '16px',
                   background: 'linear-gradient(135deg, #0ea5e9 0%, #0284c7 100%)',
-                  border: 'none',
-                  boxShadow: '0 8px 24px rgba(14, 165, 233, 0.4)'
+                  boxShadow: '0 4px 16px rgba(14, 165, 233, 0.4)'
                 }}
                 disabled={isSubmitting || numAmount <= 0}
               >
-                <Check size={18} className="flex-shrink-0" />
+                <Check size={20} className="flex-shrink-0" />
                 <span className="text-nowrap">
                   {isSubmitting
                     ? 'Crediting Account...'

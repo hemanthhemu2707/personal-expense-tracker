@@ -174,19 +174,36 @@ export const CategoryManageModal: React.FC<Props> = ({
       >
         <div className="ios-grab-handle flex-shrink-0" />
 
-        {/* Header */}
+        {/* Header (44px min touch target compliant) */}
         <div className="d-flex justify-content-between align-items-center mb-3 flex-shrink-0">
-          <div className="d-flex align-items-center gap-2">
-            <div className="p-2 rounded-4 bg-purple bg-opacity-20 text-purple">
+          <div className="d-flex align-items-center gap-3">
+            <div
+              className="d-flex align-items-center justify-content-center text-white flex-shrink-0"
+              style={{
+                width: '40px',
+                height: '40px',
+                borderRadius: '12px',
+                background: 'linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)'
+              }}
+            >
               {activeTab === 'expense' ? <Tag size={20} /> : <Landmark size={20} />}
             </div>
             <div>
-              <h5 className="fw-bold mb-0" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>Manage Categories</h5>
-              <span className="text-dim fs-8">Customize expense and loan/debt classifications</span>
+              <h5 className="fw-bold mb-0" style={{ fontSize: '18px', lineHeight: '24px', color: 'var(--ios-text-primary, #F8FAFC)' }}>
+                Manage Categories
+              </h5>
+              <span className="text-dim" style={{ fontSize: '14px', lineHeight: '20px' }}>
+                Customize expense and loan/debt classifications
+              </span>
             </div>
           </div>
-          <button className="btn btn-sm btn-link text-dim p-0" onClick={onClose}>
-            <X size={22} />
+          <button
+            type="button"
+            className="d-flex align-items-center justify-content-center rounded-full border-0 cursor-pointer text-dim"
+            style={{ width: '44px', height: '44px', backgroundColor: 'var(--ios-surface-subtle, #1E293B)' }}
+            onClick={onClose}
+          >
+            <X size={20} />
           </button>
         </div>
 
@@ -227,22 +244,23 @@ export const CategoryManageModal: React.FC<Props> = ({
               )}
             </div>
 
-            {/* Add New Expense Category Form */}
+            {/* Add New Expense Category Form (Rule 4: Standard 50px input height, 16px font size) */}
             {showAddForm && (
               <form onSubmit={handleCreate} className="glass-card p-3 mb-3 border-emerald">
-                <h6 className="fw-bold mb-2 fs-7" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>Create New Expense Category</h6>
-                <div className="d-flex gap-2 mb-2">
+                <h6 className="fw-bold mb-3" style={{ fontSize: '16px', color: 'var(--ios-text-primary, #F8FAFC)' }}>Create New Expense Category</h6>
+                <div className="d-flex gap-2 mb-3">
                   <input
                     type="text"
-                    className="ios-input flex-grow-1 fs-7"
+                    className="ios-input flex-grow-1"
+                    style={{ height: '50px', borderRadius: '12px', fontSize: '16px', padding: '0 16px' }}
                     placeholder="e.g. Electricity Bill, Gym, Books"
                     value={newName}
                     onChange={e => setNewName(e.target.value)}
                     required
                   />
                   <select
-                    className="ios-date-picker fs-8 py-1"
-                    style={{ width: '120px' }}
+                    className="ios-date-picker"
+                    style={{ width: '130px', height: '50px', borderRadius: '12px', fontSize: '16px', padding: '0 12px' }}
                     value={newType}
                     onChange={e => setNewType(e.target.value)}
                   >
@@ -252,14 +270,15 @@ export const CategoryManageModal: React.FC<Props> = ({
                   </select>
                 </div>
 
-                <div className="mb-2">
-                  <label className="text-dim fs-9 fw-bold text-uppercase d-block mb-1">Pick an Icon:</label>
-                  <div className="d-flex flex-wrap gap-1">
+                <div className="mb-3">
+                  <label className="text-dim fs-9 fw-bold text-uppercase d-block mb-2">Pick an Icon:</label>
+                  <div className="d-flex flex-wrap gap-1.5">
                     {popularEmojis.map(emoji => (
                       <button
                         key={emoji}
                         type="button"
-                        className={`btn btn-sm p-0 px-1.5 fs-5 rounded-2 ${newIcon === emoji ? 'btn-success' : 'btn-outline-secondary'}`}
+                        className={`btn p-0 d-flex align-items-center justify-content-center cursor-pointer transition active:scale-90 ${newIcon === emoji ? 'btn-success' : 'btn-outline-secondary'}`}
+                        style={{ width: '40px', height: '40px', borderRadius: '10px', fontSize: '20px' }}
                         onClick={() => setNewIcon(emoji)}
                       >
                         {emoji}
@@ -269,10 +288,10 @@ export const CategoryManageModal: React.FC<Props> = ({
                 </div>
 
                 <div className="d-flex gap-2">
-                  <button type="submit" className="btn btn-sm btn-success py-1.5 px-3 fw-bold rounded-3" disabled={isSubmitting}>
-                    <Check size={14} className="me-1" /> Create
+                  <button type="submit" className="btn btn-success fw-bold px-4 cursor-pointer transition active:scale-95" style={{ height: '50px', borderRadius: '12px', fontSize: '16px' }} disabled={isSubmitting}>
+                    <Check size={18} className="me-1" /> Create Category
                   </button>
-                  <button type="button" className="btn btn-sm btn-outline-secondary py-1.5 px-3 rounded-3" onClick={() => setShowAddForm(false)}>
+                  <button type="button" className="btn btn-outline-secondary px-3 cursor-pointer transition active:scale-95" style={{ height: '50px', borderRadius: '12px', fontSize: '14px' }} onClick={() => setShowAddForm(false)}>
                     Cancel
                   </button>
                 </div>

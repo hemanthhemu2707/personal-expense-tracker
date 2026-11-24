@@ -26,6 +26,24 @@ export const PRIMITIVES = {
 };
 
 export const SEMANTIC_THEMES = {
+  phonepe: {
+    name: 'phonepe',
+    bgCanvas: '#0B071A',
+    surfaceCard: '#140E2E',
+    surfaceSubtle: '#1E173D',
+    borderHairline: '#34296B',
+    textPrimary: '#FFFFFF',
+    textSecondary: '#B8B0D6',
+    textMuted: '#7C71A3',
+    accentPrimary: '#6739B7',
+    accentSoft: 'rgba(103, 57, 183, 0.22)',
+    accentText: '#FFFFFF',
+    statusSuccess: '#00B386',
+    statusWarning: '#FF9800',
+    statusDanger: '#FA3E54',
+    cardShadow: '0 8px 24px rgba(11, 7, 26, 0.6)',
+    tabBlurBg: 'rgba(20, 14, 46, 0.85)',
+  },
   light: {
     name: 'light',
     bgCanvas: '#F8FAFC',
@@ -64,8 +82,8 @@ export const SEMANTIC_THEMES = {
   },
 };
 
-export type ThemeName = 'light' | 'dark';
-export type SemanticTheme = typeof SEMANTIC_THEMES['dark'];
+export type ThemeName = 'phonepe' | 'light' | 'dark';
+export type SemanticTheme = typeof SEMANTIC_THEMES['phonepe'];
 
 export * from './theme';
 

@@ -1,12 +1,18 @@
 export interface AppBrandingConfig {
   name: string;
   symbol: string;
-  colorKey: 'emerald' | 'indigo' | 'amber' | 'rose' | 'cyan' | 'purple' | 'dark';
+  colorKey: 'phonepe' | 'emerald' | 'indigo' | 'amber' | 'rose' | 'cyan' | 'purple' | 'dark';
   gradient: string;
   customIconUrl?: string;
 }
 
 export const BRANDING_COLORS: Record<string, { label: string; gradient: string; primary: string; shadow: string }> = {
+  phonepe: {
+    label: 'PhonePe Purple',
+    gradient: 'linear-gradient(135deg, #6739B7 0%, #5f259f 100%)',
+    primary: '#5f259f',
+    shadow: 'rgba(95, 37, 159, 0.4)',
+  },
   emerald: {
     label: 'Finance Emerald',
     gradient: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
@@ -52,11 +58,11 @@ export const BRANDING_COLORS: Record<string, { label: string; gradient: string; 
 };
 
 export const PRESET_SYMBOLS = [
-  '₹', '$', '€', '£', '💎', '⚡', '📈', '🏦', '💳', '🪙', '🔥', '🎯', '🚀', '💼', '💰', '📊'
+  '₹', 'Pe', '$', '€', '£', '💎', '⚡', '📈', '🏦', '💳', '🪙', '🔥', '🎯', '🚀', '💼', '💰', '📊'
 ];
 
 export const PRESET_NAMES = [
-  'FinTracker', 'MyExpense', 'CashFlow', 'BudgetHero', 'WealthPulse', 'Hemanth Fin'
+  'FinTracker', 'PhonePe', 'MyExpense', 'CashFlow', 'BudgetHero', 'WealthPulse', 'Hemanth Fin'
 ];
 
 const STORAGE_KEY = 'fintracker_app_branding_v2';
