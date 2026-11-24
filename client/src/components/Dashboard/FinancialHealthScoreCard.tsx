@@ -1,29 +1,48 @@
 import React, { useState } from 'react';
-import { DashboardPayload, formatINR } from '@expense-tracker/shared';
-import { ShieldCheck, ChevronDown, ChevronUp, Sparkles, TrendingUp, AlertCircle, HeartPulse } from 'lucide-react';
+import { TargetMetrics, BankAccount, formatINR, Loan } from '@expense-tracker/shared';
+import {
+  ShieldCheck,
+  ChevronDown,
+  ChevronUp,
+  Sparkles,
+  TrendingUp,
+  AlertCircle,
+  HeartPulse,
+  Compass,
+  ArrowRight
+} from 'lucide-react';
+import { SemanticTheme } from '../../theme/tokens';
 import { haptics } from '../../utils/haptics';
 
 interface Props {
-  metrics: DashboardPayload['metrics'];
-  loans?: DashboardPayload['loans'];
-  bankAccounts?: DashboardPayload['bankAccounts'];
+  metrics: TargetMetrics;
+  loans?: Loan[];
+  bankAccounts?: BankAccount[];
+  theme: SemanticTheme;
+  isPrivacyMode?: boolean;
 }
 
 export const FinancialHealthScoreCard: React.FC<Props> = ({
   metrics,
   loans = [],
-  bankAccounts = []
+  bankAccounts = [],
+  theme,
+  isPrivacyMode = false,
 }) => {
   const [isExpanded, setIsExpanded] = useState(false);
 
-  // 1. Budget Adherence (30 pts max)
+  // Helper formatting for privacy mode
+  const formatAmount = (val: number | string) => (isPrivacyMode ? '₹••••••' : formatINR(val));
+
+  // 1. Daily Budget Adherence (30 pts max)
   const spentToday = Number(metrics.spentToday || 0);
   const dailyTarget = Number(metrics.dailyTarget || 1);
-  const todayAdherence = spentToday <= dailyTarget
-    ? 30
-    : Math.max(10, Math.round(30 - ((spentToday - dailyTarget) / dailyTarget) * 20));
+  const todayAdherence =
+    spentToday <= dailyTarget
+      ? 30
+      : Math.max(10, Math.round(30 - ((spentToday - dailyTarget) / dailyTarget) * 20));
 
-  // 2. Savings Rate (25 pts max)
+  // 2. Savings Rate Buffer (25 pts max)
   const income = Number(metrics.monthlyIncome || 75000);
   const targetSavings = Number(metrics.targetSavings || 20000);
   const savingsRate = income > 0 ? (targetSavings / income) * 100 : 0;
@@ -35,7 +54,7 @@ export const FinancialHealthScoreCard: React.FC<Props> = ({
   else savingsScore = 10;
 
   // 3. Debt-to-Income / EMI Burden (25 pts max)
-  const totalEmi = Number(metrics.fixedMonthlyCommitments || 26775);
+  const totalEmi = Number(metrics.fixedMonthlyCommitments || 0);
   const dtiRatio = income > 0 ? (totalEmi / income) * 100 : 0;
   let dtiScore = 0;
   if (dtiRatio <= 30) dtiScore = 25;
@@ -45,7 +64,7 @@ export const FinancialHealthScoreCard: React.FC<Props> = ({
 
   // 4. Runway Buffer (20 pts max)
   const totalBalance = (bankAccounts || []).reduce((sum, b) => sum + Number(b.currentBalance || 0), 0);
-  const daysLeft = Math.max(1, metrics.salaryCycle?.remainingDaysToSalary || 1);
+  const daysLeft = Math.max(1, metrics.salaryCycle?.remainingDaysToSalary || metrics.remainingDaysInMonth || 9);
   const dailyRunwayBuffer = totalBalance / daysLeft;
   let runwayScore = 0;
   if (dailyRunwayBuffer >= dailyTarget) runwayScore = 20;
@@ -55,155 +74,215 @@ export const FinancialHealthScoreCard: React.FC<Props> = ({
 
   const totalScore = Math.min(100, Math.max(0, todayAdherence + savingsScore + dtiScore + runwayScore));
 
-  let grade = 'A+';
-  let gradeColor = '#10b981';
-  let gradeBadge = 'badge-soft-success';
-  let summaryText = 'Outstanding financial discipline! Balanced runway & steady savings.';
+  // Predictive End-of-Month Runway Forecast
+  const spentThisMonth = Number(metrics.spentThisMonth || 0);
+  const currentDay = new Date().getDate();
+  const avgDailyBurn = currentDay > 0 ? spentThisMonth / currentDay : spentToday;
+  const daysInMonth = 30;
+  const projectedTotalSpend = Math.round(avgDailyBurn * daysInMonth);
+  const projectedSavings = Math.max(0, income - projectedTotalSpend - totalEmi);
 
-  if (totalScore >= 90) {
-    grade = 'A+';
-    gradeColor = '#10b981';
-    gradeBadge = 'badge-soft-success';
-    summaryText = 'Flawless balance: Low risk, target savings locked, and safe runway buffer.';
-  } else if (totalScore >= 80) {
-    grade = 'A';
-    gradeColor = '#34d399';
-    gradeBadge = 'badge-soft-success';
-    summaryText = 'Strong financial health. Solid savings habits with safe daily pacing.';
-  } else if (totalScore >= 70) {
-    grade = 'B+';
-    gradeColor = '#38bdf8';
-    gradeBadge = 'badge-soft-info';
-    summaryText = 'Good pace! Keep discretionary spending disciplined to maintain healthy buffer.';
+  let grade = 'A+';
+  let gradeColor = theme.statusSuccess;
+  let summaryText = 'Outstanding discipline! Balanced burn rate & healthy savings runway.';
+
+  if (totalScore >= 88) {
+    grade = 'A+ Prime';
+    gradeColor = theme.statusSuccess;
+    summaryText = 'Prime discipline: Target savings secured with safe buffer pacing.';
+  } else if (totalScore >= 75) {
+    grade = 'A Solid';
+    gradeColor = '#34D399';
+    summaryText = 'Solid health. Pacing remains comfortable within month ceiling.';
   } else if (totalScore >= 60) {
-    grade = 'B';
-    gradeColor = '#fbbf24';
-    gradeBadge = 'badge-soft-warning';
-    summaryText = 'Moderate burn rate. Watch small daily leakages to prevent buffer squeeze.';
+    grade = 'B Moderate';
+    gradeColor = theme.statusWarning;
+    summaryText = 'Moderate burn rate. Watch discretionary outflows to maintain buffer.';
   } else {
-    grade = 'C';
-    gradeColor = '#f87171';
-    gradeBadge = 'badge-soft-danger';
-    summaryText = 'Spending velocity high compared to remaining runway. Consider tighter daily caps.';
+    grade = 'C Caution';
+    gradeColor = theme.statusDanger;
+    summaryText = 'High spend velocity relative to remaining runway days.';
   }
 
   return (
     <div
-      className="glass-card p-3 mb-3 rounded-4 animate-fadeIn"
+      className="rounded-3xl border transition-all"
       style={{
-        background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.08) 0%, rgba(15, 23, 42, 0.85) 100%)',
-        border: '1px solid rgba(16, 185, 129, 0.25)'
+        backgroundColor: theme.surfaceCard,
+        borderColor: theme.borderHairline,
+        boxShadow: theme.cardShadow,
+        padding: '16px 18px',
       }}
     >
-      <div className="d-flex align-items-center justify-content-between gap-2">
-        <div className="d-flex align-items-center gap-2.5">
-          {/* Circular Score Badge */}
-          <div
-            className="rounded-circle d-flex flex-column align-items-center justify-content-center flex-shrink-0 shadow-sm"
-            style={{
-              width: '52px',
-              height: '52px',
-              background: `radial-gradient(circle, rgba(15,23,42,0.9) 60%, ${gradeColor}33 100%)`,
-              border: `2px solid ${gradeColor}`
-            }}
-          >
-            <span className="mono-font fw-bold fs-6 text-white" style={{ lineHeight: 1 }}>{totalScore}</span>
-            <span className="fs-9 text-dim fw-bold" style={{ fontSize: '9px', color: gradeColor }}>/ 100</span>
+      {/* Header Row */}
+      <div
+        className="d-flex align-items-center justify-content-between cursor-pointer select-none"
+        onClick={() => {
+          haptics.light();
+          setIsExpanded(!isExpanded);
+        }}
+      >
+        <div className="d-flex align-items-center gap-3">
+          {/* Radial Circular Gauge */}
+          <div className="position-relative w-12 h-12 d-flex align-items-center justify-content-center shrink-0">
+            <svg className="w-12 h-12 -rotate-90" viewBox="0 0 40 40">
+              <circle
+                cx="20"
+                cy="20"
+                r="16"
+                fill="none"
+                stroke={theme.surfaceSubtle}
+                strokeWidth="4"
+              />
+              <circle
+                cx="20"
+                cy="20"
+                r="16"
+                fill="none"
+                stroke={gradeColor}
+                strokeWidth="4"
+                strokeDasharray={`${(totalScore / 100) * 100} 100`}
+                strokeLinecap="round"
+                className="transition-all duration-700"
+              />
+            </svg>
+            <div className="position-absolute text-center">
+              <div
+                className="fw-bold fs-7 lh-1"
+                style={{ fontVariantNumeric: 'tabular-nums', color: theme.textPrimary }}
+              >
+                {totalScore}
+              </div>
+            </div>
           </div>
 
           <div>
-            <div className="d-flex align-items-center gap-1.5 flex-wrap">
-              <span className="text-white fw-bold fs-7 d-flex align-items-center gap-1">
-                <HeartPulse size={14} className="text-emerald" /> Financial Health Score
+            <div className="d-flex align-items-center gap-2">
+              <span className="fs-7 fw-bold" style={{ color: theme.textPrimary }}>
+                Financial Health Score
               </span>
-              <span className={`badge-soft ${gradeBadge} py-0 px-1.5 fs-8 fw-bold`}>
-                Grade {grade}
+              <span
+                className="px-2 py-0.5 rounded-full fs-9 fw-bold"
+                style={{ backgroundColor: `${gradeColor}20`, color: gradeColor }}
+              >
+                {grade}
               </span>
             </div>
-            <span className="text-dim fs-8 d-block mt-0.5" style={{ fontSize: '11px' }}>
+            <div className="fs-9 text-truncate mt-0.5" style={{ color: theme.textMuted, maxWidth: '240px' }}>
               {summaryText}
-            </span>
+            </div>
           </div>
         </div>
 
-        <button
-          type="button"
-          className="btn btn-sm btn-link text-dim p-1 text-decoration-none flex-shrink-0"
-          onClick={() => {
-            setIsExpanded(!isExpanded);
-            haptics.light();
-          }}
-          title={isExpanded ? 'Hide pillars' : 'View pillars'}
-        >
+        <div className="d-flex align-items-center gap-1" style={{ color: theme.textMuted }}>
+          <span className="fs-9 fw-semibold d-none d-sm-inline">
+            {isExpanded ? 'Hide' : 'Details'}
+          </span>
           {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-        </button>
+        </div>
       </div>
 
-      {/* Expanded 4 Pillars Breakdown */}
+      {/* Expandable Breakdown of 4 Pillars & Month-End Forecast */}
       {isExpanded && (
-        <div className="mt-3 pt-2.5 border-top border-white border-opacity-10 animate-fadeIn">
-          <div className="row g-2">
-            {/* 1. Daily Budget Discipline */}
-            <div className="col-6 col-md-3">
-              <div className="p-2 rounded-3" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
-                <div className="d-flex justify-content-between align-items-center mb-1">
-                  <span className="text-dim fs-9 fw-semibold">Discipline</span>
-                  <span className="mono-font fw-bold text-white fs-8">{todayAdherence}/30</span>
-                </div>
-                <div className="progress rounded-pill" style={{ height: '4px', background: 'rgba(255,255,255,0.1)' }}>
-                  <div className="progress-bar bg-success rounded-pill" style={{ width: `${(todayAdherence / 30) * 100}%` }} />
-                </div>
-                <span className="text-dim fs-9 d-block mt-1" style={{ fontSize: '10px' }}>
-                  {spentToday <= dailyTarget ? 'Under daily target' : 'Breached daily target'}
+        <div className="pt-3 mt-3 border-top animate-fadeIn" style={{ borderColor: theme.borderHairline }}>
+          {/* Month-End Predictive Runway Banner */}
+          <div
+            className="rounded-2xl p-2.5 mb-3 d-flex align-items-center gap-2.5 border"
+            style={{
+              backgroundColor: `${theme.accentPrimary}12`,
+              borderColor: `${theme.accentPrimary}30`,
+            }}
+          >
+            <Compass size={18} className="shrink-0" style={{ color: theme.accentPrimary }} />
+            <div className="fs-8" style={{ color: theme.textSecondary }}>
+              At your current burn rate (~{formatAmount(Math.round(avgDailyBurn))}/day), you are projected to save{' '}
+              <strong style={{ color: theme.accentPrimary }}>{formatAmount(projectedSavings)}</strong> by payday!
+            </div>
+          </div>
+
+          {/* 4 Pillars Grid */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }}>
+            {/* 1. Daily Pacing Adherence */}
+            <div
+              className="p-2.5 rounded-2xl border"
+              style={{ backgroundColor: theme.surfaceSubtle, borderColor: theme.borderHairline }}
+            >
+              <div className="d-flex align-items-center justify-content-between mb-1">
+                <span className="fs-9 fw-semibold text-truncate" style={{ color: theme.textMuted }}>
+                  Daily Pacing
                 </span>
+                <span className="fs-9 fw-bold" style={{ color: theme.textPrimary }}>
+                  {todayAdherence}/30
+                </span>
+              </div>
+              <div className="w-100 rounded-pill overflow-hidden" style={{ height: '5px', backgroundColor: theme.surfaceCard }}>
+                <div
+                  className="h-100 rounded-pill"
+                  style={{ width: `${(todayAdherence / 30) * 100}%`, backgroundColor: theme.statusSuccess }}
+                />
               </div>
             </div>
 
-            {/* 2. Target Savings */}
-            <div className="col-6 col-md-3">
-              <div className="p-2 rounded-3" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
-                <div className="d-flex justify-content-between align-items-center mb-1">
-                  <span className="text-dim fs-9 fw-semibold">Savings Rate</span>
-                  <span className="mono-font fw-bold text-white fs-8">{savingsScore}/25</span>
-                </div>
-                <div className="progress rounded-pill" style={{ height: '4px', background: 'rgba(255,255,255,0.1)' }}>
-                  <div className="progress-bar bg-info rounded-pill" style={{ width: `${(savingsScore / 25) * 100}%` }} />
-                </div>
-                <span className="text-dim fs-9 d-block mt-1" style={{ fontSize: '10px' }}>
-                  {savingsRate.toFixed(1)}% of ₹{formatINR(income)}
+            {/* 2. Target Savings Buffer */}
+            <div
+              className="p-2.5 rounded-2xl border"
+              style={{ backgroundColor: theme.surfaceSubtle, borderColor: theme.borderHairline }}
+            >
+              <div className="d-flex align-items-center justify-content-between mb-1">
+                <span className="fs-9 fw-semibold text-truncate" style={{ color: theme.textMuted }}>
+                  Savings Buffer
                 </span>
+                <span className="fs-9 fw-bold" style={{ color: theme.textPrimary }}>
+                  {savingsScore}/25
+                </span>
+              </div>
+              <div className="w-100 rounded-pill overflow-hidden" style={{ height: '5px', backgroundColor: theme.surfaceCard }}>
+                <div
+                  className="h-100 rounded-pill"
+                  style={{ width: `${(savingsScore / 25) * 100}%`, backgroundColor: '#38BDF8' }}
+                />
               </div>
             </div>
 
-            {/* 3. Debt Burden */}
-            <div className="col-6 col-md-3">
-              <div className="p-2 rounded-3" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
-                <div className="d-flex justify-content-between align-items-center mb-1">
-                  <span className="text-dim fs-9 fw-semibold">EMI Burden</span>
-                  <span className="mono-font fw-bold text-white fs-8">{dtiScore}/25</span>
-                </div>
-                <div className="progress rounded-pill" style={{ height: '4px', background: 'rgba(255,255,255,0.1)' }}>
-                  <div className="progress-bar bg-warning rounded-pill" style={{ width: `${(dtiScore / 25) * 100}%` }} />
-                </div>
-                <span className="text-dim fs-9 d-block mt-1" style={{ fontSize: '10px' }}>
-                  {dtiRatio.toFixed(1)}% DTI ({formatINR(totalEmi)}/mo)
+            {/* 3. Debt & EMI Ratio */}
+            <div
+              className="p-2.5 rounded-2xl border"
+              style={{ backgroundColor: theme.surfaceSubtle, borderColor: theme.borderHairline }}
+            >
+              <div className="d-flex align-items-center justify-content-between mb-1">
+                <span className="fs-9 fw-semibold text-truncate" style={{ color: theme.textMuted }}>
+                  Debt/EMI Health
                 </span>
+                <span className="fs-9 fw-bold" style={{ color: theme.textPrimary }}>
+                  {dtiScore}/25
+                </span>
+              </div>
+              <div className="w-100 rounded-pill overflow-hidden" style={{ height: '5px', backgroundColor: theme.surfaceCard }}>
+                <div
+                  className="h-100 rounded-pill"
+                  style={{ width: `${(dtiScore / 25) * 100}%`, backgroundColor: '#818CF8' }}
+                />
               </div>
             </div>
 
-            {/* 4. Runway Buffer */}
-            <div className="col-6 col-md-3">
-              <div className="p-2 rounded-3" style={{ background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
-                <div className="d-flex justify-content-between align-items-center mb-1">
-                  <span className="text-dim fs-9 fw-semibold">Runway</span>
-                  <span className="mono-font fw-bold text-white fs-8">{runwayScore}/20</span>
-                </div>
-                <div className="progress rounded-pill" style={{ height: '4px', background: 'rgba(255,255,255,0.1)' }}>
-                  <div className="progress-bar bg-emerald rounded-pill" style={{ width: `${(runwayScore / 20) * 100}%` }} />
-                </div>
-                <span className="text-dim fs-9 d-block mt-1" style={{ fontSize: '10px' }}>
-                  {formatINR(Math.round(dailyRunwayBuffer))}/day safe cap
+            {/* 4. Liquid Runway Buffer */}
+            <div
+              className="p-2.5 rounded-2xl border"
+              style={{ backgroundColor: theme.surfaceSubtle, borderColor: theme.borderHairline }}
+            >
+              <div className="d-flex align-items-center justify-content-between mb-1">
+                <span className="fs-9 fw-semibold text-truncate" style={{ color: theme.textMuted }}>
+                  Runway Cover
                 </span>
+                <span className="fs-9 fw-bold" style={{ color: theme.textPrimary }}>
+                  {runwayScore}/20
+                </span>
+              </div>
+              <div className="w-100 rounded-pill overflow-hidden" style={{ height: '5px', backgroundColor: theme.surfaceCard }}>
+                <div
+                  className="h-100 rounded-pill"
+                  style={{ width: `${(runwayScore / 20) * 100}%`, backgroundColor: '#F59E0B' }}
+                />
               </div>
             </div>
           </div>

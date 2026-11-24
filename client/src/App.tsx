@@ -196,6 +196,11 @@ const BankActionModal = lazy(() => import('./components/Bank/BankActionModal').t
 const AuthModal = lazy(() => import('./components/Auth/AuthModal').then(m => ({ default: m.AuthModal })));
 const SubscriptionsModal = lazy(() => import('./components/Subscriptions/SubscriptionsModal').then(m => ({ default: m.SubscriptionsModal })));
 const SplitBillModal = lazy(() => import('./components/Expenses/SplitBillModal').then(m => ({ default: m.SplitBillModal })));
+const FastVoiceLoggerModal = lazy(() => import('./components/FastEntry/FastVoiceLoggerModal').then(m => ({ default: m.FastVoiceLoggerModal })));
+const SavingsGoalsModal = lazy(() => import('./components/Goals/SavingsGoalsModal').then(m => ({ default: m.SavingsGoalsModal })));
+const BillRadarModal = lazy(() => import('./components/Subscriptions/BillRadarModal').then(m => ({ default: m.BillRadarModal })));
+const ReceiptScannerModal = lazy(() => import('./components/Receipts/ReceiptScannerModal').then(m => ({ default: m.ReceiptScannerModal })));
+const InfographicShareModal = lazy(() => import('./components/Share/InfographicShareModal').then(m => ({ default: m.InfographicShareModal })));
 
 // ============================================================================
 // STALE-WHILE-REVALIDATE LOCAL CACHE (Instant 0ms First Paint on returning visits!)
@@ -321,6 +326,11 @@ export const App: React.FC = () => {
   const [isSubscriptionsOpen, setIsSubscriptionsOpen] = useState(false);
   const [isSplitBillOpen, setIsSplitBillOpen] = useState(false);
   const [splitBillAmount, setSplitBillAmount] = useState<number | undefined>(undefined);
+  const [isVoiceLoggerOpen, setIsVoiceLoggerOpen] = useState(false);
+  const [isSavingsGoalsOpen, setIsSavingsGoalsOpen] = useState(false);
+  const [isBillRadarOpen, setIsBillRadarOpen] = useState(false);
+  const [isReceiptScannerOpen, setIsReceiptScannerOpen] = useState(false);
+  const [isInfographicShareOpen, setIsInfographicShareOpen] = useState(false);
   const [isAppLocked, setIsAppLocked] = useState(() => {
     if (typeof window === 'undefined') return false;
     const isEnabled = localStorage.getItem('finTracker_app_lock_enabled') === 'true';
@@ -876,6 +886,7 @@ export const App: React.FC = () => {
                       metrics={data.metrics}
                       bankAccounts={data.bankAccounts || []}
                       recentExpenses={data.recentExpenses || []}
+                      loans={data.loans || []}
                       categoryDistribution={data.categoryDistribution || []}
                       theme={theme}
                       themeMode={resolvedThemeName}
@@ -887,6 +898,11 @@ export const App: React.FC = () => {
                         setEditingExpense(null);
                         setIsQuickAddOpen(true);
                       }}
+                      onOpenVoiceLogger={() => setIsVoiceLoggerOpen(true)}
+                      onOpenSavingsGoals={() => setIsSavingsGoalsOpen(true)}
+                      onOpenBillRadar={() => setIsBillRadarOpen(true)}
+                      onOpenReceiptScanner={() => setIsReceiptScannerOpen(true)}
+                      onOpenInfographicShare={() => setIsInfographicShareOpen(true)}
                       onOpenProfile={() => setIsProfileOpen(true)}
                       onOpenBudgetConfig={() => setIsBudgetConfigOpen(true)}
                       onOpenBankAction={(tab, bankId) => {
@@ -1570,6 +1586,88 @@ export const App: React.FC = () => {
                 expenseDate: exp.expenseDate
               });
             }}
+          />
+        </Suspense>
+      )}
+
+      {/* Feature 1: Fast Voice & Natural Language Logger Modal */}
+      {isVoiceLoggerOpen && (
+        <Suspense fallback={null}>
+          <FastVoiceLoggerModal
+            isOpen={isVoiceLoggerOpen}
+            onClose={() => setIsVoiceLoggerOpen(false)}
+            onSaveExpense={handleQuickAdd}
+            categories={data.categories || []}
+            bankAccounts={data.bankAccounts || []}
+            paymentMethods={data.paymentMethods || []}
+            theme={theme}
+          />
+        </Suspense>
+      )}
+
+      {/* Feature 2: Visual Savings Goals & Round-Up Digital Gullak */}
+      {isSavingsGoalsOpen && (
+        <Suspense fallback={null}>
+          <SavingsGoalsModal
+            isOpen={isSavingsGoalsOpen}
+            onClose={() => setIsSavingsGoalsOpen(false)}
+            expenses={data.allExpenses || data.recentExpenses || []}
+            theme={theme}
+            isPrivacyMode={isPrivacyMode}
+          />
+        </Suspense>
+      )}
+
+      {/* Feature 4: Subscriptions & EMI Auto-Debit Calendar Radar */}
+      {isBillRadarOpen && (
+        <Suspense fallback={null}>
+          <BillRadarModal
+            isOpen={isBillRadarOpen}
+            onClose={() => setIsBillRadarOpen(false)}
+            bankAccounts={data.bankAccounts || []}
+            loans={data.loans || []}
+            onLogExpense={async (exp) => {
+              return await handleQuickAdd({
+                amount: exp.amount,
+                description: exp.description,
+                categoryId: exp.categoryId,
+                paymentMethodId: 1,
+                bankAccountId: exp.bankAccountId,
+                expenseDate: exp.expenseDate
+              });
+            }}
+            theme={theme}
+            isPrivacyMode={isPrivacyMode}
+          />
+        </Suspense>
+      )}
+
+      {/* Feature 5: Smart Receipt / Bill Photo OCR Scanner */}
+      {isReceiptScannerOpen && (
+        <Suspense fallback={null}>
+          <ReceiptScannerModal
+            isOpen={isReceiptScannerOpen}
+            onClose={() => setIsReceiptScannerOpen(false)}
+            onSaveExpense={handleQuickAdd}
+            categories={data.categories || []}
+            bankAccounts={data.bankAccounts || []}
+            paymentMethods={data.paymentMethods || []}
+            theme={theme}
+          />
+        </Suspense>
+      )}
+
+      {/* Feature 6: 1-Tap Story Infographic Generator */}
+      {isInfographicShareOpen && (
+        <Suspense fallback={null}>
+          <InfographicShareModal
+            isOpen={isInfographicShareOpen}
+            onClose={() => setIsInfographicShareOpen(false)}
+            user={data.user}
+            metrics={data.metrics}
+            branding={branding}
+            theme={theme}
+            isPrivacyMode={isPrivacyMode}
           />
         </Suspense>
       )}

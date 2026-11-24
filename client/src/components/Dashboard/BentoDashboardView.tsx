@@ -23,18 +23,25 @@ import {
   Users,
   FileText,
   ShieldCheck,
-  Check
+  Check,
+  Mic,
+  Camera,
+  PiggyBank,
+  Repeat,
+  Share2
 } from 'lucide-react';
-import { formatINR, formatDateIndian, User, TargetMetrics, BankAccount, Expense } from '@expense-tracker/shared';
+import { formatINR, formatDateIndian, User, TargetMetrics, BankAccount, Expense, Loan } from '@expense-tracker/shared';
 import { SemanticTheme } from '../../theme/tokens';
 import { haptics } from '../../utils/haptics';
 import { AppBrandingConfig } from '../../services/brandingService';
+import { FinancialHealthScoreCard } from './FinancialHealthScoreCard';
 
 interface Props {
   user: User;
   metrics: TargetMetrics;
   bankAccounts: BankAccount[];
   recentExpenses: Expense[];
+  loans?: Loan[];
   categoryDistribution?: any[];
   theme: SemanticTheme;
   themeMode: 'light' | 'dark' | 'system';
@@ -43,6 +50,11 @@ interface Props {
   onTogglePrivacyMode?: () => void;
   onToggleTheme: () => void;
   onOpenQuickAdd: () => void;
+  onOpenVoiceLogger: () => void;
+  onOpenSavingsGoals: () => void;
+  onOpenBillRadar: () => void;
+  onOpenReceiptScanner: () => void;
+  onOpenInfographicShare: () => void;
   onOpenProfile: () => void;
   onOpenBudgetConfig: () => void;
   onOpenBankAction: (tab?: 'transfer' | 'credit' | 'reconcile' | 'history' | 'add', bankId?: number) => void;
@@ -147,6 +159,7 @@ export const BentoDashboardView: React.FC<Props> = ({
   metrics,
   bankAccounts,
   recentExpenses,
+  loans = [],
   categoryDistribution = [],
   theme,
   themeMode,
@@ -155,6 +168,11 @@ export const BentoDashboardView: React.FC<Props> = ({
   onTogglePrivacyMode,
   onToggleTheme,
   onOpenQuickAdd,
+  onOpenVoiceLogger,
+  onOpenSavingsGoals,
+  onOpenBillRadar,
+  onOpenReceiptScanner,
+  onOpenInfographicShare,
   onOpenProfile,
   onOpenBudgetConfig,
   onOpenBankAction,
@@ -282,6 +300,24 @@ export const BentoDashboardView: React.FC<Props> = ({
         </div>
 
         <div className="d-flex align-items-center gap-2 flex-shrink-0">
+          {/* Share Story Infographic Button */}
+          <button
+            type="button"
+            onClick={() => {
+              haptics.light();
+              onOpenInfographicShare();
+            }}
+            className="w-9 h-9 rounded-full d-flex align-items-center justify-content-center border cursor-pointer transition active:scale-90"
+            style={{
+              backgroundColor: theme.surfaceCard,
+              borderColor: theme.borderHairline,
+              color: theme.statusSuccess,
+            }}
+            title="Share 1-Tap Story Infographic"
+          >
+            <Share2 size={15} />
+          </button>
+
           {/* Privacy Mode Eye Toggle */}
           <button
             type="button"
@@ -368,7 +404,7 @@ export const BentoDashboardView: React.FC<Props> = ({
         style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-          gap: '10px',
+          gap: '8px',
           width: '100%',
         }}
       >
@@ -386,15 +422,63 @@ export const BentoDashboardView: React.FC<Props> = ({
             },
           },
           {
-            label: '⇄ Transfer',
-            sub: 'Account',
-            icon: Send,
+            label: '🎙️ Voice AI',
+            sub: '1-Sec Log',
+            icon: Mic,
+            color: '#6366F1',
+            bg: 'linear-gradient(135deg, rgba(99, 102, 241, 0.14) 0%, rgba(79, 70, 229, 0.06) 100%)',
+            border: 'rgba(99, 102, 241, 0.35)',
+            action: () => {
+              haptics.medium();
+              onOpenVoiceLogger();
+            },
+          },
+          {
+            label: '🧾 Scan Bill',
+            sub: 'Camera OCR',
+            icon: Camera,
             color: '#3B82F6',
             bg: 'linear-gradient(135deg, rgba(59, 130, 246, 0.14) 0%, rgba(29, 78, 216, 0.06) 100%)',
             border: 'rgba(59, 130, 246, 0.35)',
             action: () => {
               haptics.light();
+              onOpenReceiptScanner();
+            },
+          },
+          {
+            label: '⇄ Transfer',
+            sub: 'Bank to Bank',
+            icon: Send,
+            color: '#06B6D4',
+            bg: 'linear-gradient(135deg, rgba(6, 182, 212, 0.14) 0%, rgba(8, 145, 178, 0.06) 100%)',
+            border: 'rgba(6, 182, 212, 0.35)',
+            action: () => {
+              haptics.light();
               onOpenBankAction('transfer');
+            },
+          },
+          {
+            label: '🎯 Goals',
+            sub: 'Gullak Pot',
+            icon: PiggyBank,
+            color: '#F59E0B',
+            bg: 'linear-gradient(135deg, rgba(245, 158, 11, 0.14) 0%, rgba(217, 119, 6, 0.06) 100%)',
+            border: 'rgba(245, 158, 11, 0.35)',
+            action: () => {
+              haptics.light();
+              onOpenSavingsGoals();
+            },
+          },
+          {
+            label: '📅 Radar',
+            sub: 'Due Bills',
+            icon: Repeat,
+            color: '#EC4899',
+            bg: 'linear-gradient(135deg, rgba(236, 72, 153, 0.14) 0%, rgba(190, 24, 93, 0.06) 100%)',
+            border: 'rgba(236, 72, 153, 0.35)',
+            action: () => {
+              haptics.light();
+              onOpenBillRadar();
             },
           },
           {
@@ -413,9 +497,9 @@ export const BentoDashboardView: React.FC<Props> = ({
             label: '📄 Ledger',
             sub: 'History',
             icon: FileText,
-            color: '#F59E0B',
-            bg: 'linear-gradient(135deg, rgba(245, 158, 11, 0.14) 0%, rgba(217, 119, 6, 0.06) 100%)',
-            border: 'rgba(245, 158, 11, 0.35)',
+            color: '#64748B',
+            bg: 'linear-gradient(135deg, rgba(100, 116, 139, 0.14) 0%, rgba(71, 85, 105, 0.06) 100%)',
+            border: 'rgba(100, 116, 139, 0.35)',
             action: () => {
               haptics.light();
               onNavigateToLedger();
@@ -432,29 +516,29 @@ export const BentoDashboardView: React.FC<Props> = ({
               style={{
                 background: act.bg,
                 borderColor: act.border,
-                borderRadius: '18px',
-                padding: '12px 6px',
+                borderRadius: '16px',
+                padding: '10px 4px',
                 boxShadow: theme.cardShadow,
               }}
             >
               <div
-                className="w-10 h-10 rounded-2xl d-flex align-items-center justify-content-center mb-1.5 shadow-sm"
+                className="w-8 h-8 rounded-xl d-flex align-items-center justify-content-center mb-1 shadow-sm"
                 style={{
                   backgroundColor: `${act.color}22`,
                   color: act.color,
                   border: `1px solid ${act.color}44`,
                 }}
               >
-                <Icon size={18} strokeWidth={2.4} />
+                <Icon size={16} strokeWidth={2.4} />
               </div>
               <span
-                className="text-xs font-bold leading-tight truncate w-100 px-1"
+                className="text-[11px] font-bold leading-tight truncate w-100 px-0.5"
                 style={{ color: theme.textPrimary }}
               >
                 {act.label}
               </span>
               <span
-                className="text-[10px] leading-tight truncate w-100 px-1 mt-0.5"
+                className="text-[9px] leading-tight truncate w-100 px-0.5 mt-0.5"
                 style={{ color: theme.textMuted }}
               >
                 {act.sub}
@@ -570,6 +654,15 @@ export const BentoDashboardView: React.FC<Props> = ({
           </span>
         </div>
       </div>
+
+      {/* 2.5 FINANCIAL HEALTH SCORE & MONTH-END RUNWAY CARD (Feature #3) */}
+      <FinancialHealthScoreCard
+        metrics={metrics}
+        loans={loans}
+        bankAccounts={bankAccounts}
+        theme={theme}
+        isPrivacyMode={isPrivacyMode}
+      />
 
       {/* 3. 2-COLUMN METRIC CARDS (Sprint Goal + Total Net Liquid) */}
       <div
