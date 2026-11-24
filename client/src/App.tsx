@@ -347,7 +347,7 @@ export const App: React.FC = () => {
     const handleScroll = () => {
       const elScroll = scrollContainerRef.current ? scrollContainerRef.current.scrollTop : 0;
       const winScroll = window.scrollY || document.documentElement.scrollTop || 0;
-      setShowScrollTop(elScroll > 240 || winScroll > 240);
+      setShowScrollTop(elScroll > 160 || winScroll > 160);
     };
 
     const container = scrollContainerRef.current;
@@ -1130,22 +1130,15 @@ export const App: React.FC = () => {
                   <button
                     type="button"
                     onClick={handleScrollToTop}
-                    className="position-absolute d-flex align-items-center justify-content-center border-0 cursor-pointer transition animate-scaleUp active:scale-90"
+                    className="app-scroll-to-top-btn border-0 animate-scaleUp"
                     style={{
-                      bottom: '78px',
-                      right: '16px',
-                      width: '44px',
-                      height: '44px',
-                      borderRadius: '50%',
                       backgroundColor: theme.accentPrimary,
                       color: theme.accentText || '#FFFFFF',
-                      boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
-                      zIndex: 1040,
                     }}
                     title="Move to Top"
                     aria-label="Move to Top"
                   >
-                    <ChevronUp size={22} />
+                    <ChevronUp size={18} strokeWidth={2.5} />
                   </button>
                 )}
 
