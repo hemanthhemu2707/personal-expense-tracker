@@ -35,8 +35,10 @@ export interface StoredPushSubscription {
   userAgent?: string;
 }
 
-// In-memory + JSON file backup store for subscriptions
-const STORAGE_FILE = path.resolve(__dirname, '../../data/push_subscriptions.json');
+// In-memory + JSON file backup store for subscriptions (/tmp on Vercel serverless)
+const STORAGE_FILE = process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME
+  ? path.resolve('/tmp', 'push_subscriptions.json')
+  : path.resolve(__dirname, '../../data/push_subscriptions.json');
 let subscriptionsMemory: StoredPushSubscription[] = [];
 
 // Load persisted subscriptions from disk on startup

@@ -20,5 +20,8 @@
   "devDependencies": {
     "@vercel/node": "^30.0.0",
     "concurrently": "^8.2.2"
+  },
+  "dependencies": {
+    "web-push": "^4.0.0"
   }
 }

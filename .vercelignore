@@ -1,0 +1,9 @@
+node_modules
+client/node_modules
+server/node_modules
+shared/node_modules
+mobile
+.git
+.vscode
+scratch
+*.log
