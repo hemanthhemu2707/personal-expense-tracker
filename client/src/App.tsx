@@ -793,8 +793,14 @@ export const App: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Scrollable Screen Content (With ample pb-32 bottom dock clearance) */}
-                <div className="flex-grow-1 overflow-y-auto px-3.5 pt-2 pb-32 no-scrollbar app-scroll-content">
+                {/* Scrollable Screen Content (With ample pb-32 bottom dock clearance and 16px lateral padding) */}
+                <div
+                  className="flex-grow-1 overflow-y-auto no-scrollbar app-scroll-content"
+                  style={{
+                    padding: '14px 16px 120px 16px',
+                    width: '100%',
+                  }}
+                >
                   {/* TAB 1: BENTO DASHBOARD VIEW */}
                   {activeTab === 'dashboard' && (
                     <BentoDashboardView

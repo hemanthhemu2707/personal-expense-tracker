@@ -129,7 +129,15 @@ export const BentoDashboardView: React.FC<Props> = ({
   const [scrubIndex, setScrubIndex] = useState(3);
 
   return (
-    <div className="space-y-3.5 pb-28">
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '16px',
+        paddingBottom: '120px',
+        width: '100%',
+      }}
+    >
       {/* Dynamic Toast Feedback */}
       {toastMessage && (
         <div
@@ -147,7 +155,7 @@ export const BentoDashboardView: React.FC<Props> = ({
       )}
 
       {/* Header Row: Greeting & Zero-Runtime Theme Toggle */}
-      <div className="flex items-center justify-between pt-1">
+      <div className="d-flex align-items-center justify-content-between pt-1">
         <div>
           <p className="text-xs font-medium mb-0" style={{ color: theme.textSecondary }}>
             Welcome back,
@@ -157,7 +165,7 @@ export const BentoDashboardView: React.FC<Props> = ({
           </h2>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="d-flex align-items-center gap-2">
           {/* Refresh / Sync Button */}
           <button
             type="button"
@@ -165,7 +173,7 @@ export const BentoDashboardView: React.FC<Props> = ({
               haptics.light();
               onRefresh();
             }}
-            className="w-9 h-9 rounded-full flex items-center justify-center border cursor-pointer transition active:scale-90"
+            className="w-9 h-9 rounded-full d-flex align-items-center justify-content-center border cursor-pointer transition active:scale-90"
             style={{
               backgroundColor: theme.surfaceCard,
               borderColor: theme.borderHairline,
@@ -183,7 +191,7 @@ export const BentoDashboardView: React.FC<Props> = ({
               haptics.light();
               onToggleTheme();
             }}
-            className="w-9 h-9 rounded-full flex items-center justify-center border cursor-pointer transition active:scale-90"
+            className="w-9 h-9 rounded-full d-flex align-items-center justify-content-center border cursor-pointer transition active:scale-90"
             style={{
               backgroundColor: theme.surfaceCard,
               borderColor: theme.borderHairline,
@@ -204,7 +212,7 @@ export const BentoDashboardView: React.FC<Props> = ({
               haptics.light();
               onOpenProfile();
             }}
-            className="relative w-9 h-9 rounded-full flex items-center justify-center border cursor-pointer transition active:scale-90"
+            className="relative w-9 h-9 rounded-full d-flex align-items-center justify-content-center border cursor-pointer transition active:scale-90"
             style={{
               backgroundColor: theme.surfaceCard,
               borderColor: theme.borderHairline,
@@ -223,7 +231,7 @@ export const BentoDashboardView: React.FC<Props> = ({
 
       {/* 1. DAILY SPENT VS TARGET HERO BENTO CARD (Feature #5) */}
       <div
-        className="p-4 rounded-3xl border transition-all active:scale-[0.99] cursor-pointer"
+        className="rounded-3xl border transition-all active:scale-[0.99] cursor-pointer"
         onClick={() => {
           haptics.light();
           onOpenBudgetConfig();
@@ -232,12 +240,16 @@ export const BentoDashboardView: React.FC<Props> = ({
           backgroundColor: theme.surfaceCard,
           borderColor: theme.borderHairline,
           boxShadow: theme.cardShadow,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '12px',
+          padding: '18px 16px',
         }}
       >
-        <div className="flex items-center justify-between mb-2.5">
-          <div className="flex items-center gap-1.5">
+        <div className="d-flex align-items-center justify-content-between">
+          <div className="d-flex align-items-center gap-2">
             <div
-              className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0"
+              className="w-7 h-7 rounded-xl d-flex align-items-center justify-content-center shrink-0"
               style={{
                 backgroundColor: `${vibe.color}20`,
                 color: vibe.color,
@@ -249,20 +261,23 @@ export const BentoDashboardView: React.FC<Props> = ({
               <span className="text-xs font-bold" style={{ color: theme.textPrimary }}>
                 Daily Spent vs Target
               </span>
-              <span className="text-[10px] ml-1.5 px-2 py-0.5 rounded-full font-semibold" style={{ backgroundColor: `${vibe.color}15`, color: vibe.color }}>
+              <span
+                className="text-[10px] ml-2 px-2 py-0.5 rounded-full font-semibold"
+                style={{ backgroundColor: `${vibe.color}15`, color: vibe.color }}
+              >
                 {vibe.badge}
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-1 text-[11px] font-semibold text-amber-400">
+          <div className="d-flex align-items-center gap-1 text-[11px] font-semibold text-amber-400">
             <Flame size={14} className="fill-amber-400" />
             <span>7d Streak</span>
           </div>
         </div>
 
         {/* Amount & Percentage Hero Grid */}
-        <div className="flex items-baseline justify-between mt-2 mb-2">
+        <div className="d-flex align-items-baseline justify-content-between my-0.5">
           <div>
             <div
               className="text-2xl font-bold tracking-tight"
@@ -293,8 +308,8 @@ export const BentoDashboardView: React.FC<Props> = ({
 
         {/* Dynamic Multi-Color Progress Bar */}
         <div
-          className="w-full h-2.5 rounded-full overflow-hidden mb-2.5"
-          style={{ backgroundColor: theme.surfaceSubtle }}
+          className="w-full rounded-full overflow-hidden"
+          style={{ height: '8px', backgroundColor: theme.surfaceSubtle }}
         >
           <div
             className="h-full rounded-full transition-all duration-500 ease-out"
@@ -307,10 +322,11 @@ export const BentoDashboardView: React.FC<Props> = ({
 
         {/* Motivational Banner */}
         <div
-          className="p-2.5 rounded-2xl flex items-center gap-2"
+          className="rounded-2xl d-flex align-items-center gap-2"
           style={{
             backgroundColor: theme.surfaceSubtle,
             border: `1px solid ${theme.borderHairline}`,
+            padding: '10px 12px',
           }}
         >
           <Sparkles size={14} className="shrink-0 text-amber-400" />
@@ -321,29 +337,40 @@ export const BentoDashboardView: React.FC<Props> = ({
       </div>
 
       {/* 2. 2-COLUMN METRIC CARDS (Sprint Goal + Total Net Liquid) */}
-      <div className="grid grid-cols-2 gap-3">
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+          gap: '12px',
+          width: '100%',
+        }}
+      >
         {/* Card 1: Sprint Goal / Monthly Runway */}
         <div
           onClick={() => {
             haptics.light();
             onOpenBudgetConfig();
           }}
-          className="p-3.5 rounded-2xl cursor-pointer select-none border transition-all active:scale-[0.98]"
+          className="rounded-2xl cursor-pointer select-none border transition-all active:scale-[0.98]"
           style={{
             backgroundColor: theme.surfaceCard,
             borderColor: theme.borderHairline,
             boxShadow: theme.cardShadow,
+            padding: '14px 16px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
           }}
         >
-          <div className="flex items-center justify-between mb-2">
+          <div className="d-flex align-items-center justify-content-between mb-2">
             <span className="text-xs font-medium" style={{ color: theme.textSecondary }}>
               Sprint Goal
             </span>
             <ChevronRight size={14} style={{ color: theme.textMuted }} />
           </div>
 
-          <div className="flex items-center gap-2.5">
-            <div className="relative w-11 h-11 flex items-center justify-center shrink-0">
+          <div className="d-flex align-items-center gap-2.5">
+            <div className="relative w-11 h-11 d-flex align-items-center justify-content-center shrink-0">
               <svg className="w-11 h-11 -rotate-90" viewBox="0 0 36 36">
                 <circle
                   cx="18"
@@ -365,7 +392,7 @@ export const BentoDashboardView: React.FC<Props> = ({
                 />
               </svg>
               <span
-                className="absolute text-[10px] font-bold"
+                className="position-absolute text-[10px] font-bold"
                 style={{ fontVariantNumeric: 'tabular-nums', color: theme.textPrimary }}
               >
                 {budgetProgress}%
@@ -392,14 +419,18 @@ export const BentoDashboardView: React.FC<Props> = ({
             haptics.light();
             onOpenBankAction('history');
           }}
-          className="p-3.5 rounded-2xl cursor-pointer select-none border transition-all active:scale-[0.98]"
+          className="rounded-2xl cursor-pointer select-none border transition-all active:scale-[0.98]"
           style={{
             backgroundColor: theme.surfaceCard,
             borderColor: theme.borderHairline,
             boxShadow: theme.cardShadow,
+            padding: '14px 16px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
           }}
         >
-          <div className="flex items-center justify-between mb-2">
+          <div className="d-flex align-items-center justify-content-between mb-2">
             <span className="text-xs font-medium" style={{ color: theme.textSecondary }}>
               Net Balance
             </span>
@@ -413,9 +444,9 @@ export const BentoDashboardView: React.FC<Props> = ({
             {formatINR(totalLiquid)}
           </div>
 
-          <div className="text-[11px] mt-1 flex items-center gap-1" style={{ color: theme.textMuted }}>
+          <div className="text-[11px] mt-1 d-flex align-items-center gap-1" style={{ color: theme.textMuted }}>
             <span
-              className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
+              className="d-inline-block w-1.5 h-1.5 rounded-full shrink-0"
               style={{ backgroundColor: theme.statusSuccess }}
             />
             <span className="truncate">{(bankAccounts || []).length} Liquid Accounts</span>
@@ -425,17 +456,21 @@ export const BentoDashboardView: React.FC<Props> = ({
 
       {/* 3. BANK-WISE DETAILS & FLUID AMOUNT BIFURCATION (Feature #6) */}
       <div
-        className="p-4 rounded-3xl border transition-all"
+        className="rounded-3xl border transition-all"
         style={{
           backgroundColor: theme.surfaceCard,
           borderColor: theme.borderHairline,
           boxShadow: theme.cardShadow,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '14px',
+          padding: '18px 16px',
         }}
       >
-        <div className="flex items-center justify-between mb-3">
-          <div className="flex items-center gap-2">
+        <div className="d-flex align-items-center justify-content-between">
+          <div className="d-flex align-items-center gap-2">
             <div
-              className="w-7 h-7 rounded-xl flex items-center justify-center text-white"
+              className="w-7 h-7 rounded-xl d-flex align-items-center justify-content-center text-white"
               style={{ background: 'linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)' }}
             >
               <Landmark size={14} />
@@ -466,8 +501,8 @@ export const BentoDashboardView: React.FC<Props> = ({
           </button>
         </div>
 
-        {/* Bank Cards Horizontal / Stacked Deck */}
-        <div className="space-y-2">
+        {/* Bank Cards Deck */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: '100%' }}>
           {bankAccounts && bankAccounts.length > 0 ? (
             bankAccounts.map((bank) => {
               const balance = Number(bank.currentBalance || 0);
@@ -475,16 +510,17 @@ export const BentoDashboardView: React.FC<Props> = ({
               return (
                 <div
                   key={bank.id}
-                  className="p-3 rounded-2xl border transition-all"
+                  className="rounded-2xl border transition-all"
                   style={{
                     backgroundColor: theme.surfaceSubtle,
                     borderColor: theme.borderHairline,
+                    padding: '12px 14px',
                   }}
                 >
-                  <div className="flex items-center justify-between mb-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="d-flex align-items-center justify-content-between mb-2">
+                    <div className="d-flex align-items-center gap-2.5 min-w-0">
                       <div
-                        className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+                        className="w-8 h-8 rounded-xl d-flex align-items-center justify-content-center shrink-0"
                         style={{
                           backgroundColor: `${theme.accentPrimary}18`,
                           color: theme.accentPrimary,
@@ -516,7 +552,7 @@ export const BentoDashboardView: React.FC<Props> = ({
                   </div>
 
                   {/* 1-Tap Quick Action Bar for This Bank */}
-                  <div className="flex items-center gap-1.5 pt-1.5 border-t" style={{ borderColor: theme.borderHairline }}>
+                  <div className="d-flex align-items-center gap-2 pt-1.5 border-t" style={{ borderColor: theme.borderHairline }}>
                     <button
                       type="button"
                       onClick={() => {
@@ -568,17 +604,21 @@ export const BentoDashboardView: React.FC<Props> = ({
       {/* 4. DETAILS TRACKING: CATEGORY OUTFLOW PACING (Feature #7) */}
       {categoryDistribution && categoryDistribution.length > 0 && (
         <div
-          className="p-4 rounded-3xl border transition-all"
+          className="rounded-3xl border transition-all"
           style={{
             backgroundColor: theme.surfaceCard,
             borderColor: theme.borderHairline,
             boxShadow: theme.cardShadow,
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '14px',
+            padding: '18px 16px',
           }}
         >
-          <div className="flex items-center justify-between mb-3">
-            <div className="flex items-center gap-2">
+          <div className="d-flex align-items-center justify-content-between">
+            <div className="d-flex align-items-center gap-2">
               <div
-                className="w-7 h-7 rounded-xl flex items-center justify-center text-white"
+                className="w-7 h-7 rounded-xl d-flex align-items-center justify-content-center text-white"
                 style={{ background: 'linear-gradient(135deg, #EC4899 0%, #BE185D 100%)' }}
               >
                 <SlidersHorizontal size={14} />
@@ -599,7 +639,7 @@ export const BentoDashboardView: React.FC<Props> = ({
                 haptics.light();
                 onNavigateToLedger();
               }}
-              className="text-[11px] font-semibold flex items-center gap-1 border-0 bg-transparent cursor-pointer p-0"
+              className="text-[11px] font-semibold d-flex align-items-center gap-1 border-0 bg-transparent cursor-pointer p-0"
               style={{ color: theme.accentPrimary }}
             >
               <span>Ledger</span>
@@ -608,15 +648,15 @@ export const BentoDashboardView: React.FC<Props> = ({
           </div>
 
           {/* Category Distribution Rows */}
-          <div className="space-y-2.5">
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '100%' }}>
             {categoryDistribution.slice(0, 4).map((cat: any) => {
               const catAmount = Number(cat.totalAmount || cat.amount || 0);
               const catPct = Number(cat.percentage || 0);
               const catColor = cat.color || theme.accentPrimary;
 
               return (
-                <div key={cat.categoryId || cat.name} className="space-y-1">
-                  <div className="flex items-center justify-between text-xs">
+                <div key={cat.categoryId || cat.name} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                  <div className="d-flex align-items-center justify-content-between text-xs">
                     <span className="font-semibold truncate" style={{ color: theme.textPrimary }}>
                       {cat.categoryName || cat.name}
                     </span>
@@ -630,7 +670,7 @@ export const BentoDashboardView: React.FC<Props> = ({
                     </div>
                   </div>
 
-                  <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: theme.surfaceSubtle }}>
+                  <div className="w-full rounded-full overflow-hidden" style={{ height: '6px', backgroundColor: theme.surfaceSubtle }}>
                     <div
                       className="h-full rounded-full transition-all duration-300"
                       style={{
@@ -648,14 +688,18 @@ export const BentoDashboardView: React.FC<Props> = ({
 
       {/* 5. INTERACTIVE ACTIVITY VELOCITY CHART */}
       <div
-        className="p-4 rounded-3xl border transition-all"
+        className="rounded-3xl border transition-all"
         style={{
           backgroundColor: theme.surfaceCard,
           borderColor: theme.borderHairline,
           boxShadow: theme.cardShadow,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '12px',
+          padding: '18px 16px',
         }}
       >
-        <div className="flex items-center justify-between mb-3">
+        <div className="d-flex align-items-center justify-content-between">
           <div>
             <span className="text-xs font-medium" style={{ color: theme.textSecondary }}>
               Activity Velocity
@@ -671,7 +715,7 @@ export const BentoDashboardView: React.FC<Props> = ({
             </div>
           </div>
           <span
-            className="px-2 py-0.5 rounded-full text-[10px] font-semibold"
+            className="px-2.5 py-1 rounded-full text-[10px] font-semibold"
             style={{
               backgroundColor: theme.accentSoft,
               color: theme.accentPrimary,
@@ -682,7 +726,7 @@ export const BentoDashboardView: React.FC<Props> = ({
         </div>
 
         {/* SVG Area Curve with Interactive Scrub Nodes */}
-        <div className="relative h-24 w-full">
+        <div className="relative w-full" style={{ height: '96px' }}>
           <svg className="w-full h-full overflow-visible" viewBox="0 0 300 85">
             <defs>
               <linearGradient id="chartGrad" x1="0" y1="0" x2="0" y2="1">
@@ -740,7 +784,7 @@ export const BentoDashboardView: React.FC<Props> = ({
           </svg>
         </div>
 
-        <div className="flex justify-between text-[10px] mt-1 px-1" style={{ color: theme.textMuted }}>
+        <div className="d-flex justify-content-between text-[10px] mt-1 px-1" style={{ color: theme.textMuted }}>
           {chartPoints.map((pt, idx) => (
             <span
               key={pt.time}
@@ -761,7 +805,14 @@ export const BentoDashboardView: React.FC<Props> = ({
       </div>
 
       {/* 6. QUICK ACTION ROW */}
-      <div className="grid grid-cols-4 gap-2.5">
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+          gap: '10px',
+          width: '100%',
+        }}
+      >
         {[
           {
             label: 'Send',
@@ -806,14 +857,15 @@ export const BentoDashboardView: React.FC<Props> = ({
               key={action.label}
               type="button"
               onClick={action.action}
-              className="flex flex-col items-center gap-1.5 py-2.5 rounded-2xl border cursor-pointer transition active:scale-90"
+              className="d-flex flex-column align-items-center gap-1.5 rounded-2xl border cursor-pointer transition active:scale-90"
               style={{
                 backgroundColor: theme.surfaceCard,
                 borderColor: theme.borderHairline,
+                padding: '12px 6px',
               }}
             >
               <div
-                className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0"
+                className="w-9 h-9 rounded-xl d-flex align-items-center justify-content-center shrink-0"
                 style={{ backgroundColor: `${action.color}18`, color: action.color }}
               >
                 <Icon size={16} />
@@ -827,8 +879,8 @@ export const BentoDashboardView: React.FC<Props> = ({
       </div>
 
       {/* 7. RECENT TRANSACTIONS ACTIVITY FEED */}
-      <div className="space-y-2">
-        <div className="flex items-center justify-between px-0.5">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: '100%' }}>
+        <div className="d-flex align-items-center justify-content-between px-1">
           <span className="text-xs font-semibold" style={{ color: theme.textSecondary }}>
             Recent Activities
           </span>
@@ -845,7 +897,7 @@ export const BentoDashboardView: React.FC<Props> = ({
           </button>
         </div>
 
-        <div className="space-y-2">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: '100%' }}>
           {recentExpenses && recentExpenses.length > 0 ? (
             recentExpenses.slice(0, 6).map((item) => {
               const avatarText = item.categoryIcon || (item.categoryName ? item.categoryName.slice(0, 2).toUpperCase() : 'EX');
@@ -856,15 +908,16 @@ export const BentoDashboardView: React.FC<Props> = ({
                     haptics.light();
                     onEditExpense(item);
                   }}
-                  className="p-3 rounded-2xl flex items-center justify-between border cursor-pointer transition active:scale-[0.98]"
+                  className="rounded-2xl d-flex align-items-center justify-content-between border cursor-pointer transition active:scale-[0.98]"
                   style={{
                     backgroundColor: theme.surfaceCard,
                     borderColor: theme.borderHairline,
+                    padding: '12px 14px',
                   }}
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="d-flex align-items-center gap-3 min-w-0">
                     <div
-                      className="w-9 h-9 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
+                      className="w-9 h-9 rounded-full d-flex align-items-center justify-content-center text-xs font-bold shrink-0"
                       style={{
                         backgroundColor: theme.accentSoft,
                         color: theme.accentPrimary,

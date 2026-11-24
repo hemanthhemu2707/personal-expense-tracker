@@ -1248,7 +1248,9 @@ body {
 .gap-2 { gap: 8px !important; }
 .gap-2\.5 { gap: 10px !important; }
 .gap-3 { gap: 12px !important; }
+.gap-3\.5 { gap: 14px !important; }
 .gap-4 { gap: 16px !important; }
+.gap-5 { gap: 20px !important; }
 
 .w-full { width: 100% !important; }
 .w-auto { width: auto !important; }
@@ -1334,8 +1336,11 @@ body {
 .space-y-1\.5 > :not([hidden]) ~ :not([hidden]) { margin-top: 6px !important; }
 .space-y-2 > :not([hidden]) ~ :not([hidden]) { margin-top: 8px !important; }
 .space-y-2\.5 > :not([hidden]) ~ :not([hidden]) { margin-top: 10px !important; }
+.space-y-3 { margin-top: 12px !important; }
 .space-y-3 > :not([hidden]) ~ :not([hidden]) { margin-top: 12px !important; }
+.space-y-3\.5 > :not([hidden]) ~ :not([hidden]) { margin-top: 14px !important; }
 .space-y-4 > :not([hidden]) ~ :not([hidden]) { margin-top: 16px !important; }
+.space-y-5 > :not([hidden]) ~ :not([hidden]) { margin-top: 20px !important; }
 
 .mb-0 { margin-bottom: 0 !important; }
 .mb-0\.5 { margin-bottom: 2px !important; }
