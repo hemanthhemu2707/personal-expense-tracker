@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import { formatINR, BankAccount, ExpenseCategory } from '@expense-tracker/shared';
-import { X, Users, QrCode, Share2, Check, ArrowRight, Sparkles, Copy } from 'lucide-react';
+import { X, Users, QrCode, Share2, Check, Copy, ArrowRight, Sparkles, Plus, Minus, RotateCcw } from 'lucide-react';
 import QRCode from 'qrcode';
 import { haptics } from '../../utils/haptics';
 import confetti from 'canvas-confetti';
@@ -22,10 +22,11 @@ export const SplitBillModal: React.FC<Props> = ({
   onLogExpense,
   initialAmount
 }) => {
-  const [totalAmount, setTotalAmount] = useState(initialAmount ? initialAmount.toString() : '');
-  const [description, setDescription] = useState('Dinner / Food Split');
-  const [personCount, setPersonCount] = useState('3');
-  const [upiId, setUpiId] = useState(() => localStorage.getItem('finTracker_my_upi') || 'hemanth@okhdfcbank');
+  const [mode, setMode] = useState<'direct' | 'split'>('direct');
+  const [totalAmount, setTotalAmount] = useState<string>(initialAmount ? initialAmount.toString() : '500');
+  const [description, setDescription] = useState('Payment / Reimbursement');
+  const [personCount, setPersonCount] = useState<number>(3);
+  const [upiId, setUpiId] = useState<string>(() => localStorage.getItem('finTracker_my_upi') || 'hemanth@okhdfcbank');
   const [qrDataUrl, setQrDataUrl] = useState<string>('');
   const [selectedBankId, setSelectedBankId] = useState<number | undefined>(bankAccounts[0]?.id);
   const [selectedCategoryId, setSelectedCategoryId] = useState<number>(categories[0]?.id || 1);
@@ -42,33 +43,51 @@ export const SplitBillModal: React.FC<Props> = ({
     }
   }, [initialAmount]);
 
-  const numTotal = parseFloat(totalAmount) || 0;
-  const numPersons = Math.max(1, parseInt(personCount) || 1);
-  const splitAmount = numTotal > 0 ? Math.round((numTotal / numPersons) * 100) / 100 : 0;
+  const numAmount = parseFloat(totalAmount) || 0;
+  const targetAmount = mode === 'direct' ? numAmount : (numAmount > 0 ? Math.round((numAmount / personCount) * 100) / 100 : 0);
 
   // Generate UPI URI & QR Code
   useEffect(() => {
-    if (splitAmount > 0 && upiId.trim()) {
-      const upiUri = `upi://pay?pa=${encodeURIComponent(upiId.trim())}&pn=${encodeURIComponent('Hemanth')}&am=${splitAmount.toFixed(2)}&cu=INR&tn=${encodeURIComponent(description.slice(0, 25))}`;
-      QRCode.toDataURL(upiUri, { width: 180, margin: 1, color: { dark: '#000000', light: '#ffffff' } })
+    if (targetAmount > 0 && upiId.trim()) {
+      const upiUri = `upi://pay?pa=${encodeURIComponent(upiId.trim())}&pn=${encodeURIComponent('Hemanth')}&am=${targetAmount.toFixed(2)}&cu=INR&tn=${encodeURIComponent(description.slice(0, 25))}`;
+      QRCode.toDataURL(upiUri, {
+        width: 200,
+        margin: 1,
+        color: { dark: '#0F172A', light: '#FFFFFF' }
+      })
         .then(url => setQrDataUrl(url))
         .catch(() => setQrDataUrl(''));
     } else {
       setQrDataUrl('');
     }
-  }, [splitAmount, upiId, description]);
+  }, [targetAmount, upiId, description]);
 
   if (!isOpen) return null;
 
+  const addPresetAmount = (preset: number) => {
+    haptics.light();
+    const current = parseFloat(totalAmount) || 0;
+    setTotalAmount((current + preset).toString());
+  };
+
   const handleShareWhatsApp = () => {
     haptics.light();
-    const upiUri = `upi://pay?pa=${encodeURIComponent(upiId.trim())}&pn=Hemanth&am=${splitAmount.toFixed(2)}&cu=INR&tn=${encodeURIComponent(description)}`;
-    const text = `👋 *Bill Split: ${description}*\n` +
-      `💰 Total Bill: ${formatINR(numTotal)}\n` +
-      `👥 People: ${numPersons}\n` +
-      `👉 *Your Share: ${formatINR(splitAmount)}*\n\n` +
-      `📲 *Pay via UPI:* \`${upiId}\`\n` +
-      `🔗 *Tap to Pay:* ${upiUri}`;
+    const upiUri = `upi://pay?pa=${encodeURIComponent(upiId.trim())}&pn=Hemanth&am=${targetAmount.toFixed(2)}&cu=INR&tn=${encodeURIComponent(description)}`;
+
+    let text = '';
+    if (mode === 'direct') {
+      text = `👋 *Payment Request: ${description}*\n` +
+        `💰 Amount: *${formatINR(targetAmount)}*\n` +
+        `📲 UPI ID: \`${upiId}\`\n\n` +
+        `🔗 *Tap to Pay directly:* ${upiUri}`;
+    } else {
+      text = `👋 *Bill Split: ${description}*\n` +
+        `💰 Total Bill: ${formatINR(numAmount)}\n` +
+        `👥 Persons: ${personCount}\n` +
+        `👉 *Your Share: ${formatINR(targetAmount)}*\n\n` +
+        `📲 UPI ID: \`${upiId}\`\n` +
+        `🔗 *Tap to Pay:* ${upiUri}`;
+    }
 
     window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
   };
@@ -81,14 +100,18 @@ export const SplitBillModal: React.FC<Props> = ({
   };
 
   const handleLogMyShare = async () => {
-    if (splitAmount <= 0) return;
+    if (targetAmount <= 0) return;
     setIsSubmitting(true);
     haptics.medium();
 
     const todayStr = new Date().toISOString().split('T')[0];
+    const logDesc = mode === 'direct'
+      ? description
+      : `${description} (My 1/${personCount} Share)`;
+
     const success = await onLogExpense({
-      amount: splitAmount,
-      description: `${description} (My 1/${numPersons} Share)`,
+      amount: targetAmount,
+      description: logDesc,
       categoryId: selectedCategoryId,
       bankAccountId: selectedBankId,
       expenseDate: todayStr
@@ -112,24 +135,26 @@ export const SplitBillModal: React.FC<Props> = ({
           maxWidth: '480px',
           width: '100%',
           maxHeight: 'min(94vh, 720px)',
-          padding: '12px 16px max(24px, env(safe-area-inset-bottom, 24px))'
+          padding: '14px 18px max(24px, env(safe-area-inset-bottom, 24px))'
         }}
         onClick={e => e.stopPropagation()}
       >
         <div className="ios-grab-handle flex-shrink-0" />
 
         {/* Header */}
-        <div className="d-flex align-items-center justify-content-between pb-2 mb-2 border-bottom border-white border-opacity-10">
+        <div className="d-flex align-items-center justify-content-between pb-2 mb-2 border-bottom" style={{ borderColor: 'var(--ios-border-hairline, #1F2937)' }}>
           <div className="d-flex align-items-center gap-2">
             <div
               className="rounded-3 d-flex align-items-center justify-content-center text-white flex-shrink-0"
-              style={{ width: '36px', height: '36px', background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)' }}
+              style={{ width: '36px', height: '36px', background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)' }}
             >
-              <Users size={18} />
+              <QrCode size={18} />
             </div>
             <div>
-              <span className="text-white fw-bold fs-7 d-block">Split Bill & Group Expense</span>
-              <span className="text-dim fs-8">Instant split with UPI QR code & WhatsApp share</span>
+              <span className="fw-bold fs-7 d-block" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>
+                {mode === 'direct' ? 'Instant UPI Payment QR' : 'Split Bill & Group Expense'}
+              </span>
+              <span className="text-dim fs-8">Scan &amp; pay with GPay, PhonePe or Paytm</span>
             </div>
           </div>
           <button type="button" className="btn btn-sm btn-link text-dim p-1" onClick={onClose}>
@@ -137,117 +162,271 @@ export const SplitBillModal: React.FC<Props> = ({
           </button>
         </div>
 
+        {/* Mode Selector Segmented Tabs */}
+        <div
+          className="d-flex p-1 rounded-3 mb-3 border"
+          style={{
+            backgroundColor: 'var(--ios-surface-subtle, #1E293B)',
+            borderColor: 'var(--ios-border-hairline, #1F2937)'
+          }}
+        >
+          <button
+            type="button"
+            className={`btn btn-sm flex-1 py-1.5 rounded-2 fs-8 fw-semibold border-0 cursor-pointer transition ${
+              mode === 'direct'
+                ? 'btn-success text-white shadow-sm'
+                : 'text-dim bg-transparent'
+            }`}
+            onClick={() => {
+              haptics.light();
+              setMode('direct');
+              setDescription('Personal Payment');
+            }}
+          >
+            Direct Pay QR
+          </button>
+          <button
+            type="button"
+            className={`btn btn-sm flex-1 py-1.5 rounded-2 fs-8 fw-semibold border-0 cursor-pointer transition ${
+              mode === 'split'
+                ? 'btn-success text-white shadow-sm'
+                : 'text-dim bg-transparent'
+            }`}
+            onClick={() => {
+              haptics.light();
+              setMode('split');
+              setDescription('Dinner / Food Split');
+            }}
+          >
+            Group Bill Split
+          </button>
+        </div>
+
         <div className="overflow-y-auto pe-1 flex-grow-1 no-scrollbar" style={{ minHeight: 0 }}>
-          {/* Inputs */}
-        <div className="d-flex flex-column gap-2 mb-3">
-          <div>
-            <label className="text-dim fs-9 fw-bold text-uppercase d-block mb-1">Total Bill Amount (₹)</label>
-            <div className="d-flex align-items-center position-relative">
-              <span className="position-absolute start-0 ps-3 text-emerald fw-bold fs-5">₹</span>
+          {/* 1. HERO AMOUNT ENTRY BOX */}
+          <div
+            className="p-3 rounded-4 border mb-3 text-center"
+            style={{
+              backgroundColor: 'var(--ios-surface-card, #111827)',
+              borderColor: 'var(--ios-border-hairline, #1F2937)'
+            }}
+          >
+            <label className="text-dim fs-9 fw-bold text-uppercase d-block mb-1">
+              {mode === 'direct' ? 'Requested Amount' : 'Total Bill Amount'}
+            </label>
+            <div className="d-flex align-items-center justify-content-center gap-1 my-1">
+              <span className="fs-3 fw-bold" style={{ color: 'var(--ios-accent-primary, #6366F1)' }}>₹</span>
               <input
                 type="number"
-                className="ios-input p-2 ps-5 rounded-3 fs-6 w-100 text-white mono-font fw-bold"
+                className="form-control border-0 text-center fw-bold fs-2 p-0 shadow-none mono-font"
+                style={{
+                  maxWidth: '220px',
+                  backgroundColor: 'transparent',
+                  color: 'var(--ios-text-primary, #F8FAFC)',
+                  fontVariantNumeric: 'tabular-nums'
+                }}
                 placeholder="0"
                 value={totalAmount}
                 onChange={e => setTotalAmount(e.target.value)}
                 autoFocus
               />
             </div>
+
+            {/* Quick Amount Preset Chips */}
+            <div className="d-flex flex-wrap justify-content-center gap-1.5 mt-2">
+              {[100, 250, 500, 1000, 2000].map(amt => (
+                <button
+                  key={amt}
+                  type="button"
+                  className="btn btn-sm px-2.5 py-1 rounded-pill fs-9 fw-semibold border transition active:scale-95"
+                  style={{
+                    backgroundColor: 'var(--ios-surface-subtle, #1E293B)',
+                    borderColor: 'var(--ios-border-hairline, #1F2937)',
+                    color: 'var(--ios-text-secondary, #94A3B8)'
+                  }}
+                  onClick={() => addPresetAmount(amt)}
+                >
+                  +₹{amt >= 1000 ? `${amt / 1000}k` : amt}
+                </button>
+              ))}
+              <button
+                type="button"
+                className="btn btn-sm px-2.5 py-1 rounded-pill fs-9 fw-semibold border text-danger transition active:scale-95"
+                style={{
+                  backgroundColor: 'var(--ios-surface-subtle, #1E293B)',
+                  borderColor: 'var(--ios-border-hairline, #1F2937)'
+                }}
+                onClick={() => {
+                  haptics.light();
+                  setTotalAmount('0');
+                }}
+                title="Reset amount"
+              >
+                <RotateCcw size={11} /> Clear
+              </button>
+            </div>
           </div>
 
-          <div className="row g-2">
-            <div className="col-8">
-              <label className="text-dim fs-9 fw-bold text-uppercase d-block mb-1">Description / Event</label>
+          {/* 2. GROUP SPLIT PEOPLE COUNTER (Only in Split mode) */}
+          {mode === 'split' && (
+            <div
+              className="p-3 rounded-4 border mb-3 d-flex align-items-center justify-content-between"
+              style={{
+                backgroundColor: 'var(--ios-surface-card, #111827)',
+                borderColor: 'var(--ios-border-hairline, #1F2937)'
+              }}
+            >
+              <div>
+                <span className="fs-8 fw-bold d-block" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>
+                  Number of People
+                </span>
+                <span className="text-dim fs-9">Splitting bill equally</span>
+              </div>
+
+              <div className="d-flex align-items-center gap-2">
+                <button
+                  type="button"
+                  className="btn btn-sm d-flex align-items-center justify-content-center p-2 rounded-circle border transition active:scale-90"
+                  style={{
+                    width: '32px',
+                    height: '32px',
+                    backgroundColor: 'var(--ios-surface-subtle, #1E293B)',
+                    borderColor: 'var(--ios-border-hairline, #1F2937)',
+                    color: 'var(--ios-text-primary, #F8FAFC)'
+                  }}
+                  onClick={() => {
+                    haptics.light();
+                    setPersonCount(Math.max(2, personCount - 1));
+                  }}
+                >
+                  <Minus size={14} />
+                </button>
+
+                <span className="fs-6 fw-bold mono-font px-2" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>
+                  {personCount}
+                </span>
+
+                <button
+                  type="button"
+                  className="btn btn-sm d-flex align-items-center justify-content-center p-2 rounded-circle border transition active:scale-90"
+                  style={{
+                    width: '32px',
+                    height: '32px',
+                    backgroundColor: 'var(--ios-surface-subtle, #1E293B)',
+                    borderColor: 'var(--ios-border-hairline, #1F2937)',
+                    color: 'var(--ios-text-primary, #F8FAFC)'
+                  }}
+                  onClick={() => {
+                    haptics.light();
+                    setPersonCount(personCount + 1);
+                  }}
+                >
+                  <Plus size={14} />
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* 3. DESCRIPTION & UPI ID INPUTS */}
+          <div className="d-flex flex-column gap-2.5 mb-3">
+            <div>
+              <label className="text-dim fs-9 fw-bold text-uppercase d-block mb-1">Description / Note</label>
               <input
                 type="text"
-                className="ios-input p-2 rounded-3 fs-8 w-100 text-white"
-                placeholder="e.g. Dinner, Groceries"
+                className="form-control rounded-3 fs-8 p-2 border"
+                style={{
+                  backgroundColor: 'var(--ios-surface-card, #111827)',
+                  borderColor: 'var(--ios-border-hairline, #1F2937)',
+                  color: 'var(--ios-text-primary, #F8FAFC)'
+                }}
+                placeholder="e.g. Dinner, Groceries, Movie"
                 value={description}
                 onChange={e => setDescription(e.target.value)}
               />
             </div>
-            <div className="col-4">
-              <label className="text-dim fs-9 fw-bold text-uppercase d-block mb-1">People</label>
-              <input
-                type="number"
-                min="1"
-                className="ios-input p-2 rounded-3 fs-8 w-100 text-white mono-font fw-bold text-center"
-                value={personCount}
-                onChange={e => setPersonCount(e.target.value)}
-              />
-            </div>
-          </div>
 
-          <div>
-            <label className="text-dim fs-9 fw-bold text-uppercase d-block mb-1">Your Receiving UPI ID</label>
-            <div className="d-flex gap-1.5">
-              <input
-                type="text"
-                className="ios-input p-2 rounded-3 fs-8 w-100 text-white mono-font"
-                placeholder="yourname@okhdfcbank"
-                value={upiId}
-                onChange={e => setUpiId(e.target.value)}
-              />
-              <button
-                type="button"
-                className="btn btn-sm btn-outline-secondary py-1 px-2.5 rounded-3 fs-8 d-flex align-items-center gap-1 flex-shrink-0"
-                onClick={handleCopyUPI}
-                title="Copy UPI ID"
-              >
-                {copiedLink ? <Check size={13} className="text-success" /> : <Copy size={13} />}
-                <span>{copiedLink ? 'Copied' : 'Copy'}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Calculated Result Card */}
-        {splitAmount > 0 && (
-          <div
-            className="p-3 mb-3 rounded-4 animate-fadeIn"
-            style={{
-              background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.15) 0%, rgba(15, 23, 42, 0.8) 100%)',
-              border: '1px solid rgba(16, 185, 129, 0.35)'
-            }}
-          >
-            <div className="d-flex justify-content-between align-items-center mb-2">
-              <span className="text-dim fs-8 fw-bold text-uppercase">Per-Person Split</span>
-              <strong className="text-emerald fs-4 mono-font">{formatINR(splitAmount)} <span className="fs-9 text-dim">each</span></strong>
-            </div>
-
-            {/* UPI QR Display */}
-            {qrDataUrl && (
-              <div className="d-flex flex-column align-items-center justify-content-center p-2.5 my-2 rounded-3 bg-white bg-opacity-95 text-dark shadow-sm">
-                <img src={qrDataUrl} alt="UPI QR" style={{ width: '140px', height: '140px' }} />
-                <span className="fs-9 text-dark fw-bold mt-1">Scan using GPay, PhonePe, or Paytm</span>
-                <span className="mono-font fs-9 text-muted">{upiId}</span>
+            <div>
+              <label className="text-dim fs-9 fw-bold text-uppercase d-block mb-1">Receiving UPI ID</label>
+              <div className="d-flex gap-1.5">
+                <input
+                  type="text"
+                  className="form-control rounded-3 fs-8 p-2 border mono-font"
+                  style={{
+                    backgroundColor: 'var(--ios-surface-card, #111827)',
+                    borderColor: 'var(--ios-border-hairline, #1F2937)',
+                    color: 'var(--ios-text-primary, #F8FAFC)'
+                  }}
+                  placeholder="yourname@okhdfcbank"
+                  value={upiId}
+                  onChange={e => setUpiId(e.target.value)}
+                />
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-secondary py-1 px-2.5 rounded-3 fs-8 d-flex align-items-center gap-1 flex-shrink-0"
+                  onClick={handleCopyUPI}
+                  title="Copy UPI ID"
+                >
+                  {copiedLink ? <Check size={13} className="text-success" /> : <Copy size={13} />}
+                  <span>{copiedLink ? 'Copied' : 'Copy'}</span>
+                </button>
               </div>
-            )}
-
-            {/* Action Buttons */}
-            <div className="d-flex flex-column gap-2 mt-2">
-              <button
-                type="button"
-                className="btn btn-success py-2 px-3 rounded-3 fs-8 fw-bold d-flex align-items-center justify-content-center gap-1.5 shadow-sm"
-                onClick={handleShareWhatsApp}
-                style={{ background: '#25D366', border: 'none' }}
-              >
-                <Share2 size={14} />
-                <span>Share Split & UPI Request on WhatsApp</span>
-              </button>
-
-              <button
-                type="button"
-                className="btn btn-outline-light py-2 px-3 rounded-3 fs-8 fw-bold d-flex align-items-center justify-content-center gap-1.5"
-                onClick={handleLogMyShare}
-                disabled={isSubmitting}
-              >
-                <Check size={14} className="text-emerald" />
-                <span>{isSubmitting ? 'Logging...' : `Log My Share (${formatINR(splitAmount)}) to Expenses`}</span>
-              </button>
             </div>
           </div>
-        )}
+
+          {/* 4. INSTANT HIGH-RES UPI QR CODE CARD */}
+          {targetAmount > 0 && (
+            <div
+              className="p-3 mb-3 rounded-4 animate-fadeIn text-center border"
+              style={{
+                backgroundColor: 'var(--ios-surface-card, #111827)',
+                borderColor: 'var(--ios-border-hairline, #1F2937)'
+              }}
+            >
+              <div className="d-flex justify-content-between align-items-center mb-2 px-1">
+                <span className="text-dim fs-9 fw-bold text-uppercase">
+                  {mode === 'direct' ? 'Amount to Scan & Pay' : 'Per-Person Share'}
+                </span>
+                <strong className="text-emerald fs-4 mono-font" style={{ fontVariantNumeric: 'tabular-nums' }}>
+                  {formatINR(targetAmount)}
+                </strong>
+              </div>
+
+              {/* QR Image Container */}
+              {qrDataUrl && (
+                <div
+                  className="d-flex flex-column align-items-center justify-content-center p-3 my-2 rounded-3 mx-auto shadow-sm"
+                  style={{ backgroundColor: '#FFFFFF', maxWidth: '220px' }}
+                >
+                  <img src={qrDataUrl} alt="UPI QR" style={{ width: '170px', height: '170px', display: 'block' }} />
+                  <span className="fs-9 fw-bold text-dark mt-2">Scan with GPay, PhonePe or Paytm</span>
+                  <span className="mono-font fs-9 text-muted">{upiId}</span>
+                </div>
+              )}
+
+              {/* Action Buttons */}
+              <div className="d-flex flex-column gap-2 mt-3">
+                <button
+                  type="button"
+                  className="btn py-2 px-3 rounded-3 fs-8 fw-bold d-flex align-items-center justify-content-center gap-1.5 shadow-sm text-white border-0 transition active:scale-95"
+                  onClick={handleShareWhatsApp}
+                  style={{ background: '#25D366' }}
+                >
+                  <Share2 size={14} />
+                  <span>Share Request on WhatsApp</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="btn btn-outline-success py-2 px-3 rounded-3 fs-8 fw-bold d-flex align-items-center justify-content-center gap-1.5 transition active:scale-95"
+                  onClick={handleLogMyShare}
+                  disabled={isSubmitting}
+                >
+                  <Check size={14} />
+                  <span>{isSubmitting ? 'Logging...' : `Log ${formatINR(targetAmount)} to Expenses`}</span>
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

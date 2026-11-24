@@ -793,8 +793,8 @@ export const App: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Scrollable Screen Content (With ample pb-28 bottom dock clearance) */}
-                <div className="flex-grow-1 overflow-y-auto px-3.5 pt-2 pb-28 no-scrollbar">
+                {/* Scrollable Screen Content (With ample pb-32 bottom dock clearance) */}
+                <div className="flex-grow-1 overflow-y-auto px-3.5 pt-2 pb-32 no-scrollbar app-scroll-content">
                   {/* TAB 1: BENTO DASHBOARD VIEW */}
                   {activeTab === 'dashboard' && (
                     <BentoDashboardView
@@ -802,6 +802,7 @@ export const App: React.FC = () => {
                       metrics={data.metrics}
                       bankAccounts={data.bankAccounts || []}
                       recentExpenses={data.recentExpenses || []}
+                      categoryDistribution={data.categoryDistribution || []}
                       theme={theme}
                       themeMode={resolvedThemeName}
                       onToggleTheme={() => setThemePreference(resolvedThemeName === 'dark' ? 'light' : 'dark')}
@@ -923,9 +924,9 @@ export const App: React.FC = () => {
                   )}
                 </div>
 
-                {/* Blurred Bottom Floating Dock (Expo Router Style) */}
+                {/* Modern Fixed Bottom Navigation Dock with Elevated Center '+' Action Button */}
                 <div
-                  className="position-absolute bottom-0 start-0 end-0 px-4 pt-2 pb-4 d-flex align-items-center justify-content-around z-3"
+                  className="app-bottom-dock position-absolute bottom-0 start-0 end-0 px-3 pt-2 pb-3 d-flex align-items-center justify-content-between z-3"
                   style={{
                     backgroundColor: theme.tabBlurBg,
                     backdropFilter: 'blur(20px)',
@@ -933,43 +934,140 @@ export const App: React.FC = () => {
                     borderTop: `1px solid ${theme.borderHairline}`,
                   }}
                 >
-                  {[
-                    { id: 'dashboard', label: 'Overview', icon: Home },
-                    { id: 'expenses', label: 'Ledger', icon: BarChart3 },
-                    { id: 'debts', label: 'Debts', icon: Landmark },
-                    { id: 'settings', label: 'Settings', icon: SettingsIcon },
-                  ].map((tab) => {
-                    const Icon = tab.icon;
-                    const isActive = activeTab === tab.id;
-                    return (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        onClick={() => {
-                          haptics.light();
-                          setActiveTab(tab.id as any);
-                        }}
-                        className="d-flex flex-column align-items-center gap-1 px-3 py-1.5 rounded-2xl border-0 cursor-pointer transition"
-                        style={{
-                          backgroundColor: isActive ? theme.accentSoft : 'transparent',
-                        }}
-                      >
-                        <Icon
-                          size={18}
-                          style={{ color: isActive ? theme.accentPrimary : theme.textMuted }}
-                        />
-                        <span
-                          className="fw-semibold"
-                          style={{
-                            fontSize: '10px',
-                            color: isActive ? theme.accentPrimary : theme.textMuted,
-                          }}
-                        >
-                          {tab.label}
-                        </span>
-                      </button>
-                    );
-                  })}
+                  {/* Tab 1: Overview */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptics.light();
+                      setActiveTab('dashboard');
+                    }}
+                    className="d-flex flex-column align-items-center gap-1 px-2.5 py-1.5 rounded-2xl border-0 cursor-pointer transition active:scale-95"
+                    style={{
+                      backgroundColor: activeTab === 'dashboard' ? theme.accentSoft : 'transparent',
+                      minWidth: '54px',
+                    }}
+                  >
+                    <Home
+                      size={18}
+                      style={{ color: activeTab === 'dashboard' ? theme.accentPrimary : theme.textMuted }}
+                    />
+                    <span
+                      className="fw-semibold"
+                      style={{
+                        fontSize: '10px',
+                        color: activeTab === 'dashboard' ? theme.accentPrimary : theme.textMuted,
+                      }}
+                    >
+                      Overview
+                    </span>
+                  </button>
+
+                  {/* Tab 2: Ledger */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptics.light();
+                      setActiveTab('expenses');
+                    }}
+                    className="d-flex flex-column align-items-center gap-1 px-2.5 py-1.5 rounded-2xl border-0 cursor-pointer transition active:scale-95"
+                    style={{
+                      backgroundColor: activeTab === 'expenses' ? theme.accentSoft : 'transparent',
+                      minWidth: '54px',
+                    }}
+                  >
+                    <BarChart3
+                      size={18}
+                      style={{ color: activeTab === 'expenses' ? theme.accentPrimary : theme.textMuted }}
+                    />
+                    <span
+                      className="fw-semibold"
+                      style={{
+                        fontSize: '10px',
+                        color: activeTab === 'expenses' ? theme.accentPrimary : theme.textMuted,
+                      }}
+                    >
+                      Ledger
+                    </span>
+                  </button>
+
+                  {/* Tab 3: CENTER ELEVATED '+' QUICK EXPENSE BUTTON */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptics.medium();
+                      setEditingExpense(null);
+                      setIsQuickAddOpen(true);
+                    }}
+                    className="rounded-circle border-0 d-flex align-items-center justify-content-center cursor-pointer transition active:scale-90"
+                    style={{
+                      width: '48px',
+                      height: '48px',
+                      marginTop: '-20px',
+                      background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
+                      boxShadow: '0 8px 20px rgba(16, 185, 129, 0.45)',
+                      color: '#FFFFFF',
+                      flexShrink: 0,
+                    }}
+                    title="Quick Add Expense"
+                  >
+                    <Plus size={24} strokeWidth={2.8} />
+                  </button>
+
+                  {/* Tab 4: Debts */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptics.light();
+                      setActiveTab('debts');
+                    }}
+                    className="d-flex flex-column align-items-center gap-1 px-2.5 py-1.5 rounded-2xl border-0 cursor-pointer transition active:scale-95"
+                    style={{
+                      backgroundColor: activeTab === 'debts' ? theme.accentSoft : 'transparent',
+                      minWidth: '54px',
+                    }}
+                  >
+                    <Landmark
+                      size={18}
+                      style={{ color: activeTab === 'debts' ? theme.accentPrimary : theme.textMuted }}
+                    />
+                    <span
+                      className="fw-semibold"
+                      style={{
+                        fontSize: '10px',
+                        color: activeTab === 'debts' ? theme.accentPrimary : theme.textMuted,
+                      }}
+                    >
+                      Debts
+                    </span>
+                  </button>
+
+                  {/* Tab 5: Settings */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      haptics.light();
+                      setActiveTab('settings');
+                    }}
+                    className="d-flex flex-column align-items-center gap-1 px-2.5 py-1.5 rounded-2xl border-0 cursor-pointer transition active:scale-95"
+                    style={{
+                      backgroundColor: activeTab === 'settings' ? theme.accentSoft : 'transparent',
+                      minWidth: '54px',
+                    }}
+                  >
+                    <SettingsIcon
+                      size={18}
+                      style={{ color: activeTab === 'settings' ? theme.accentPrimary : theme.textMuted }}
+                    />
+                    <span
+                      className="fw-semibold"
+                      style={{
+                        fontSize: '10px',
+                        color: activeTab === 'settings' ? theme.accentPrimary : theme.textMuted,
+                      }}
+                    >
+                      Settings
+                    </span>
+                  </button>
                 </div>
 
                 {/* iOS Home Indicator (Rendered on Desktop / Tablet Simulator) */}

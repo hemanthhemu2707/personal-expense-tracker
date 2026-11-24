@@ -12,16 +12,23 @@ import {
   CheckCircle2,
   RefreshCw,
   Wallet,
-  Sparkles
+  Sparkles,
+  Landmark,
+  CreditCard,
+  Flame,
+  Target,
+  ArrowRight
 } from 'lucide-react';
 import { formatINR, formatDateIndian, User, TargetMetrics, BankAccount, Expense } from '@expense-tracker/shared';
 import { SemanticTheme } from '../../theme/tokens';
+import { haptics } from '../../utils/haptics';
 
 interface Props {
   user: User;
   metrics: TargetMetrics;
   bankAccounts: BankAccount[];
   recentExpenses: Expense[];
+  categoryDistribution?: any[];
   theme: SemanticTheme;
   themeMode: 'light' | 'dark' | 'system';
   onToggleTheme: () => void;
@@ -43,6 +50,7 @@ export const BentoDashboardView: React.FC<Props> = ({
   metrics,
   bankAccounts,
   recentExpenses,
+  categoryDistribution = [],
   theme,
   themeMode,
   onToggleTheme,
@@ -57,14 +65,57 @@ export const BentoDashboardView: React.FC<Props> = ({
   isRefreshing,
   toastMessage
 }) => {
-  // 1. Calculate Financial Core Figures
+  // 1. Core Financial Calculations
   const totalLiquid = (bankAccounts || []).reduce((sum, a) => sum + Number(a.currentBalance || 0), 0);
-  const spentToday = metrics?.spentToday || 0;
-  const dailyTarget = metrics?.dailyTarget || 700;
-  const spentThisMonth = metrics?.spentThisMonth || 0;
-  const safeVariablePool = metrics?.safeVariablePool || metrics?.monthlyIncome || 1;
+  const spentToday = Number(metrics?.spentToday || 0);
+  const dailyTarget = Number(metrics?.dailyTarget || 700);
+  const spentThisMonth = Number(metrics?.spentThisMonth || 0);
+  const safeVariablePool = Number(metrics?.safeVariablePool || metrics?.monthlyIncome || 1);
   const budgetProgress = Math.min(100, Math.max(0, Math.round((spentThisMonth / (safeVariablePool || 1)) * 100)));
   const daysToSalary = metrics?.salaryCycle?.remainingDaysToSalary || metrics?.remainingDaysInMonth || 9;
+
+  // Daily target progress & pacing
+  const dailyPercentage = Math.round((spentToday / (dailyTarget || 1)) * 100);
+  const dailyRemaining = Math.max(0, dailyTarget - spentToday);
+
+  // Dynamic Motivation & Vibe Banner Message
+  const getMotivationalVibe = () => {
+    if (spentToday === 0) {
+      return {
+        text: 'Clean Slate! Zero outflow logged today. Keep your discipline streak rolling!',
+        badge: '🚀 Prime Discipline',
+        color: theme.statusSuccess,
+      };
+    }
+    if (spentToday <= dailyTarget * 0.5) {
+      return {
+        text: `Comfortably under cap! ₹${dailyRemaining.toLocaleString('en-IN')} safe buffer remaining for today.`,
+        badge: '✨ Excellent Control',
+        color: theme.statusSuccess,
+      };
+    }
+    if (spentToday <= dailyTarget * 0.85) {
+      return {
+        text: `Steady pacing. ₹${dailyRemaining.toLocaleString('en-IN')} remaining before hitting today's limit.`,
+        badge: '🎯 On Track',
+        color: theme.accentPrimary,
+      };
+    }
+    if (spentToday <= dailyTarget) {
+      return {
+        text: `Approaching daily limit! Only ₹${dailyRemaining.toLocaleString('en-IN')} left to stay within budget.`,
+        badge: '⚠️ Caution Zone',
+        color: theme.statusWarning,
+      };
+    }
+    return {
+      text: `Daily target breached by ₹${(spentToday - dailyTarget).toLocaleString('en-IN')}. Compensate tomorrow!`,
+      badge: '🚨 Over Target',
+      color: theme.statusDanger,
+    };
+  };
+
+  const vibe = getMotivationalVibe();
 
   // 2. Interactive Chart Scrub Nodes (Mirrors 9am - 7pm curve)
   const chartPoints = [
@@ -78,7 +129,7 @@ export const BentoDashboardView: React.FC<Props> = ({
   const [scrubIndex, setScrubIndex] = useState(3);
 
   return (
-    <div className="space-y-3 pb-24">
+    <div className="space-y-3.5 pb-28">
       {/* Dynamic Toast Feedback */}
       {toastMessage && (
         <div
@@ -110,8 +161,11 @@ export const BentoDashboardView: React.FC<Props> = ({
           {/* Refresh / Sync Button */}
           <button
             type="button"
-            onClick={onRefresh}
-            className="w-9 h-9 rounded-full flex items-center justify-center border cursor-pointer transition active:scale-95"
+            onClick={() => {
+              haptics.light();
+              onRefresh();
+            }}
+            className="w-9 h-9 rounded-full flex items-center justify-center border cursor-pointer transition active:scale-90"
             style={{
               backgroundColor: theme.surfaceCard,
               borderColor: theme.borderHairline,
@@ -125,8 +179,11 @@ export const BentoDashboardView: React.FC<Props> = ({
           {/* Theme Toggle Button */}
           <button
             type="button"
-            onClick={onToggleTheme}
-            className="w-9 h-9 rounded-full flex items-center justify-center border cursor-pointer transition active:scale-95"
+            onClick={() => {
+              haptics.light();
+              onToggleTheme();
+            }}
+            className="w-9 h-9 rounded-full flex items-center justify-center border cursor-pointer transition active:scale-90"
             style={{
               backgroundColor: theme.surfaceCard,
               borderColor: theme.borderHairline,
@@ -143,8 +200,11 @@ export const BentoDashboardView: React.FC<Props> = ({
           {/* Profile & Notifications */}
           <button
             type="button"
-            onClick={onOpenProfile}
-            className="relative w-9 h-9 rounded-full flex items-center justify-center border cursor-pointer transition active:scale-95"
+            onClick={() => {
+              haptics.light();
+              onOpenProfile();
+            }}
+            className="relative w-9 h-9 rounded-full flex items-center justify-center border cursor-pointer transition active:scale-90"
             style={{
               backgroundColor: theme.surfaceCard,
               borderColor: theme.borderHairline,
@@ -161,11 +221,113 @@ export const BentoDashboardView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* 2-Column Bento Metric Cards */}
-      <div className="grid grid-cols-2 gap-3">
-        {/* Card 1: Sprint Goal / Budget Progress */}
+      {/* 1. DAILY SPENT VS TARGET HERO BENTO CARD (Feature #5) */}
+      <div
+        className="p-4 rounded-3xl border transition-all active:scale-[0.99] cursor-pointer"
+        onClick={() => {
+          haptics.light();
+          onOpenBudgetConfig();
+        }}
+        style={{
+          backgroundColor: theme.surfaceCard,
+          borderColor: theme.borderHairline,
+          boxShadow: theme.cardShadow,
+        }}
+      >
+        <div className="flex items-center justify-between mb-2.5">
+          <div className="flex items-center gap-1.5">
+            <div
+              className="w-7 h-7 rounded-xl flex items-center justify-center shrink-0"
+              style={{
+                backgroundColor: `${vibe.color}20`,
+                color: vibe.color,
+              }}
+            >
+              <Target size={15} />
+            </div>
+            <div>
+              <span className="text-xs font-bold" style={{ color: theme.textPrimary }}>
+                Daily Spent vs Target
+              </span>
+              <span className="text-[10px] ml-1.5 px-2 py-0.5 rounded-full font-semibold" style={{ backgroundColor: `${vibe.color}15`, color: vibe.color }}>
+                {vibe.badge}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1 text-[11px] font-semibold text-amber-400">
+            <Flame size={14} className="fill-amber-400" />
+            <span>7d Streak</span>
+          </div>
+        </div>
+
+        {/* Amount & Percentage Hero Grid */}
+        <div className="flex items-baseline justify-between mt-2 mb-2">
+          <div>
+            <div
+              className="text-2xl font-bold tracking-tight"
+              style={{ fontVariantNumeric: 'tabular-nums', color: theme.textPrimary }}
+            >
+              {formatINR(spentToday)}
+            </div>
+            <div className="text-[11px] font-medium mt-0.5" style={{ color: theme.textMuted }}>
+              of <strong style={{ color: theme.textSecondary }}>{formatINR(dailyTarget)}</strong> daily ceiling
+            </div>
+          </div>
+
+          <div className="text-right">
+            <div
+              className="text-lg font-bold"
+              style={{
+                fontVariantNumeric: 'tabular-nums',
+                color: dailyPercentage > 100 ? theme.statusDanger : vibe.color,
+              }}
+            >
+              {dailyPercentage}%
+            </div>
+            <div className="text-[11px] font-medium" style={{ color: theme.textMuted }}>
+              {dailyRemaining > 0 ? `₹${dailyRemaining.toLocaleString('en-IN')} left` : 'Cap exceeded'}
+            </div>
+          </div>
+        </div>
+
+        {/* Dynamic Multi-Color Progress Bar */}
         <div
-          onClick={onOpenBudgetConfig}
+          className="w-full h-2.5 rounded-full overflow-hidden mb-2.5"
+          style={{ backgroundColor: theme.surfaceSubtle }}
+        >
+          <div
+            className="h-full rounded-full transition-all duration-500 ease-out"
+            style={{
+              width: `${Math.min(100, Math.max(4, dailyPercentage))}%`,
+              backgroundColor: dailyPercentage > 100 ? theme.statusDanger : vibe.color,
+            }}
+          />
+        </div>
+
+        {/* Motivational Banner */}
+        <div
+          className="p-2.5 rounded-2xl flex items-center gap-2"
+          style={{
+            backgroundColor: theme.surfaceSubtle,
+            border: `1px solid ${theme.borderHairline}`,
+          }}
+        >
+          <Sparkles size={14} className="shrink-0 text-amber-400" />
+          <span className="text-[11px] font-medium leading-tight truncate" style={{ color: theme.textSecondary }}>
+            {vibe.text}
+          </span>
+        </div>
+      </div>
+
+      {/* 2. 2-COLUMN METRIC CARDS (Sprint Goal + Total Net Liquid) */}
+      <div className="grid grid-cols-2 gap-3">
+        {/* Card 1: Sprint Goal / Monthly Runway */}
+        <div
+          onClick={() => {
+            haptics.light();
+            onOpenBudgetConfig();
+          }}
           className="p-3.5 rounded-2xl cursor-pointer select-none border transition-all active:scale-[0.98]"
           style={{
             backgroundColor: theme.surfaceCard,
@@ -224,9 +386,12 @@ export const BentoDashboardView: React.FC<Props> = ({
           </div>
         </div>
 
-        {/* Card 2: Net Balance */}
+        {/* Card 2: Net Liquid Pool */}
         <div
-          onClick={() => onOpenBankAction('history')}
+          onClick={() => {
+            haptics.light();
+            onOpenBankAction('history');
+          }}
           className="p-3.5 rounded-2xl cursor-pointer select-none border transition-all active:scale-[0.98]"
           style={{
             backgroundColor: theme.surfaceCard,
@@ -253,14 +418,237 @@ export const BentoDashboardView: React.FC<Props> = ({
               className="inline-block w-1.5 h-1.5 rounded-full shrink-0"
               style={{ backgroundColor: theme.statusSuccess }}
             />
-            <span className="truncate">tabular-nums active</span>
+            <span className="truncate">{(bankAccounts || []).length} Liquid Accounts</span>
           </div>
         </div>
       </div>
 
-      {/* Interactive Activity Chart Bento Card */}
+      {/* 3. BANK-WISE DETAILS & FLUID AMOUNT BIFURCATION (Feature #6) */}
       <div
-        className="p-4 rounded-2xl border transition-all"
+        className="p-4 rounded-3xl border transition-all"
+        style={{
+          backgroundColor: theme.surfaceCard,
+          borderColor: theme.borderHairline,
+          boxShadow: theme.cardShadow,
+        }}
+      >
+        <div className="flex items-center justify-between mb-3">
+          <div className="flex items-center gap-2">
+            <div
+              className="w-7 h-7 rounded-xl flex items-center justify-center text-white"
+              style={{ background: 'linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)' }}
+            >
+              <Landmark size={14} />
+            </div>
+            <div>
+              <span className="text-xs font-bold d-block" style={{ color: theme.textPrimary }}>
+                Liquid Accounts &amp; Fluid Bifurcation
+              </span>
+              <span className="text-[10px]" style={{ color: theme.textMuted }}>
+                {formatINR(totalLiquid)} distributed across {(bankAccounts || []).length} accounts
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              haptics.light();
+              onOpenBankAction('add');
+            }}
+            className="btn btn-sm px-2.5 py-1 rounded-pill fs-9 fw-bold border-0 cursor-pointer transition active:scale-95"
+            style={{
+              backgroundColor: theme.accentSoft,
+              color: theme.accentPrimary,
+            }}
+          >
+            + Add Bank
+          </button>
+        </div>
+
+        {/* Bank Cards Horizontal / Stacked Deck */}
+        <div className="space-y-2">
+          {bankAccounts && bankAccounts.length > 0 ? (
+            bankAccounts.map((bank) => {
+              const balance = Number(bank.currentBalance || 0);
+              const percentage = totalLiquid > 0 ? Math.round((balance / totalLiquid) * 100) : 0;
+              return (
+                <div
+                  key={bank.id}
+                  className="p-3 rounded-2xl border transition-all"
+                  style={{
+                    backgroundColor: theme.surfaceSubtle,
+                    borderColor: theme.borderHairline,
+                  }}
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div
+                        className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
+                        style={{
+                          backgroundColor: `${theme.accentPrimary}18`,
+                          color: theme.accentPrimary,
+                        }}
+                      >
+                        <Wallet size={15} />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold truncate" style={{ color: theme.textPrimary }}>
+                          {bank.bankName}
+                        </div>
+                        <div className="text-[10px] truncate" style={{ color: theme.textMuted }}>
+                          {bank.accountType || 'Savings'} • {bank.accountNumberMasked || 'Active'}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="text-right shrink-0">
+                      <div
+                        className="text-xs font-bold"
+                        style={{ fontVariantNumeric: 'tabular-nums', color: theme.textPrimary }}
+                      >
+                        {formatINR(balance)}
+                      </div>
+                      <div className="text-[10px] font-semibold" style={{ color: theme.accentPrimary }}>
+                        {percentage}% of pool
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* 1-Tap Quick Action Bar for This Bank */}
+                  <div className="flex items-center gap-1.5 pt-1.5 border-t" style={{ borderColor: theme.borderHairline }}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        haptics.light();
+                        onOpenBankAction('transfer', bank.id);
+                      }}
+                      className="btn btn-sm flex-1 py-1 px-2 rounded-xl text-[10px] fw-semibold border transition active:scale-95"
+                      style={{
+                        backgroundColor: theme.surfaceCard,
+                        borderColor: theme.borderHairline,
+                        color: theme.textSecondary,
+                      }}
+                    >
+                      ⇄ Transfer
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        haptics.light();
+                        onOpenBankAction('credit', bank.id);
+                      }}
+                      className="btn btn-sm flex-1 py-1 px-2 rounded-xl text-[10px] fw-semibold border transition active:scale-95"
+                      style={{
+                        backgroundColor: theme.surfaceCard,
+                        borderColor: theme.borderHairline,
+                        color: theme.statusSuccess,
+                      }}
+                    >
+                      + Add / Credit
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          ) : (
+            <div
+              className="p-4 rounded-2xl text-center text-xs"
+              style={{
+                backgroundColor: theme.surfaceSubtle,
+                color: theme.textMuted,
+              }}
+            >
+              No bank accounts linked yet. Tap '+ Add Bank' to bifurcate liquid funds.
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* 4. DETAILS TRACKING: CATEGORY OUTFLOW PACING (Feature #7) */}
+      {categoryDistribution && categoryDistribution.length > 0 && (
+        <div
+          className="p-4 rounded-3xl border transition-all"
+          style={{
+            backgroundColor: theme.surfaceCard,
+            borderColor: theme.borderHairline,
+            boxShadow: theme.cardShadow,
+          }}
+        >
+          <div className="flex items-center justify-between mb-3">
+            <div className="flex items-center gap-2">
+              <div
+                className="w-7 h-7 rounded-xl flex items-center justify-center text-white"
+                style={{ background: 'linear-gradient(135deg, #EC4899 0%, #BE185D 100%)' }}
+              >
+                <SlidersHorizontal size={14} />
+              </div>
+              <div>
+                <span className="text-xs font-bold d-block" style={{ color: theme.textPrimary }}>
+                  Category Outflow &amp; Pacing
+                </span>
+                <span className="text-[10px]" style={{ color: theme.textMuted }}>
+                  Detailed tracking across spending streams
+                </span>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                haptics.light();
+                onNavigateToLedger();
+              }}
+              className="text-[11px] font-semibold flex items-center gap-1 border-0 bg-transparent cursor-pointer p-0"
+              style={{ color: theme.accentPrimary }}
+            >
+              <span>Ledger</span>
+              <ArrowRight size={12} />
+            </button>
+          </div>
+
+          {/* Category Distribution Rows */}
+          <div className="space-y-2.5">
+            {categoryDistribution.slice(0, 4).map((cat: any) => {
+              const catAmount = Number(cat.totalAmount || cat.amount || 0);
+              const catPct = Number(cat.percentage || 0);
+              const catColor = cat.color || theme.accentPrimary;
+
+              return (
+                <div key={cat.categoryId || cat.name} className="space-y-1">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-semibold truncate" style={{ color: theme.textPrimary }}>
+                      {cat.categoryName || cat.name}
+                    </span>
+                    <div className="text-right shrink-0">
+                      <span className="font-bold mr-2" style={{ fontVariantNumeric: 'tabular-nums', color: theme.textPrimary }}>
+                        {formatINR(catAmount)}
+                      </span>
+                      <span className="text-[10px] font-semibold" style={{ color: theme.textMuted }}>
+                        {catPct}%
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="w-full h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: theme.surfaceSubtle }}>
+                    <div
+                      className="h-full rounded-full transition-all duration-300"
+                      style={{
+                        width: `${Math.min(100, Math.max(3, catPct))}%`,
+                        backgroundColor: catColor,
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* 5. INTERACTIVE ACTIVITY VELOCITY CHART */}
+      <div
+        className="p-4 rounded-3xl border transition-all"
         style={{
           backgroundColor: theme.surfaceCard,
           borderColor: theme.borderHairline,
@@ -320,7 +708,10 @@ export const BentoDashboardView: React.FC<Props> = ({
                 <g
                   key={pt.time}
                   className="cursor-pointer"
-                  onClick={() => setScrubIndex(idx)}
+                  onClick={() => {
+                    haptics.light();
+                    setScrubIndex(idx);
+                  }}
                   onMouseEnter={() => setScrubIndex(idx)}
                 >
                   <circle cx={cx} cy={pt.y} r="12" fill="transparent" />
@@ -353,7 +744,10 @@ export const BentoDashboardView: React.FC<Props> = ({
           {chartPoints.map((pt, idx) => (
             <span
               key={pt.time}
-              onClick={() => setScrubIndex(idx)}
+              onClick={() => {
+                haptics.light();
+                setScrubIndex(idx);
+              }}
               className="cursor-pointer"
               style={{
                 color: idx === scrubIndex ? theme.accentPrimary : theme.textMuted,
@@ -366,32 +760,44 @@ export const BentoDashboardView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* 4 Quick Action Buttons */}
+      {/* 6. QUICK ACTION ROW */}
       <div className="grid grid-cols-4 gap-2.5">
         {[
           {
             label: 'Send',
             icon: Send,
             color: '#3B82F6',
-            action: () => onOpenBankAction('transfer'),
+            action: () => {
+              haptics.light();
+              onOpenBankAction('transfer');
+            },
           },
           {
-            label: 'Scan',
+            label: 'Scan QR',
             icon: QrCode,
             color: '#8B5CF6',
-            action: onOpenSplitBill,
+            action: () => {
+              haptics.light();
+              onOpenSplitBill();
+            },
           },
           {
             label: 'Add',
             icon: Plus,
             color: '#10B981',
-            action: onOpenQuickAdd,
+            action: () => {
+              haptics.medium();
+              onOpenQuickAdd();
+            },
           },
           {
-            label: 'Filter',
+            label: 'Ledger',
             icon: SlidersHorizontal,
             color: '#F59E0B',
-            action: onNavigateToLedger,
+            action: () => {
+              haptics.light();
+              onNavigateToLedger();
+            },
           },
         ].map((action) => {
           const Icon = action.icon;
@@ -400,7 +806,7 @@ export const BentoDashboardView: React.FC<Props> = ({
               key={action.label}
               type="button"
               onClick={action.action}
-              className="flex flex-col items-center gap-1.5 py-2.5 rounded-2xl border cursor-pointer transition active:scale-95"
+              className="flex flex-col items-center gap-1.5 py-2.5 rounded-2xl border cursor-pointer transition active:scale-90"
               style={{
                 backgroundColor: theme.surfaceCard,
                 borderColor: theme.borderHairline,
@@ -420,15 +826,18 @@ export const BentoDashboardView: React.FC<Props> = ({
         })}
       </div>
 
-      {/* SmartList / FlashList Activity Feed */}
+      {/* 7. RECENT TRANSACTIONS ACTIVITY FEED */}
       <div className="space-y-2">
         <div className="flex items-center justify-between px-0.5">
           <span className="text-xs font-semibold" style={{ color: theme.textSecondary }}>
-            Recent Activities (FlashList)
+            Recent Activities
           </span>
           <button
             type="button"
-            onClick={onOpenQuickAdd}
+            onClick={() => {
+              haptics.light();
+              onOpenQuickAdd();
+            }}
             className="text-[11px] font-semibold bg-transparent border-0 cursor-pointer p-0"
             style={{ color: theme.accentPrimary }}
           >
@@ -443,7 +852,10 @@ export const BentoDashboardView: React.FC<Props> = ({
               return (
                 <div
                   key={item.id}
-                  onClick={() => onEditExpense(item)}
+                  onClick={() => {
+                    haptics.light();
+                    onEditExpense(item);
+                  }}
                   className="p-3 rounded-2xl flex items-center justify-between border cursor-pointer transition active:scale-[0.98]"
                   style={{
                     backgroundColor: theme.surfaceCard,
