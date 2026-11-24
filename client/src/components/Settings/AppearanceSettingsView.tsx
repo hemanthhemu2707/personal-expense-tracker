@@ -40,6 +40,7 @@ import {
   NotificationConfig
 } from '../../services/notificationService';
 import { haptics } from '../../utils/haptics';
+import { playPhonePeChime } from '../../services/phonepeAudio';
 
 interface Props {
   theme: SemanticTheme;
@@ -102,6 +103,7 @@ export const AppearanceSettingsView: React.FC<Props> = ({
   // Branding handlers
   const handleSaveBranding = () => {
     haptics.success();
+    playPhonePeChime();
     const finalName = appNameInput.trim() || 'FinTracker';
     const finalSymbol = appSymbolInput.trim() || '₹';
     const newConfig: AppBrandingConfig = {
@@ -187,6 +189,7 @@ export const AppearanceSettingsView: React.FC<Props> = ({
 
   const handleSendTestNotification = async () => {
     haptics.success();
+    playPhonePeChime();
     setTestNotifNotice('Sending test notification...');
     await sendTestNotification(appNameInput || 'FinTracker');
     setTestNotifNotice('Notification dispatched! Check your notification tray / screen banner.');
@@ -461,7 +464,7 @@ export const AppearanceSettingsView: React.FC<Props> = ({
           <label style={{ fontSize: '11px', fontWeight: 600, color: theme.textSecondary, marginBottom: '6px', display: 'block' }}>
             App Icon Symbol / Glyph
           </label>
-          <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', paddingBottom: '4px' }} className="no-scrollbar">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(36px, 1fr))', gap: '6px' }}>
             {PRESET_SYMBOLS.map((sym) => (
               <button
                 key={sym}
@@ -471,7 +474,6 @@ export const AppearanceSettingsView: React.FC<Props> = ({
                   haptics.light();
                 }}
                 style={{
-                  width: '38px',
                   height: '38px',
                   borderRadius: '12px',
                   border: `1.5px solid ${appSymbolInput === sym ? theme.accentPrimary : theme.borderHairline}`,
@@ -482,7 +484,6 @@ export const AppearanceSettingsView: React.FC<Props> = ({
                   alignItems: 'center',
                   justifyContent: 'center',
                   cursor: 'pointer',
-                  flexShrink: 0,
                   transition: 'transform 0.15s ease',
                 }}
               >
@@ -491,7 +492,7 @@ export const AppearanceSettingsView: React.FC<Props> = ({
             ))}
           </div>
           {/* Custom symbol input */}
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '8px' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '10px' }}>
             <span style={{ fontSize: '11px', color: theme.textMuted }}>Or type custom symbol/emoji:</span>
             <input
               type="text"
@@ -500,14 +501,14 @@ export const AppearanceSettingsView: React.FC<Props> = ({
               onChange={(e) => setAppSymbolInput(e.target.value || '₹')}
               placeholder="e.g. 🦁 or ₹"
               style={{
-                width: '74px',
-                height: '34px',
+                width: '80px',
+                height: '40px',
                 textAlign: 'center',
-                borderRadius: '8px',
+                borderRadius: '10px',
                 backgroundColor: theme.surfaceSubtle,
                 border: `1px solid ${theme.borderHairline}`,
                 color: theme.textPrimary,
-                fontSize: '14px',
+                fontSize: '16px',
                 fontWeight: 700,
               }}
             />

@@ -168,7 +168,7 @@ export const FinancialHealthScoreCard: React.FC<Props> = ({
                 {grade}
               </span>
             </div>
-            <div className="fs-9 text-truncate mt-0.5" style={{ color: theme.textMuted, maxWidth: '240px' }}>
+            <div className="fs-9 mt-0.5" style={{ color: theme.textMuted, lineHeight: '14px' }}>
               {summaryText}
             </div>
           </div>
@@ -228,11 +228,11 @@ export const FinancialHealthScoreCard: React.FC<Props> = ({
               className="p-2.5 rounded-2xl border"
               style={{ backgroundColor: theme.surfaceSubtle, borderColor: theme.borderHairline }}
             >
-              <div className="d-flex align-items-center justify-content-between mb-1">
+              <div className="d-flex align-items-center justify-content-between mb-1 gap-2">
                 <span className="fs-9 fw-semibold text-truncate" style={{ color: theme.textMuted }}>
                   Savings Buffer
                 </span>
-                <span className="fs-9 fw-bold" style={{ color: theme.textPrimary }}>
+                <span className="fs-9 fw-bold flex-shrink-0" style={{ color: theme.textPrimary }}>
                   {savingsScore}/25
                 </span>
               </div>

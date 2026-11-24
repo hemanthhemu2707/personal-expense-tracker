@@ -1,6 +1,36 @@
 import { Expense, TargetMetrics, BankAccount, Loan } from '@expense-tracker/shared';
 
 /**
+ * Cross-platform safe mobile text/WhatsApp sharing
+ * Avoids blank in-app browser tabs by utilizing Web Share API or native whatsapp:// schema
+ */
+export async function safeShareText(title: string, text: string) {
+  // 1. Try Native Web Share API (Opens iOS / Android native share sheet with WhatsApp)
+  if (typeof navigator !== 'undefined' && navigator.share) {
+    try {
+      await navigator.share({
+        title,
+        text,
+      });
+      return;
+    } catch (err: any) {
+      // User cancelled share or aborted, ignore abort error
+      if (err?.name === 'AbortError') return;
+    }
+  }
+
+  // 2. Mobile deep link to native WhatsApp app
+  const isMobile = typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  if (isMobile) {
+    window.location.href = `whatsapp://send?text=${encodeURIComponent(text)}`;
+    return;
+  }
+
+  // 3. Desktop web browser fallback
+  window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+}
+
+/**
  * Generates formatted text of today's expenses and opens WhatsApp
  */
 export function shareDailySummaryToWhatsApp(
@@ -46,8 +76,7 @@ export function shareDailySummaryToWhatsApp(
   }
   text += `\n_Logged with FinTracker_ 🚀`;
 
-  const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
-  window.open(waUrl, '_blank');
+  safeShareText('FinTracker Daily Summary', text);
 }
 
 /**

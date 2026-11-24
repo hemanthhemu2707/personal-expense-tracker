@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { AppTheme, THEME_OPTIONS, getSavedTheme, applyTheme } from '../../services/theme';
 import { haptics } from '../../utils/haptics';
+import { playPhonePeChime } from '../../services/phonepeAudio';
 
 interface Props {
   isOpen: boolean;
@@ -116,7 +117,9 @@ export const ProfileModal: React.FC<Props> = ({
     await onUpdateIncome(val);
     setIsSaving(false);
     setSaveSuccess(true);
-    setTimeout(() => setSaveSuccess(false), 2000);
+    playPhonePeChime();
+    haptics.success();
+    setTimeout(() => setSaveSuccess(false), 2500);
   };
 
   return (
@@ -225,20 +228,21 @@ export const ProfileModal: React.FC<Props> = ({
             {/* Budget & Salary Config Button */}
             {onOpenBudgetConfig && (
               <button
-                className="btn btn-outline-light w-100 text-start d-flex justify-content-between align-items-center p-3 rounded-4"
+                className="w-100 text-start d-flex justify-content-between align-items-center p-3 rounded-4 border cursor-pointer transition active:scale-[0.98]"
                 style={{
                   backgroundColor: 'var(--ios-surface-subtle, #1E293B)',
-                  borderColor: 'var(--ios-border-hairline, #1F2937)'
+                  borderColor: 'var(--ios-border-hairline, #1F2937)',
+                  color: 'var(--ios-text-primary, #F8FAFC)'
                 }}
                 onClick={() => {
                   onClose();
                   onOpenBudgetConfig();
                 }}
               >
-                <div className="d-flex align-items-center gap-2">
-                  <Sliders size={18} className="text-info" />
+                <div className="d-flex align-items-center gap-2.5">
+                  <Sliders size={18} className="text-info flex-shrink-0" />
                   <div>
-                    <span className="fw-semibold d-block" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>Budget & Salary Day Config</span>
+                    <span className="fw-semibold d-block" style={{ color: 'var(--ios-text-primary, #F8FAFC)', fontSize: '14px' }}>Budget & Salary Day Config</span>
                     <span className="text-dim fs-8">Salary Day: {getOrdinalSuffix(user.salaryDay || 2)} of month</span>
                   </div>
                 </div>
@@ -248,19 +252,20 @@ export const ProfileModal: React.FC<Props> = ({
 
             {/* Categories Button */}
             <button
-              className="btn btn-outline-light w-100 text-start d-flex justify-content-between align-items-center p-3 rounded-4"
+              className="w-100 text-start d-flex justify-content-between align-items-center p-3 rounded-4 border cursor-pointer transition active:scale-[0.98]"
               style={{
                 backgroundColor: 'var(--ios-surface-subtle, #1E293B)',
-                borderColor: 'var(--ios-border-hairline, #1F2937)'
+                borderColor: 'var(--ios-border-hairline, #1F2937)',
+                color: 'var(--ios-text-primary, #F8FAFC)'
               }}
               onClick={() => {
                 onClose();
                 onOpenCategories();
               }}
             >
-              <div className="d-flex align-items-center gap-2">
-                <Tag size={18} className="text-emerald" />
-                <span className="fw-semibold" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>Customize & Edit Categories</span>
+              <div className="d-flex align-items-center gap-2.5">
+                <Tag size={18} className="text-emerald flex-shrink-0" />
+                <span className="fw-semibold" style={{ color: 'var(--ios-text-primary, #F8FAFC)', fontSize: '14px' }}>Customize & Edit Categories</span>
               </div>
               <span className="text-dim fs-8 text-nowrap flex-shrink-0 ms-2">Configure ➔</span>
             </button>
@@ -268,20 +273,21 @@ export const ProfileModal: React.FC<Props> = ({
             {/* Email Notifications Button */}
             {onOpenEmailConfig && (
               <button
-                className="btn btn-outline-light w-100 text-start d-flex justify-content-between align-items-center p-3 rounded-4"
+                className="w-100 text-start d-flex justify-content-between align-items-center p-3 rounded-4 border cursor-pointer transition active:scale-[0.98]"
                 style={{
                   backgroundColor: 'var(--ios-surface-subtle, #1E293B)',
-                  borderColor: 'var(--ios-border-hairline, #1F2937)'
+                  borderColor: 'var(--ios-border-hairline, #1F2937)',
+                  color: 'var(--ios-text-primary, #F8FAFC)'
                 }}
                 onClick={() => {
                   onClose();
                   onOpenEmailConfig();
                 }}
               >
-                <div className="d-flex align-items-center gap-2">
-                  <Bell size={18} className="text-warning" />
+                <div className="d-flex align-items-center gap-2.5">
+                  <Bell size={18} className="text-warning flex-shrink-0" />
                   <div>
-                    <span className="fw-semibold d-block" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>Automated Email Alerts & Triggers</span>
+                    <span className="fw-semibold d-block" style={{ color: 'var(--ios-text-primary, #F8FAFC)', fontSize: '14px' }}>Automated Email Alerts & Triggers</span>
                     <span className="text-dim fs-8">Daily digests, breach warnings & SMTP</span>
                   </div>
                 </div>

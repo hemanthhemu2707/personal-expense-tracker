@@ -228,7 +228,7 @@ export const BillRadarModal: React.FC<Props> = ({
           backgroundColor: theme.surfaceCard,
           borderColor: theme.borderHairline,
           borderRadius: '20px',
-          padding: '20px',
+          padding: '24px 20px 20px 20px',
           maxWidth: '520px',
           maxHeight: '90vh',
           boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',
@@ -324,9 +324,9 @@ export const BillRadarModal: React.FC<Props> = ({
               }}
             >
               {formatAmount(totalMonthlyCommitment)}
-              <span className="ms-2 fw-normal" style={{ fontSize: '12px', color: theme.textSecondary }}>
-                across {allRadarItems.length} active bills
-              </span>
+            </div>
+            <div className="fw-normal mt-0.5" style={{ fontSize: '12px', color: theme.textSecondary }}>
+              across {allRadarItems.length} active recurring bills
             </div>
           </div>
 
@@ -393,7 +393,7 @@ export const BillRadarModal: React.FC<Props> = ({
                     {item.icon}
                   </div>
                   <div className="min-w-0">
-                    <div className="text-truncate" style={{ fontSize: '16px', lineHeight: '24px', fontWeight: 600, color: theme.textPrimary }}>
+                    <div style={{ fontSize: '14px', lineHeight: '18px', fontWeight: 600, color: theme.textPrimary }}>
                       {item.name}
                     </div>
                     <div style={{ fontSize: '12px', lineHeight: '16px', color: theme.textSecondary }}>

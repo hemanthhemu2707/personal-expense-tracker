@@ -39,6 +39,7 @@ import {
   ArrowDownLeft,
   Share2
 } from 'lucide-react';
+import { safeShareText } from '../../services/shareService';
 import { api } from '../../services/api';
 import { EmiCommitmentsModal } from './EmiCommitmentsModal';
 import { ReceivedAcknowledgementModal } from './ReceivedAcknowledgementModal';
@@ -459,7 +460,7 @@ export const LoanListView: React.FC<Props> = ({
             </div>
 
             {/* Commitments & Terms */}
-            <div className="p-2 rounded-3 bg-dark bg-opacity-40 border border-white border-opacity-5 mb-3 fs-8">
+            <div className="p-2.5 rounded-3 mb-3 fs-8 border" style={{ backgroundColor: 'var(--ios-surface-subtle, #1E293B)', borderColor: 'var(--ios-border-hairline, #1F2937)' }}>
               <div className="d-flex justify-content-between mb-1">
                 <span className="text-dim">Monthly Commitment:</span>
                 <span className="mono-font fw-bold text-white">
@@ -492,7 +493,8 @@ export const LoanListView: React.FC<Props> = ({
                 <span>Pay EMI</span>
               </button>
               <button
-                className="btn btn-sm btn-outline-light flex-fill py-1.5 text-nowrap d-flex align-items-center justify-content-center gap-1"
+                className="btn btn-sm flex-fill py-1.5 text-nowrap d-flex align-items-center justify-content-center gap-1 border"
+                style={{ backgroundColor: 'var(--ios-surface-subtle, #1E293B)', borderColor: 'var(--ios-border-hairline, #1F2937)', color: 'var(--ios-text-primary, #F8FAFC)' }}
                 onClick={() => openRepayModal(loan, 'Prepayment')}
               >
                 <span>Prepay</span>
@@ -506,7 +508,7 @@ export const LoanListView: React.FC<Props> = ({
                 onClick={() => {
                   const amountStr = formatINR(loan.currentOutstanding);
                   const msg = `Hi, updating our ledger: current outstanding balance for "${loan.loanName}" is ${amountStr}.`;
-                  window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank');
+                  safeShareText('Loan Balance Update', msg);
                 }}
               >
                 <Share2 size={13} />
@@ -623,7 +625,7 @@ export const LoanListView: React.FC<Props> = ({
                 const amountStr = formatINR(loan.currentOutstanding);
                 const upi = localStorage.getItem('finTracker_my_upi') || 'hemanth@okhdfcbank';
                 const msg = `Hi ${contact}, hope you are doing well!\n\nJust a gentle reminder regarding the pending amount of ${amountStr} for "${loan.loanName}".\n\nYou can pay directly via UPI: ${upi}\nOr tap: upi://pay?pa=${upi}&pn=Hemanth&am=${loan.currentOutstanding}&cu=INR\n\nThanks!`;
-                window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(msg)}`, '_blank');
+                safeShareText('Payment Reminder', msg);
               }}
             >
               <Share2 size={13} />
@@ -1185,14 +1187,14 @@ export const LoanListView: React.FC<Props> = ({
                         </div>
                       </div>
 
-                      <div className="d-flex align-items-center justify-content-between pt-2 border-top border-white border-opacity-10 mt-1">
+                      <div className="d-flex flex-wrap align-items-center justify-content-between pt-2 border-top border-white border-opacity-10 mt-1 gap-2">
                         <div className="d-flex align-items-center gap-2 fs-9 mono-font">
                           <span className="text-success">Principal: {formatINR(rep.principalComponent || 0)}</span>
                           {Number(rep.interestComponent) > 0 && (
                             <span className="text-warning">Interest: {formatINR(rep.interestComponent || 0)}</span>
                           )}
                         </div>
-                        <div className="d-flex align-items-center gap-1.5">
+                        <div className="d-flex align-items-center gap-1.5 ms-auto flex-shrink-0">
                           <button
                             type="button"
                             className="btn btn-sm btn-outline-primary py-1 px-2.5 rounded-3 fs-8 d-flex align-items-center gap-1"
@@ -1780,14 +1782,14 @@ export const LoanListView: React.FC<Props> = ({
                               </div>
                             </div>
 
-                            <div className="d-flex align-items-center justify-content-between pt-2 border-top border-white border-opacity-10 mt-1">
+                            <div className="d-flex flex-wrap align-items-center justify-content-between pt-2 border-top border-white border-opacity-10 mt-1 gap-2">
                               <div className="d-flex align-items-center gap-2 fs-9 mono-font">
                                 <span className="text-success">Principal: {formatINR(rep.principalComponent || 0)}</span>
                                 {Number(rep.interestComponent) > 0 && (
                                   <span className="text-warning">Interest: {formatINR(rep.interestComponent || 0)}</span>
                                 )}
                               </div>
-                              <div className="d-flex align-items-center gap-1.5">
+                              <div className="d-flex align-items-center gap-1.5 ms-auto flex-shrink-0">
                                 <button
                                   type="button"
                                   className="btn btn-sm btn-outline-primary py-1 px-2.5 rounded-3 fs-8 d-flex align-items-center gap-1"

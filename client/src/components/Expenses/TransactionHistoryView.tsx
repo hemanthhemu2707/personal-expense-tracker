@@ -878,41 +878,41 @@ export const TransactionHistoryView: React.FC<Props> = ({
         }}
       >
         {/* Preset Chips */}
-        <div className="d-flex align-items-center gap-1.5 overflow-x-auto pb-2 mb-3 scrollbar-none">
-          <span className="text-dim fs-8 fw-semibold me-1 d-flex align-items-center gap-1 text-nowrap">
+        <div className="d-flex align-items-center gap-1.5 overflow-x-auto pb-2 mb-3 scrollbar-none flex-nowrap pe-3">
+          <span className="text-dim fs-8 fw-semibold me-1 d-flex align-items-center gap-1 text-nowrap flex-shrink-0">
             <ListFilter size={13} /> Quick Filter:
           </span>
           <button
             type="button"
-            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap ${activePreset === 'all' ? 'active' : ''}`}
+            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap flex-shrink-0 ${activePreset === 'all' ? 'active' : ''}`}
             onClick={() => applyPreset('all')}
           >
             All Records ({expenses.length})
           </button>
           <button
             type="button"
-            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap ${activePreset === 'today' ? 'active' : ''}`}
+            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap flex-shrink-0 ${activePreset === 'today' ? 'active' : ''}`}
             onClick={() => applyPreset('today')}
           >
             Today
           </button>
           <button
             type="button"
-            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap ${activePreset === '7days' ? 'active' : ''}`}
+            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap flex-shrink-0 ${activePreset === '7days' ? 'active' : ''}`}
             onClick={() => applyPreset('7days')}
           >
             Last 7 Days
           </button>
           <button
             type="button"
-            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap ${activePreset === 'thisMonth' ? 'active' : ''}`}
+            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap flex-shrink-0 ${activePreset === 'thisMonth' ? 'active' : ''}`}
             onClick={() => applyPreset('thisMonth')}
           >
             This Month
           </button>
           <button
             type="button"
-            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap ${activePreset === 'highTicket' ? 'active' : ''}`}
+            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap flex-shrink-0 ${activePreset === 'highTicket' ? 'active' : ''}`}
             onClick={() => applyPreset('highTicket')}
           >
             💎 High Ticket (≥₹500)
@@ -921,7 +921,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
           {(search || selectedCat !== 'all' || selectedPaymentMethod !== 'all' || selectedBank !== 'all' || startDate || endDate || minAmount > 0) && (
             <button
               type="button"
-              className="btn btn-sm btn-link text-dim text-hover-danger p-0 ms-auto fs-8 text-nowrap d-flex align-items-center gap-1"
+              className="btn btn-sm btn-link text-dim text-hover-danger p-0 ms-auto fs-8 text-nowrap d-flex align-items-center gap-1 flex-shrink-0"
               onClick={resetFilters}
             >
               <RotateCcw size={12} /> Reset Filters
@@ -933,11 +933,12 @@ export const TransactionHistoryView: React.FC<Props> = ({
         <div className="row g-2">
           {/* Search Box */}
           <div className="col-12 col-md-4">
-            <div className="position-relative">
-              <Search size={15} className="position-absolute text-dim" style={{ left: '12px', top: '11px' }} />
+            <div className="position-relative d-flex align-items-center">
+              <Search size={15} className="position-absolute text-dim" style={{ left: '14px', pointerEvents: 'none', zIndex: 2 }} />
               <input
                 type="text"
-                className="form-control form-control-sm form-control-custom ps-5"
+                className="form-control form-control-sm form-control-custom ps-5 w-100"
+                style={{ paddingLeft: '44px !important' }}
                 placeholder="Search notes, category, bank..."
                 value={search}
                 onChange={e => setSearch(e.target.value)}
@@ -1003,29 +1004,34 @@ export const TransactionHistoryView: React.FC<Props> = ({
           </div>
 
           {/* Date Picker Start/End */}
-          <div className="col-6 col-md-2 d-flex align-items-center gap-1">
-            <input
-              type="date"
-              className="form-control form-control-sm form-control-custom mono-font"
-              style={{ colorScheme: 'dark' }}
-              value={startDate}
-              onChange={e => {
-                setStartDate(e.target.value);
-                setActivePreset('custom');
-              }}
-              title="From Date"
-            />
-            <input
-              type="date"
-              className="form-control form-control-sm form-control-custom mono-font"
-              style={{ colorScheme: 'dark' }}
-              value={endDate}
-              onChange={e => {
-                setEndDate(e.target.value);
-                setActivePreset('custom');
-              }}
-              title="To Date"
-            />
+          <div className="col-6 col-md-2">
+            <div className="d-flex align-items-center gap-1 w-100">
+              <input
+                type="date"
+                className="form-control form-control-sm form-control-custom mono-font p-1 text-center"
+                style={{ colorScheme: 'dark', fontSize: '11px', width: '50%' }}
+                value={startDate}
+                onChange={e => {
+                  setStartDate(e.target.value);
+                  setActivePreset('custom');
+                }}
+                title="Start Date"
+                aria-label="Start Date"
+              />
+              <span className="text-dim fs-9 flex-shrink-0">-</span>
+              <input
+                type="date"
+                className="form-control form-control-sm form-control-custom mono-font p-1 text-center"
+                style={{ colorScheme: 'dark', fontSize: '11px', width: '50%' }}
+                value={endDate}
+                onChange={e => {
+                  setEndDate(e.target.value);
+                  setActivePreset('custom');
+                }}
+                title="End Date"
+                aria-label="End Date"
+              />
+            </div>
           </div>
         </div>
       </div>

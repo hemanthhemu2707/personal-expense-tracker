@@ -4,6 +4,7 @@ import { X, Users, QrCode, Share2, Check, Copy, ArrowRight, Sparkles, Plus, Minu
 import QRCode from 'qrcode';
 import { haptics } from '../../utils/haptics';
 import confetti from 'canvas-confetti';
+import { safeShareText } from '../../services/shareService';
 
 interface Props {
   isOpen: boolean;
@@ -89,7 +90,7 @@ export const SplitBillModal: React.FC<Props> = ({
         `🔗 *Tap to Pay:* ${upiUri}`;
     }
 
-    window.open(`https://api.whatsapp.com/send?text=${encodeURIComponent(text)}`, '_blank');
+    safeShareText(`Bill Split: ${description}`, text);
   };
 
   const handleCopyUPI = () => {

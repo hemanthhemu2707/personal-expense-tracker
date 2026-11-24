@@ -15,6 +15,7 @@ import { TargetMetrics, formatINR, User } from '@expense-tracker/shared';
 import { SemanticTheme } from '../../theme/tokens';
 import { AppBrandingConfig } from '../../services/brandingService';
 import { haptics } from '../../utils/haptics';
+import { safeShareText } from '../../services/shareService';
 
 interface Props {
   isOpen: boolean;
@@ -198,27 +199,16 @@ export const InfographicShareModal: React.FC<Props> = ({
 
   const handleShareWhatsApp = () => {
     haptics.medium();
-    const text = encodeURIComponent(
+    const rawText =
       `📊 *${appName} Financial Sprint Summary*\n\n` +
       `👤 *User:* ${userName}\n` +
       `💸 *Total Outflow:* ${formatAmount(spentThisMonth)}\n` +
       `🎯 *Daily Pacing:* ${formatAmount(spentToday)} of ${formatAmount(dailyTarget)}\n` +
       `🔥 *Discipline Streak:* 7 Days On Track\n` +
       `🛡️ *Financial Health:* A+ Prime Control\n\n` +
-      `Tracked with ${appName} • https://personal-expense-tracker-beryl.vercel.app`
-    );
+      `Tracked with ${appName} • https://personal-expense-tracker-beryl.vercel.app`;
 
-    if (navigator.share) {
-      navigator.share({
-        title: `${appName} Financial Report`,
-        text: decodeURIComponent(text),
-        url: 'https://personal-expense-tracker-beryl.vercel.app',
-      }).catch(() => {
-        window.open(`https://wa.me/?text=${text}`, '_blank');
-      });
-    } else {
-      window.open(`https://wa.me/?text=${text}`, '_blank');
-    }
+    safeShareText(`${appName} Financial Report`, rawText);
   };
 
   const handleCopyText = () => {

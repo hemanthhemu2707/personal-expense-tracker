@@ -840,6 +840,12 @@ body {
   transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1) !important;
 }
 
+.form-control-custom.ps-5,
+.ios-input-box.ps-5,
+.form-control-custom.search-input-padding {
+  padding-left: 44px !important;
+}
+
 .form-control:focus,
 .form-select:focus,
 .form-control-custom:focus,
@@ -1389,6 +1395,8 @@ body {
   }
   .app-scroll-content {
     padding-bottom: calc(110px + env(safe-area-inset-bottom, 0px)) !important;
+    overflow-x: hidden !important;
+    max-width: 100vw !important;
   }
 }
 

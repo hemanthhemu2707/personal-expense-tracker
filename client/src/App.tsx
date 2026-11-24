@@ -578,6 +578,21 @@ export const App: React.FC = () => {
       await api.updateExpense(id, dto);
       await loadData(false);
       setEditingExpense(null);
+
+      // Trigger PhonePe update success receipt
+      const cat = data?.categories?.find(c => c.id === dto.categoryId);
+      const bank = data?.bankAccounts?.find(b => b.id === dto.bankAccountId);
+      setPhonePeReceipt({
+        amount: dto.amount,
+        description: dto.description || cat?.name || 'Expense Modified',
+        categoryName: cat?.name,
+        categoryIcon: cat?.icon,
+        bankName: bank?.bankName || (bank as any)?.name || 'Primary Bank Account',
+        date: dto.expenseDate,
+        actionType: 'update',
+        title: 'Updated Successfully',
+      });
+
       return true;
     } catch (err: any) {
       alert(err.message || 'Failed to update expense');
@@ -641,6 +656,17 @@ export const App: React.FC = () => {
       haptics.success();
       setExpenseToDelete(null);
       setIsDeletingExpense(false);
+
+      // Trigger PhonePe deletion & refund receipt
+      setPhonePeReceipt({
+        amount: deletedAmount,
+        description: expenseToDelete.description || expenseToDelete.categoryName || 'Expense Record',
+        bankName: expenseToDelete.bankName || 'Primary Bank Account',
+        date: targetDate,
+        actionType: 'delete',
+        title: 'Deleted & Refunded',
+      });
+
       // Background sync to verify database state
       await loadData(false);
     } catch (err: any) {
@@ -897,6 +923,8 @@ export const App: React.FC = () => {
                   style={{
                     padding: '16px 16px 120px 16px',
                     width: '100%',
+                    maxWidth: '100vw',
+                    overflowX: 'hidden',
                   }}
                 >
                   {/* TAB 1: BENTO DASHBOARD VIEW */}
@@ -1117,8 +1145,8 @@ export const App: React.FC = () => {
                       width: '48px',
                       height: '48px',
                       marginTop: '-20px',
-                      background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
-                      boxShadow: '0 8px 20px rgba(16, 185, 129, 0.45)',
+                      background: 'linear-gradient(135deg, #6739B7 0%, #5f259f 100%)',
+                      boxShadow: '0 8px 20px rgba(95, 37, 159, 0.45)',
                       color: '#FFFFFF',
                       flexShrink: 0,
                     }}
