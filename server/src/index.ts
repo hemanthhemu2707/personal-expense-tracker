@@ -1,12 +1,16 @@
 import app from './app';
 import { ENV } from './config/env';
 import { initializeDatabase } from './config/db';
+import { startPushCronRunner } from './services/pushNotificationService';
 
 async function startServer() {
   console.log('🚀 Starting Personal Daily Expense Manager & Debt Tracker API Server...');
 
   // Initialize MSSQL Database or Resilient Fallback
   await initializeDatabase();
+
+  // Start background push notification scheduler
+  startPushCronRunner();
 
   app.listen(ENV.PORT, () => {
     console.log(`\n============================================================`);

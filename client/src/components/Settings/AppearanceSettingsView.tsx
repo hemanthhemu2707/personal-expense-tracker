@@ -36,6 +36,7 @@ import {
   requestNotificationPermission,
   getNotificationPermissionStatus,
   sendTestNotification,
+  registerServiceWorkerAndSyncPush,
   NotificationConfig
 } from '../../services/notificationService';
 import { haptics } from '../../utils/haptics';
@@ -143,6 +144,10 @@ export const AppearanceSettingsView: React.FC<Props> = ({
     const updated: NotificationConfig = { ...notifConfig, enabled: nextEnabled };
     setNotifConfig(updated);
     saveNotificationConfig(updated);
+
+    if (nextEnabled) {
+      registerServiceWorkerAndSyncPush(appNameInput || 'FinTracker').catch(() => {});
+    }
   };
 
   const handleSetInterval = (minutes: number) => {
@@ -151,6 +156,7 @@ export const AppearanceSettingsView: React.FC<Props> = ({
     setNotifConfig(updated);
     setCustomMinutesInput(minutes.toString());
     saveNotificationConfig(updated);
+    registerServiceWorkerAndSyncPush(appNameInput || 'FinTracker').catch(() => {});
   };
 
   const handleToggleSound = () => {
@@ -684,6 +690,26 @@ export const AppearanceSettingsView: React.FC<Props> = ({
               Grant
             </button>
           )}
+        </div>
+
+        {/* Real Mobile Background Delivery & iPhone PWA Notice */}
+        <div
+          style={{
+            padding: '10px 12px',
+            borderRadius: '12px',
+            backgroundColor: `${theme.accentPrimary}10`,
+            border: `1px solid ${theme.accentPrimary}30`,
+            fontSize: '11px',
+            lineHeight: '1.45',
+            color: theme.textSecondary,
+          }}
+        >
+          <div style={{ fontWeight: 700, color: theme.accentPrimary, marginBottom: '2px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+            <span>☁️ Server-Synced &amp; Background Web Push</span>
+          </div>
+          <div>
+            Reminders are stored in device storage &amp; synced with the backend Push Manager. To receive alerts on iPhone while the app is closed, open Safari, tap Share [↑] &amp; select <strong>&quot;Add to Home Screen&quot;</strong>.
+          </div>
         </div>
 
         {/* Notification Frequency / Interval Selector */}

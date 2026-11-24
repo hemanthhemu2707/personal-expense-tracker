@@ -22,6 +22,7 @@ import {
 import {
   startNotificationScheduler,
   stopNotificationScheduler,
+  registerServiceWorkerAndSyncPush,
 } from './services/notificationService';
 import { NotificationToast } from './components/Notifications/NotificationToast';
 import { EmotionalVibeBanner } from './components/Dashboard/EmotionalVibeBanner';
@@ -370,14 +371,23 @@ export const App: React.FC = () => {
   const [isOnline, setIsOnline] = useState(navigator.onLine);
   const [offlineCount, setOfflineCount] = useState(getOfflineQueue().length);
 
-  // Unregister any stale legacy service worker from old projects
+  // Register active PWA Service Worker for lock-screen Web Push notifications
   useEffect(() => {
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.getRegistrations().then(registrations => {
-        registrations.forEach(r => r.unregister());
-      });
+      navigator.serviceWorker
+        .register('/sw.js', { scope: '/' })
+        .then(() => {
+          // If notifications are enabled, ensure push subscription is synced with server
+          const notifCfg = JSON.parse(localStorage.getItem('fintracker_notifications_config_v2') || '{}');
+          if (notifCfg.enabled && Notification.permission === 'granted') {
+            registerServiceWorkerAndSyncPush(branding.name).catch(() => {});
+          }
+        })
+        .catch((err) => {
+          console.warn('ServiceWorker registration error:', err);
+        });
     }
-  }, []);
+  }, [branding.name]);
 
   // Fetch all dashboard data
   const loadData = useCallback(async (isInitial = false) => {

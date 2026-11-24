@@ -360,7 +360,85 @@ export function stopNotificationScheduler() {
 }
 
 /**
- * Triggers an immediate test notification with haptics, chime, in-app banner, and native push.
+ * Converts URL-safe base64 string to Uint8Array for PushManager applicationServerKey.
+ */
+function urlBase64ToUint8Array(base64String: string) {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/\-/g, '+').replace(/_/g, '/');
+  const rawData = window.atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+/**
+ * Registers /sw.js, subscribes to browser PushManager with VAPID key,
+ * and securely saves the subscription on the backend server for background push delivery.
+ */
+export async function registerServiceWorkerAndSyncPush(appName = 'FinTracker'): Promise<boolean> {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
+    return false;
+  }
+
+  try {
+    const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' });
+    await navigator.serviceWorker.ready;
+
+    if (!('PushManager' in window) || Notification.permission !== 'granted') {
+      return false;
+    }
+
+    let vapidPublicKey = 'BORgTDd36mHJAjMt6SPEugvOFyQZ1EDmWQVsf45Shb1BiyLUZnIXVxWcRoHfOo5fHqibwcHwsKHCb5hSWUpzmIk';
+    try {
+      const res = await fetch('/api/notifications/vapid-key');
+      if (res.ok) {
+        const data = await res.json();
+        if (data.publicKey) vapidPublicKey = data.publicKey;
+      }
+    } catch {}
+
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(vapidPublicKey),
+      });
+    }
+
+    const config = getSavedNotificationConfig();
+    const token = localStorage.getItem('token');
+
+    // Sync subscription and reminder interval to server database
+    await fetch('/api/notifications/push-subscribe', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({
+        endpoint: sub.endpoint,
+        keys: {
+          p256dh: btoa(String.fromCharCode.apply(null, Array.from(new Uint8Array(sub.getKey('p256dh') || new ArrayBuffer(0))))),
+          auth: btoa(String.fromCharCode.apply(null, Array.from(new Uint8Array(sub.getKey('auth') || new ArrayBuffer(0))))),
+        },
+        intervalMinutes: config.intervalMinutes,
+        appName,
+        enabled: config.enabled,
+        userAgent: navigator.userAgent,
+      }),
+    });
+
+    return true;
+  } catch (err) {
+    console.warn('registerServiceWorkerAndSyncPush notice:', err);
+    return false;
+  }
+}
+
+/**
+ * Triggers an immediate test notification with haptics, chime, in-app banner, and real backend Web Push.
  */
 export async function sendTestNotification(appName = 'FinTracker'): Promise<boolean> {
   const perm = getNotificationPermissionStatus();
@@ -368,11 +446,30 @@ export async function sendTestNotification(appName = 'FinTracker'): Promise<bool
     await requestNotificationPermission();
   }
 
+  // 1. In-App instant audio chime and toast banner
   await sendAppNotification(
     `🔔 ${appName}: Push Notifications Active!`,
-    `Notifications are working properly! You will receive financial updates and reminders at your configured interval.`,
+    `Push reminders are working! You will receive financial updates and reminders at your configured interval.`,
     { requireInteraction: true }
   );
+
+  // 2. Ensure Service Worker & Push Subscription is synced to server
+  await registerServiceWorkerAndSyncPush(appName);
+
+  // 3. Dispatch real server-side Web Push through APNs/FCM for native lock-screen testing
+  try {
+    const token = localStorage.getItem('token');
+    await fetch('/api/notifications/push-test', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({ appName }),
+    });
+  } catch (err) {
+    console.warn('Server push test notice:', err);
+  }
 
   return true;
 }

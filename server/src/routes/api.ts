@@ -45,7 +45,12 @@ import {
   sendTestNotification,
   getEmailLogsHandler,
   getTemplatePreviewHandler,
-  triggerDailyDigestHandler
+  triggerDailyDigestHandler,
+  getVapidKeyHandler,
+  subscribePushHandler,
+  unsubscribePushHandler,
+  testPushHandler,
+  cronPushHandler
 } from '../controllers/notificationController';
 import {
   getDocuments,
@@ -134,6 +139,13 @@ router.post('/notifications/test', authMiddleware, sendTestNotification);
 router.get('/notifications/logs', authMiddleware, getEmailLogsHandler);
 router.get('/notifications/preview/:type', authMiddleware, getTemplatePreviewHandler);
 router.post('/notifications/trigger-digest', authMiddleware, triggerDailyDigestHandler);
+
+// Background Mobile Web Push Notifications (APNs / FCM via VAPID)
+router.get('/notifications/vapid-key', getVapidKeyHandler);
+router.post('/notifications/push-subscribe', authMiddleware, subscribePushHandler);
+router.post('/notifications/push-unsubscribe', authMiddleware, unsubscribePushHandler);
+router.post('/notifications/push-test', authMiddleware, testPushHandler);
+router.all('/notifications/push-cron', cronPushHandler);
 
 // My Documents & File Vault
 router.get('/documents', authMiddleware, getDocuments);
