@@ -4,7 +4,6 @@
 // and Google FCM (Android Chrome) with VAPID signatures even when app is closed.
 // ============================================================================
 
-import webpush from 'web-push';
 import fs from 'fs';
 import path from 'path';
 
@@ -13,8 +12,15 @@ export const VAPID_PUBLIC_KEY = process.env.VAPID_PUBLIC_KEY || 'BORgTDd36mHJAjM
 export const VAPID_PRIVATE_KEY = process.env.VAPID_PRIVATE_KEY || '562erFHr58HP_U0jG8i5psDekv8zrJK4AN5Df1Y_ISU';
 export const VAPID_SUBJECT = process.env.VAPID_SUBJECT || 'mailto:support@fintracker.app';
 
+// Safe dynamic loader for web-push (works across CommonJS, ESM, and Vercel Serverless)
+let webpush: any = null;
 try {
-  webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const wp = require('web-push');
+  webpush = wp.default || wp;
+  if (webpush && typeof webpush.setVapidDetails === 'function') {
+    webpush.setVapidDetails(VAPID_SUBJECT, VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY);
+  }
 } catch (e) {
   console.warn('VAPID setup notice:', e);
 }
@@ -149,6 +155,10 @@ export async function sendPushToSubscription(
   });
 
   try {
+    if (!webpush || typeof webpush.sendNotification !== 'function') {
+      console.warn('Web Push library not initialized');
+      return false;
+    }
     await webpush.sendNotification(pushSubscription, payloadString, {
       TTL: 60 * 60 * 24, // 24 hours
       urgency: 'high',
