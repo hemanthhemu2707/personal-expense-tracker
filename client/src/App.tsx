@@ -328,6 +328,25 @@ export const App: React.FC = () => {
     return isEnabled && !isUnlocked;
   });
 
+  // Privacy Mode (Mask Balances & Sensitive Figures)
+  const [isPrivacyMode, setIsPrivacyMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('fintracker_privacy_mode') === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const togglePrivacyMode = () => {
+    setIsPrivacyMode((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('fintracker_privacy_mode', String(next));
+      } catch {}
+      return next;
+    });
+  };
+
   // Consecutive Daily Logging Streak
   const loggingStreak = React.useMemo(() => {
     const all = data?.allExpenses || data?.recentExpenses || [];
@@ -861,6 +880,8 @@ export const App: React.FC = () => {
                       theme={theme}
                       themeMode={resolvedThemeName}
                       branding={branding}
+                      isPrivacyMode={isPrivacyMode}
+                      onTogglePrivacyMode={togglePrivacyMode}
                       onToggleTheme={() => setThemePreference(resolvedThemeName === 'dark' ? 'light' : 'dark')}
                       onOpenQuickAdd={() => {
                         setEditingExpense(null);
@@ -897,6 +918,7 @@ export const App: React.FC = () => {
                             paymentMethods={data.paymentMethods || []}
                             bankAccounts={data.bankAccounts || []}
                             metrics={data.metrics}
+                            isPrivacyMode={isPrivacyMode}
                             onDelete={handleDeleteExpense}
                             onEdit={(exp) => {
                               setEditingExpense(exp);

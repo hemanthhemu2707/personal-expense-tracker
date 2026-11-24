@@ -72,6 +72,7 @@ interface Props {
   paymentMethods: PaymentMethod[];
   bankAccounts?: BankAccount[];
   metrics?: TargetMetrics;
+  isPrivacyMode?: boolean;
   onDelete: (id: number) => Promise<void>;
   onEdit?: (expense: Expense) => void;
   onRefresh: () => void;
@@ -96,10 +97,34 @@ export const TransactionHistoryView: React.FC<Props> = ({
   paymentMethods,
   bankAccounts = [],
   metrics,
+  isPrivacyMode = false,
   onDelete,
   onEdit,
   onRefresh
 }) => {
+  // Privacy Mode Formatter (Masks balances with '₹••••••' when enabled)
+  const formatAmount = (val: number | string) => (isPrivacyMode ? '₹••••••' : formatINR(val));
+
+  // Relative Date Badge Helper ('Today', 'Yesterday', etc.)
+  const getRelativeDateHeader = (dateStr: string) => {
+    if (!dateStr) return { badge: null, label: '' };
+    const now = new Date();
+    const pad = (n: number) => n.toString().padStart(2, '0');
+    const todayStr = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+
+    const yest = new Date(now);
+    yest.setDate(now.getDate() - 1);
+    const yestStr = `${yest.getFullYear()}-${pad(yest.getMonth() + 1)}-${pad(yest.getDate())}`;
+
+    if (dateStr === todayStr) {
+      return { badge: 'Today', label: formatDateIndian(dateStr), color: '#10B981' };
+    }
+    if (dateStr === yestStr) {
+      return { badge: 'Yesterday', label: formatDateIndian(dateStr), color: '#6366F1' };
+    }
+    return { badge: null, label: formatDateIndian(dateStr), color: undefined };
+  };
+
   // Filter & Search states
   const [search, setSearch] = useState('');
   const [selectedCat, setSelectedCat] = useState<string>('all');
@@ -723,7 +748,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
               whiteSpace: 'nowrap',
             }}
           >
-            {formatINR(totalFilteredAmount)}
+            {formatAmount(totalFilteredAmount)}
           </div>
           <div style={{ fontSize: '11px', color: 'var(--ios-text-muted, #64748B)', marginTop: '2px' }}>
             {txCount} records logged
@@ -760,10 +785,10 @@ export const TransactionHistoryView: React.FC<Props> = ({
               whiteSpace: 'nowrap',
             }}
           >
-            {formatINR(avgDailySpend)}
+            {formatAmount(avgDailySpend)}
           </div>
           <div style={{ fontSize: '11px', color: 'var(--ios-text-muted, #64748B)', marginTop: '2px' }}>
-            Avg {formatINR(avgTicket)}/txn
+            Avg {formatAmount(avgTicket)}/txn
           </div>
         </div>
       </div>
@@ -811,7 +836,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
                   whiteSpace: 'nowrap',
                 }}
               >
-                Safe Daily: {formatINR(metrics.dailySalaryRunway || 0)}/d
+                Safe Daily: {formatAmount(metrics.dailySalaryRunway || 0)}/d
               </div>
               <div
                 style={{
@@ -822,7 +847,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
                   whiteSpace: 'nowrap',
                 }}
               >
-                {formatINR(metrics.remainingThisMonth)} pool • {metrics.salaryCycle?.remainingDaysToSalary || 9}d left
+                {formatAmount(metrics.remainingThisMonth)} pool • {metrics.salaryCycle?.remainingDaysToSalary || 9}d left
               </div>
             </div>
           </div>
@@ -835,10 +860,10 @@ export const TransactionHistoryView: React.FC<Props> = ({
                 fontVariantNumeric: 'tabular-nums',
               }}
             >
-              {formatINR(metrics.maxCanSpendThisWeek ?? Math.max(0, (metrics.weeklyTargetFixed || 4900) - metrics.spentThisWeek))} left
+              {formatAmount(metrics.maxCanSpendThisWeek ?? Math.max(0, (metrics.weeklyTargetFixed || 4900) - metrics.spentThisWeek))} left
             </div>
             <div style={{ fontSize: '11px', color: 'var(--ios-text-muted, #64748B)' }}>
-              of {formatINR(metrics.weeklyTargetFixed || 4900)}
+              of {formatAmount(metrics.weeklyTargetFixed || 4900)}
             </div>
           </div>
         </div>
@@ -1365,79 +1390,90 @@ export const TransactionHistoryView: React.FC<Props> = ({
           <div className="d-md-none d-flex flex-column gap-2 mb-3">
             {filteredExpenses.length > 0 ? (
               groupByDate ? (
-                groupedExpenses.map(grp => (
-                  <div key={grp.date} className="d-flex flex-column gap-2 mb-2">
-                    <div className="d-flex align-items-center justify-content-between px-2 pt-2 text-dim fs-8 border-top" style={{ borderColor: 'var(--ios-border-hairline, #1F2937)' }}>
-                      <span className="fw-semibold d-flex align-items-center gap-1" style={{ color: 'var(--ios-text-secondary, #94A3B8)' }}>
-                        <Calendar size={12} className="text-emerald" /> {formatDateIndian(grp.date)}
-                      </span>
-                      <span className="mono-font fw-bold" style={{ color: 'var(--ios-status-success, #10B981)' }}>
-                        {formatINR(grp.total)} ({grp.items.length} txns)
-                      </span>
-                    </div>
-
-                    {grp.items.map(exp => {
-                      const avatarText = exp.categoryIcon || (exp.categoryName ? exp.categoryName.slice(0, 2).toUpperCase() : 'EX');
-                      return (
-                        <div
-                          key={exp.id}
-                          className="p-3 rounded-3 border d-flex align-items-center justify-content-between transition-all cursor-pointer"
-                          style={{
-                            backgroundColor: 'var(--ios-surface-card, #111827)',
-                            borderColor: 'var(--ios-border-hairline, #1F2937)'
-                          }}
-                          onClick={() => onEdit && onEdit(exp)}
-                        >
-                          <div className="d-flex align-items-center gap-2.5 min-w-0">
-                            <div
-                              className="rounded-full d-flex align-items-center justify-content-center fs-8 fw-bold flex-shrink-0"
-                              style={{
-                                width: '36px',
-                                height: '36px',
-                                backgroundColor: 'var(--ios-accent-soft, rgba(99,102,241,0.16))',
-                                color: 'var(--ios-accent-primary, #6366F1)'
-                              }}
-                            >
-                              {avatarText}
-                            </div>
-                            <div className="min-w-0">
-                              <div className="fs-8 fw-bold text-truncate" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>
-                                {exp.description || exp.categoryName}
-                              </div>
-                              <div className="fs-9 text-dim text-truncate">
-                                {exp.categoryName} • {exp.paymentMethodName || 'UPI'}
-                                {exp.bankName ? ` • ${exp.bankName}` : ''}
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="d-flex align-items-center gap-2 flex-shrink-0 ms-2">
+                groupedExpenses.map(grp => {
+                  const rel = getRelativeDateHeader(grp.date);
+                  return (
+                    <div key={grp.date} className="d-flex flex-column gap-2 mb-2">
+                      <div className="d-flex align-items-center justify-content-between px-2 pt-2 text-dim fs-8 border-top" style={{ borderColor: 'var(--ios-border-hairline, #1F2937)' }}>
+                        <span className="fw-semibold d-flex align-items-center gap-1.5" style={{ color: 'var(--ios-text-secondary, #94A3B8)' }}>
+                          {rel.badge && (
                             <span
-                              className="fs-8 fw-bold"
-                              style={{
-                                color: 'var(--ios-status-danger, #F43F5E)',
-                                fontVariantNumeric: 'tabular-nums'
-                              }}
+                              className="px-2 py-0.5 rounded-pill fs-9 fw-bold"
+                              style={{ backgroundColor: `${rel.color}22`, color: rel.color, border: `1px solid ${rel.color}44` }}
                             >
-                              -{formatINR(exp.amount)}
+                              {rel.badge}
                             </span>
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-link text-dim text-hover-danger p-0 border-0"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                onDelete(exp.id);
-                              }}
-                              title="Delete expense"
-                            >
-                              <Trash2 size={14} />
-                            </button>
+                          )}
+                          <Calendar size={12} className="text-emerald" /> {rel.label}
+                        </span>
+                        <span className="mono-font fw-bold" style={{ color: 'var(--ios-status-success, #10B981)' }}>
+                          {formatAmount(grp.total)} ({grp.items.length} txns)
+                        </span>
+                      </div>
+
+                      {grp.items.map(exp => {
+                        const avatarText = exp.categoryIcon || (exp.categoryName ? exp.categoryName.slice(0, 2).toUpperCase() : 'EX');
+                        return (
+                          <div
+                            key={exp.id}
+                            className="p-3 rounded-3 border d-flex align-items-center justify-content-between transition-all cursor-pointer"
+                            style={{
+                              backgroundColor: 'var(--ios-surface-card, #111827)',
+                              borderColor: 'var(--ios-border-hairline, #1F2937)'
+                            }}
+                            onClick={() => onEdit && onEdit(exp)}
+                          >
+                            <div className="d-flex align-items-center gap-2.5 min-w-0">
+                              <div
+                                className="rounded-full d-flex align-items-center justify-content-center fs-8 fw-bold flex-shrink-0"
+                                style={{
+                                  width: '36px',
+                                  height: '36px',
+                                  backgroundColor: 'var(--ios-accent-soft, rgba(99,102,241,0.16))',
+                                  color: 'var(--ios-accent-primary, #6366F1)'
+                                }}
+                              >
+                                {avatarText}
+                              </div>
+                              <div className="min-w-0">
+                                <div className="fs-8 fw-bold text-truncate" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>
+                                  {exp.description || exp.categoryName}
+                                </div>
+                                <div className="fs-9 text-dim text-truncate">
+                                  {exp.categoryName} • {exp.paymentMethodName || 'UPI'}
+                                  {exp.bankName ? ` • ${exp.bankName}` : ''}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="d-flex align-items-center gap-2 flex-shrink-0 ms-2">
+                              <span
+                                className="fs-8 fw-bold"
+                                style={{
+                                  color: 'var(--ios-status-danger, #F43F5E)',
+                                  fontVariantNumeric: 'tabular-nums'
+                                }}
+                              >
+                                -{formatAmount(exp.amount)}
+                              </span>
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-link text-dim text-hover-danger p-0 border-0"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  onDelete(exp.id);
+                                }}
+                                title="Delete expense"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                ))
+                        );
+                      })}
+                    </div>
+                  );
+                })
               ) : (
                 filteredExpenses.map(exp => {
                   const avatarText = exp.categoryIcon || (exp.categoryName ? exp.categoryName.slice(0, 2).toUpperCase() : 'EX');
@@ -1482,7 +1518,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
                             fontVariantNumeric: 'tabular-nums'
                           }}
                         >
-                          -{formatINR(exp.amount)}
+                          -{formatAmount(exp.amount)}
                         </span>
                         <button
                           type="button"
@@ -1550,43 +1586,53 @@ export const TransactionHistoryView: React.FC<Props> = ({
               <tbody>
                 {filteredExpenses.length > 0 ? (
                   groupByDate ? (
-                    groupedExpenses.map(grp => (
-                      <React.Fragment key={grp.date}>
-                        <tr style={{ background: 'rgba(16, 185, 129, 0.08)', borderTop: '2px solid rgba(16, 185, 129, 0.25)' }}>
-                          <td colSpan={4} className="py-2 px-3 fw-bold text-white fs-8">
-                            <span className="text-emerald me-1.5">📅</span> {formatDateIndian(grp.date)}
-                          </td>
-                          <td className="text-end py-2 mono-font fw-bold text-emerald fs-7">
-                            {formatINR(grp.total)}
-                          </td>
-                          <td className="text-center py-2 text-dim fs-9">
-                            {grp.items.length} txns
-                          </td>
-                        </tr>
-                        {grp.items.map(exp => (
-                          <tr key={exp.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-                            <td className="mono-font fs-8 text-light ps-4">{formatDateIndian(exp.expenseDate)}</td>
-                            <td>
-                              <span className="badge-soft badge-soft-info">
-                                {exp.categoryIcon || '📦'} {exp.categoryName || 'Other'}
-                              </span>
-                            </td>
-                            <td>
-                              <div className="d-flex align-items-center gap-1.5">
-                                <span className="badge-soft badge-soft-light text-dim fs-8">
-                                  {exp.paymentMethodName || 'UPI'}
+                    groupedExpenses.map(grp => {
+                      const rel = getRelativeDateHeader(grp.date);
+                      return (
+                        <React.Fragment key={grp.date}>
+                          <tr style={{ background: 'rgba(16, 185, 129, 0.08)', borderTop: '2px solid rgba(16, 185, 129, 0.25)' }}>
+                            <td colSpan={4} className="py-2 px-3 fw-bold text-white fs-8">
+                              {rel.badge && (
+                                <span
+                                  className="px-2 py-0.5 rounded-pill fs-9 fw-bold me-2"
+                                  style={{ backgroundColor: `${rel.color}22`, color: rel.color, border: `1px solid ${rel.color}44` }}
+                                >
+                                  {rel.badge}
                                 </span>
-                                {exp.bankName && (
-                                  <span className="badge-soft badge-soft-light text-info fs-8">
-                                    {exp.bankName}
+                              )}
+                              <span className="text-emerald me-1.5">📅</span> {rel.label}
+                            </td>
+                            <td className="text-end py-2 mono-font fw-bold text-emerald fs-7">
+                              {formatAmount(grp.total)}
+                            </td>
+                            <td className="text-center py-2 text-dim fs-9">
+                              {grp.items.length} txns
+                            </td>
+                          </tr>
+                          {grp.items.map(exp => (
+                            <tr key={exp.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
+                              <td className="mono-font fs-8 text-light ps-4">{formatDateIndian(exp.expenseDate)}</td>
+                              <td>
+                                <span className="badge-soft badge-soft-info">
+                                  {exp.categoryIcon || '📦'} {exp.categoryName || 'Other'}
+                                </span>
+                              </td>
+                              <td>
+                                <div className="d-flex align-items-center gap-1.5">
+                                  <span className="badge-soft badge-soft-light text-dim fs-8">
+                                    {exp.paymentMethodName || 'UPI'}
                                   </span>
-                                )}
-                              </div>
-                            </td>
-                            <td className="text-light fs-8">{exp.description || '—'}</td>
-                            <td className="text-end mono-font fw-bold fs-7 text-white">
-                              {formatINR(exp.amount)}
-                            </td>
+                                  {exp.bankName && (
+                                    <span className="badge-soft badge-soft-light text-info fs-8">
+                                      {exp.bankName}
+                                    </span>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="text-light fs-8">{exp.description || '—'}</td>
+                              <td className="text-end mono-font fw-bold fs-7 text-white">
+                                {formatAmount(exp.amount)}
+                              </td>
                             <td className="text-center">
                               <div className="d-flex align-items-center justify-content-center gap-1">
                                 {onEdit && (
@@ -1612,7 +1658,8 @@ export const TransactionHistoryView: React.FC<Props> = ({
                           </tr>
                         ))}
                       </React.Fragment>
-                    ))
+                    );
+                  })
                   ) : (
                     filteredExpenses.map(exp => (
                       <tr key={exp.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
@@ -1636,7 +1683,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
                         </td>
                         <td className="text-light fs-8">{exp.description || '—'}</td>
                         <td className="text-end mono-font fw-bold fs-7 text-white">
-                          {formatINR(exp.amount)}
+                          {formatAmount(exp.amount)}
                         </td>
                         <td className="text-center">
                           <div className="d-flex align-items-center justify-content-center gap-1">

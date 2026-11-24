@@ -817,7 +817,7 @@ export const AppearanceSettingsView: React.FC<Props> = ({
             }}
           >
             {notifConfig.soundEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
-            <span>Sound Chime ({notifConfig.soundEnabled ? 'ON' : 'OFF'})</span>
+            <span>Sound ({notifConfig.soundEnabled ? 'ON' : 'OFF'})</span>
           </button>
 
           <button

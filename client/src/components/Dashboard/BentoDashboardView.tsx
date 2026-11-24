@@ -17,7 +17,13 @@ import {
   CreditCard,
   Flame,
   Target,
-  ArrowRight
+  ArrowRight,
+  Eye,
+  EyeOff,
+  Users,
+  FileText,
+  ShieldCheck,
+  Check
 } from 'lucide-react';
 import { formatINR, formatDateIndian, User, TargetMetrics, BankAccount, Expense } from '@expense-tracker/shared';
 import { SemanticTheme } from '../../theme/tokens';
@@ -33,6 +39,8 @@ interface Props {
   theme: SemanticTheme;
   themeMode: 'light' | 'dark' | 'system';
   branding?: AppBrandingConfig;
+  isPrivacyMode?: boolean;
+  onTogglePrivacyMode?: () => void;
   onToggleTheme: () => void;
   onOpenQuickAdd: () => void;
   onOpenProfile: () => void;
@@ -47,6 +55,93 @@ interface Props {
   toastMessage?: string | null;
 }
 
+// Apple Wallet Realistic EMV Chip Graphic
+const EmvChipSvg: React.FC = () => (
+  <svg width="34" height="26" viewBox="0 0 34 26" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <rect width="34" height="26" rx="4" fill="#E5C07B" fillOpacity="0.9" />
+    <rect x="1" y="1" width="32" height="24" rx="3" stroke="#FDE047" strokeWidth="0.8" fill="none" />
+    <path d="M0 9H12M0 17H12M22 9H34M22 17H34M12 4V22M22 4V22" stroke="#78350F" strokeWidth="0.8" strokeLinecap="round" />
+    <rect x="12" y="9" width="10" height="8" rx="1.5" fill="#B45309" stroke="#FEF08A" strokeWidth="0.6" />
+  </svg>
+);
+
+// Apple Wallet Contactless Waves Graphic
+const ContactlessWaveSvg: React.FC = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.75)" strokeWidth="2.2" strokeLinecap="round">
+    <path d="M8.5 16.5a5 5 0 0 1 0-9" />
+    <path d="M12 19a8.5 8.5 0 0 1 0-14" />
+    <path d="M15.5 21.5a12 12 0 0 1 0-19" />
+  </svg>
+);
+
+// Branded Apple Wallet Indian Bank Aesthetics
+const getBankCardVisuals = (bankName: string) => {
+  const name = (bankName || '').toLowerCase();
+  if (name.includes('hdfc')) {
+    return {
+      gradient: 'linear-gradient(135deg, #0f3d87 0%, #082352 55%, #020e24 100%)',
+      badgeColor: '#60a5fa',
+      accentGlow: 'rgba(59, 130, 246, 0.4)',
+      cardTier: 'HDFC PRIORITY',
+      bankDisplay: 'HDFC BANK',
+    };
+  }
+  if (name.includes('sbi') || name.includes('state bank')) {
+    return {
+      gradient: 'linear-gradient(135deg, #1b357d 0%, #102152 55%, #050d24 100%)',
+      badgeColor: '#38bdf8',
+      accentGlow: 'rgba(56, 189, 248, 0.4)',
+      cardTier: 'GLOBAL ADVANTAGE',
+      bankDisplay: 'STATE BANK OF INDIA',
+    };
+  }
+  if (name.includes('icici')) {
+    return {
+      gradient: 'linear-gradient(135deg, #a82e1e 0%, #6e1c10 55%, #2e0904 100%)',
+      badgeColor: '#fb923c',
+      accentGlow: 'rgba(251, 146, 60, 0.4)',
+      cardTier: 'WEALTH MANAGEMENT',
+      bankDisplay: 'ICICI BANK',
+    };
+  }
+  if (name.includes('kotak')) {
+    return {
+      gradient: 'linear-gradient(135deg, #dc2626 0%, #991b1b 55%, #450a0a 100%)',
+      badgeColor: '#f87171',
+      accentGlow: 'rgba(239, 68, 68, 0.4)',
+      cardTier: 'PRIVY LEAGUE',
+      bankDisplay: 'KOTAK MAHINDRA',
+    };
+  }
+  if (name.includes('axis')) {
+    return {
+      gradient: 'linear-gradient(135deg, #831843 0%, #500724 55%, #20020e 100%)',
+      badgeColor: '#f472b6',
+      accentGlow: 'rgba(244, 114, 182, 0.4)',
+      cardTier: 'BURGUNDY RESERVE',
+      bankDisplay: 'AXIS BANK',
+    };
+  }
+  if (name.includes('cash') || name.includes('wallet') || name.includes('liquid')) {
+    return {
+      gradient: 'linear-gradient(135deg, #059669 0%, #047857 55%, #064e3b 100%)',
+      badgeColor: '#34d399',
+      accentGlow: 'rgba(16, 185, 129, 0.4)',
+      cardTier: 'INSTANT LIQUID',
+      bankDisplay: 'CASH / WALLET',
+    };
+  }
+  return {
+    gradient: 'linear-gradient(135deg, #4338ca 0%, #312e81 55%, #1e1b4b 100%)',
+    badgeColor: '#a5b4fc',
+    accentGlow: 'rgba(99, 102, 241, 0.4)',
+    cardTier: 'PLATINUM LIQUID',
+    bankDisplay: bankName.toUpperCase(),
+  };
+};
+
+const CATEGORY_PALETTE = ['#F59E0B', '#3B82F6', '#10B981', '#EC4899', '#8B5CF6', '#06B6D4', '#F43F5E', '#64748B'];
+
 export const BentoDashboardView: React.FC<Props> = ({
   user,
   metrics,
@@ -56,6 +151,8 @@ export const BentoDashboardView: React.FC<Props> = ({
   theme,
   themeMode,
   branding,
+  isPrivacyMode = false,
+  onTogglePrivacyMode,
   onToggleTheme,
   onOpenQuickAdd,
   onOpenProfile,
@@ -77,6 +174,9 @@ export const BentoDashboardView: React.FC<Props> = ({
   const budgetProgress = Math.min(100, Math.max(0, Math.round((spentThisMonth / (safeVariablePool || 1)) * 100)));
   const daysToSalary = metrics?.salaryCycle?.remainingDaysToSalary || metrics?.remainingDaysInMonth || 9;
 
+  // Privacy Mode Formatting Helper (Apple Wallet / Revolut style)
+  const formatAmount = (val: number | string) => (isPrivacyMode ? '₹••••••' : formatINR(val));
+
   // Daily target progress & pacing
   const dailyPercentage = Math.round((spentToday / (dailyTarget || 1)) * 100);
   const dailyRemaining = Math.max(0, dailyTarget - spentToday);
@@ -92,27 +192,27 @@ export const BentoDashboardView: React.FC<Props> = ({
     }
     if (spentToday <= dailyTarget * 0.5) {
       return {
-        text: `Comfortably under cap! ₹${dailyRemaining.toLocaleString('en-IN')} safe buffer remaining for today.`,
+        text: `Comfortably under cap! ${formatAmount(dailyRemaining)} safe buffer remaining for today.`,
         badge: '✨ Excellent Control',
         color: theme.statusSuccess,
       };
     }
     if (spentToday <= dailyTarget * 0.85) {
       return {
-        text: `Steady pacing. ₹${dailyRemaining.toLocaleString('en-IN')} remaining before hitting today's limit.`,
+        text: `Steady pacing. ${formatAmount(dailyRemaining)} remaining before hitting today's limit.`,
         badge: '🎯 On Track',
         color: theme.accentPrimary,
       };
     }
     if (spentToday <= dailyTarget) {
       return {
-        text: `Approaching daily limit! Only ₹${dailyRemaining.toLocaleString('en-IN')} left to stay within budget.`,
+        text: `Approaching daily limit! Only ${formatAmount(dailyRemaining)} left to stay within budget.`,
         badge: '⚠️ Caution Zone',
         color: theme.statusWarning,
       };
     }
     return {
-      text: `Daily target breached by ₹${(spentToday - dailyTarget).toLocaleString('en-IN')}. Compensate tomorrow!`,
+      text: `Daily target breached by ${formatAmount(spentToday - dailyTarget)}. Compensate tomorrow!`,
       badge: '🚨 Over Target',
       color: theme.statusDanger,
     };
@@ -182,6 +282,24 @@ export const BentoDashboardView: React.FC<Props> = ({
         </div>
 
         <div className="d-flex align-items-center gap-2 flex-shrink-0">
+          {/* Privacy Mode Eye Toggle */}
+          <button
+            type="button"
+            onClick={() => {
+              haptics.light();
+              onTogglePrivacyMode?.();
+            }}
+            className="w-9 h-9 rounded-full d-flex align-items-center justify-content-center border cursor-pointer transition active:scale-90"
+            style={{
+              backgroundColor: isPrivacyMode ? `${theme.accentPrimary}22` : theme.surfaceCard,
+              borderColor: isPrivacyMode ? theme.accentPrimary : theme.borderHairline,
+              color: isPrivacyMode ? theme.accentPrimary : theme.textSecondary,
+            }}
+            title={isPrivacyMode ? 'Disable Privacy Mode (Reveal figures)' : 'Enable Privacy Mode (Mask figures)'}
+          >
+            {isPrivacyMode ? <EyeOff size={15} /> : <Eye size={15} />}
+          </button>
+
           {/* Refresh / Sync Button */}
           <button
             type="button"
@@ -245,7 +363,108 @@ export const BentoDashboardView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* 1. DAILY SPENT VS TARGET HERO BENTO CARD (Feature #5) */}
+      {/* 1. HERO 1-TAP QUICK ACTION HUB (Apple Wallet / Revolut Style) */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+          gap: '10px',
+          width: '100%',
+        }}
+      >
+        {[
+          {
+            label: '+ Outflow',
+            sub: 'Quick Add',
+            icon: Plus,
+            color: '#10B981',
+            bg: 'linear-gradient(135deg, rgba(16, 185, 129, 0.14) 0%, rgba(5, 150, 105, 0.06) 100%)',
+            border: 'rgba(16, 185, 129, 0.35)',
+            action: () => {
+              haptics.medium();
+              onOpenQuickAdd();
+            },
+          },
+          {
+            label: '⇄ Transfer',
+            sub: 'Account',
+            icon: Send,
+            color: '#3B82F6',
+            bg: 'linear-gradient(135deg, rgba(59, 130, 246, 0.14) 0%, rgba(29, 78, 216, 0.06) 100%)',
+            border: 'rgba(59, 130, 246, 0.35)',
+            action: () => {
+              haptics.light();
+              onOpenBankAction('transfer');
+            },
+          },
+          {
+            label: '👥 Split Bill',
+            sub: 'Instant QR',
+            icon: Users,
+            color: '#8B5CF6',
+            bg: 'linear-gradient(135deg, rgba(139, 92, 246, 0.14) 0%, rgba(109, 40, 217, 0.06) 100%)',
+            border: 'rgba(139, 92, 246, 0.35)',
+            action: () => {
+              haptics.light();
+              onOpenSplitBill();
+            },
+          },
+          {
+            label: '📄 Ledger',
+            sub: 'History',
+            icon: FileText,
+            color: '#F59E0B',
+            bg: 'linear-gradient(135deg, rgba(245, 158, 11, 0.14) 0%, rgba(217, 119, 6, 0.06) 100%)',
+            border: 'rgba(245, 158, 11, 0.35)',
+            action: () => {
+              haptics.light();
+              onNavigateToLedger();
+            },
+          },
+        ].map((act) => {
+          const Icon = act.icon;
+          return (
+            <button
+              key={act.label}
+              type="button"
+              onClick={act.action}
+              className="d-flex flex-column align-items-center justify-content-center text-center border cursor-pointer transition active:scale-95"
+              style={{
+                background: act.bg,
+                borderColor: act.border,
+                borderRadius: '18px',
+                padding: '12px 6px',
+                boxShadow: theme.cardShadow,
+              }}
+            >
+              <div
+                className="w-10 h-10 rounded-2xl d-flex align-items-center justify-content-center mb-1.5 shadow-sm"
+                style={{
+                  backgroundColor: `${act.color}22`,
+                  color: act.color,
+                  border: `1px solid ${act.color}44`,
+                }}
+              >
+                <Icon size={18} strokeWidth={2.4} />
+              </div>
+              <span
+                className="text-xs font-bold leading-tight truncate w-100 px-1"
+                style={{ color: theme.textPrimary }}
+              >
+                {act.label}
+              </span>
+              <span
+                className="text-[10px] leading-tight truncate w-100 px-1 mt-0.5"
+                style={{ color: theme.textMuted }}
+              >
+                {act.sub}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* 2. DAILY SPENT VS TARGET HERO BENTO CARD */}
       <div
         className="rounded-3xl border transition-all active:scale-[0.99] cursor-pointer"
         onClick={() => {
@@ -299,10 +518,10 @@ export const BentoDashboardView: React.FC<Props> = ({
               className="text-2xl font-bold tracking-tight"
               style={{ fontVariantNumeric: 'tabular-nums', color: theme.textPrimary }}
             >
-              {formatINR(spentToday)}
+              {formatAmount(spentToday)}
             </div>
             <div className="text-[11px] font-medium mt-0.5" style={{ color: theme.textMuted }}>
-              of <strong style={{ color: theme.textSecondary }}>{formatINR(dailyTarget)}</strong> daily ceiling
+              of <strong style={{ color: theme.textSecondary }}>{formatAmount(dailyTarget)}</strong> daily ceiling
             </div>
           </div>
 
@@ -317,7 +536,7 @@ export const BentoDashboardView: React.FC<Props> = ({
               {dailyPercentage}%
             </div>
             <div className="text-[11px] font-medium" style={{ color: theme.textMuted }}>
-              {dailyRemaining > 0 ? `₹${dailyRemaining.toLocaleString('en-IN')} left` : 'Cap exceeded'}
+              {dailyRemaining > 0 ? `${formatAmount(dailyRemaining)} left` : 'Cap exceeded'}
             </div>
           </div>
         </div>
@@ -352,7 +571,7 @@ export const BentoDashboardView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* 2. 2-COLUMN METRIC CARDS (Sprint Goal + Total Net Liquid) */}
+      {/* 3. 2-COLUMN METRIC CARDS (Sprint Goal + Total Net Liquid) */}
       <div
         style={{
           display: 'grid',
@@ -457,7 +676,7 @@ export const BentoDashboardView: React.FC<Props> = ({
             className="text-lg font-bold tracking-tight mt-1 truncate"
             style={{ fontVariantNumeric: 'tabular-nums', color: theme.textPrimary }}
           >
-            {formatINR(totalLiquid)}
+            {formatAmount(totalLiquid)}
           </div>
 
           <div className="text-[11px] mt-1 d-flex align-items-center gap-1" style={{ color: theme.textMuted }}>
@@ -470,7 +689,7 @@ export const BentoDashboardView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* 3. BANK-WISE DETAILS & FLUID AMOUNT BIFURCATION (Feature #6) */}
+      {/* 4. APPLE WALLET-STYLE BANK ACCOUNT CARDS & BIFURCATION */}
       <div
         className="rounded-3xl border transition-all"
         style={{
@@ -489,14 +708,14 @@ export const BentoDashboardView: React.FC<Props> = ({
               className="w-7 h-7 rounded-xl d-flex align-items-center justify-content-center text-white"
               style={{ background: 'linear-gradient(135deg, #3B82F6 0%, #1D4ED8 100%)' }}
             >
-              <Landmark size={14} />
+              <CreditCard size={14} />
             </div>
             <div>
               <span className="text-xs font-bold d-block" style={{ color: theme.textPrimary }}>
                 Liquid Accounts &amp; Fluid Bifurcation
               </span>
               <span className="text-[10px]" style={{ color: theme.textMuted }}>
-                {formatINR(totalLiquid)} distributed across {(bankAccounts || []).length} accounts
+                {formatAmount(totalLiquid)} distributed across {(bankAccounts || []).length} accounts
               </span>
             </div>
           </div>
@@ -517,87 +736,188 @@ export const BentoDashboardView: React.FC<Props> = ({
           </button>
         </div>
 
-        {/* Bank Cards Deck */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: '100%' }}>
+        {/* Apple Wallet Bank Cards Deck */}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '100%' }}>
           {bankAccounts && bankAccounts.length > 0 ? (
             bankAccounts.map((bank) => {
               const balance = Number(bank.currentBalance || 0);
               const percentage = totalLiquid > 0 ? Math.round((balance / totalLiquid) * 100) : 0;
+              const visual = getBankCardVisuals(bank.bankName);
+              const rawNum = bank.accountNumberMasked ? bank.accountNumberMasked.replace(/[^0-9]/g, '') : '';
+              const lastFour = rawNum.length >= 4 ? rawNum.slice(-4) : (bank.accountNumberMasked || '4821');
+
               return (
                 <div
                   key={bank.id}
-                  className="rounded-2xl border transition-all"
+                  className="rounded-3xl border transition-all active:scale-[0.99]"
                   style={{
-                    backgroundColor: theme.surfaceSubtle,
-                    borderColor: theme.borderHairline,
-                    padding: '12px 14px',
+                    background: visual.gradient,
+                    borderColor: 'rgba(255, 255, 255, 0.15)',
+                    boxShadow: '0 12px 28px -6px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.25)',
+                    padding: '16px 16px 14px 16px',
+                    color: '#FFFFFF',
+                    position: 'relative',
+                    overflow: 'hidden',
                   }}
                 >
-                  <div className="d-flex align-items-center justify-content-between mb-2">
-                    <div className="d-flex align-items-center gap-2.5 min-w-0">
+                  {/* Subtle Top Specular Glass Light */}
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: '40%',
+                      background: 'linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0) 100%)',
+                      pointerEvents: 'none',
+                    }}
+                  />
+
+                  {/* Card Header: Bank Branding + Wave & Chip */}
+                  <div className="d-flex align-items-center justify-content-between mb-3 relative z-1">
+                    <div>
                       <div
-                        className="w-8 h-8 rounded-xl d-flex align-items-center justify-content-center shrink-0"
                         style={{
-                          backgroundColor: `${theme.accentPrimary}18`,
-                          color: theme.accentPrimary,
+                          fontSize: '12px',
+                          fontWeight: 800,
+                          letterSpacing: '0.06em',
+                          color: '#FFFFFF',
+                          textShadow: '0 1px 2px rgba(0,0,0,0.5)',
                         }}
                       >
-                        <Wallet size={15} />
+                        {visual.bankDisplay}
                       </div>
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold truncate" style={{ color: theme.textPrimary }}>
-                          {bank.bankName}
-                        </div>
-                        <div className="text-[10px] truncate" style={{ color: theme.textMuted }}>
-                          {bank.accountType || 'Savings'} • {bank.accountNumberMasked || 'Active'}
-                        </div>
+                      <div
+                        style={{
+                          fontSize: '9px',
+                          fontWeight: 600,
+                          letterSpacing: '0.04em',
+                          color: visual.badgeColor,
+                        }}
+                      >
+                        {visual.cardTier} • {bank.accountType || 'Savings'}
                       </div>
                     </div>
 
-                    <div className="text-right shrink-0">
-                      <div
-                        className="text-xs font-bold"
-                        style={{ fontVariantNumeric: 'tabular-nums', color: theme.textPrimary }}
-                      >
-                        {formatINR(balance)}
-                      </div>
-                      <div className="text-[10px] font-semibold" style={{ color: theme.accentPrimary }}>
-                        {percentage}% of pool
-                      </div>
+                    <div className="d-flex align-items-center gap-2">
+                      <ContactlessWaveSvg />
+                      <EmvChipSvg />
                     </div>
                   </div>
 
-                  {/* 1-Tap Quick Action Bar for This Bank */}
-                  <div className="d-flex align-items-center gap-2 pt-1.5 border-t" style={{ borderColor: theme.borderHairline }}>
+                  {/* Masked Card Number */}
+                  <div
+                    className="mb-3 relative z-1"
+                    style={{
+                      fontFamily: 'monospace',
+                      fontSize: '13px',
+                      fontWeight: 600,
+                      letterSpacing: '0.18em',
+                      color: 'rgba(255, 255, 255, 0.85)',
+                      textShadow: '0 1px 2px rgba(0,0,0,0.6)',
+                    }}
+                  >
+                    •••• •••• •••• {lastFour}
+                  </div>
+
+                  {/* Available Balance & Percentage of Pool */}
+                  <div className="d-flex align-items-end justify-content-between mb-3 relative z-1">
+                    <div>
+                      <div
+                        style={{
+                          fontSize: '9px',
+                          fontWeight: 700,
+                          letterSpacing: '0.08em',
+                          color: 'rgba(255, 255, 255, 0.65)',
+                          textTransform: 'uppercase',
+                        }}
+                      >
+                        Available Liquid
+                      </div>
+                      <div
+                        style={{
+                          fontSize: '20px',
+                          fontWeight: 800,
+                          letterSpacing: '-0.02em',
+                          color: '#FFFFFF',
+                          fontVariantNumeric: 'tabular-nums',
+                          textShadow: '0 2px 4px rgba(0,0,0,0.4)',
+                        }}
+                      >
+                        {formatAmount(balance)}
+                      </div>
+                    </div>
+
+                    <span
+                      style={{
+                        fontSize: '10px',
+                        fontWeight: 700,
+                        padding: '4px 9px',
+                        borderRadius: '9999px',
+                        backgroundColor: 'rgba(255, 255, 255, 0.16)',
+                        border: '1px solid rgba(255, 255, 255, 0.25)',
+                        backdropFilter: 'blur(8px)',
+                        color: '#FFFFFF',
+                      }}
+                    >
+                      {percentage}% of pool
+                    </span>
+                  </div>
+
+                  {/* 1-Tap Glassmorphic Action Bar */}
+                  <div
+                    className="d-flex align-items-center gap-2 pt-2 border-top relative z-1"
+                    style={{ borderColor: 'rgba(255, 255, 255, 0.18)' }}
+                  >
                     <button
                       type="button"
                       onClick={() => {
                         haptics.light();
                         onOpenBankAction('transfer', bank.id);
                       }}
-                      className="btn btn-sm flex-1 py-1 px-2 rounded-xl text-[10px] fw-semibold border transition active:scale-95"
+                      className="btn btn-sm flex-1 py-1.5 px-2 rounded-xl text-[10px] fw-bold border-0 cursor-pointer transition active:scale-95"
                       style={{
-                        backgroundColor: theme.surfaceCard,
-                        borderColor: theme.borderHairline,
-                        color: theme.textSecondary,
+                        backgroundColor: 'rgba(255, 255, 255, 0.14)',
+                        color: '#FFFFFF',
+                        backdropFilter: 'blur(8px)',
+                        boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
                       }}
                     >
                       ⇄ Transfer
                     </button>
+
                     <button
                       type="button"
                       onClick={() => {
                         haptics.light();
                         onOpenBankAction('credit', bank.id);
                       }}
-                      className="btn btn-sm flex-1 py-1 px-2 rounded-xl text-[10px] fw-semibold border transition active:scale-95"
+                      className="btn btn-sm flex-1 py-1.5 px-2 rounded-xl text-[10px] fw-bold border-0 cursor-pointer transition active:scale-95"
                       style={{
-                        backgroundColor: theme.surfaceCard,
-                        borderColor: theme.borderHairline,
-                        color: theme.statusSuccess,
+                        backgroundColor: 'rgba(255, 255, 255, 0.14)',
+                        color: '#FFFFFF',
+                        backdropFilter: 'blur(8px)',
+                        boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
                       }}
                     >
-                      + Add / Credit
+                      + Add Funds
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        haptics.light();
+                        onOpenBankAction('reconcile', bank.id);
+                      }}
+                      className="btn btn-sm flex-1 py-1.5 px-2 rounded-xl text-[10px] fw-bold border-0 cursor-pointer transition active:scale-95"
+                      style={{
+                        backgroundColor: 'rgba(255, 255, 255, 0.14)',
+                        color: '#FFFFFF',
+                        backdropFilter: 'blur(8px)',
+                        boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
+                      }}
+                    >
+                      ✓ Reconcile
                     </button>
                   </div>
                 </div>
@@ -617,7 +937,7 @@ export const BentoDashboardView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* 4. DETAILS TRACKING: CATEGORY OUTFLOW PACING (Feature #7) */}
+      {/* 5. VISUAL CATEGORY SPEND ALLOCATION (Segmented Bar & Bento Cards) */}
       {categoryDistribution && categoryDistribution.length > 0 && (
         <div
           className="rounded-3xl border transition-all"
@@ -644,7 +964,7 @@ export const BentoDashboardView: React.FC<Props> = ({
                   Category Outflow &amp; Pacing
                 </span>
                 <span className="text-[10px]" style={{ color: theme.textMuted }}>
-                  Detailed tracking across spending streams
+                  Detailed allocation across spending streams
                 </span>
               </div>
             </div>
@@ -663,37 +983,68 @@ export const BentoDashboardView: React.FC<Props> = ({
             </button>
           </div>
 
-          {/* Category Distribution Rows */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '100%' }}>
-            {categoryDistribution.slice(0, 4).map((cat: any) => {
+          {/* Bento Multi-Segmented Proportional Allocation Bar */}
+          <div
+            className="w-full rounded-full overflow-hidden d-flex"
+            style={{ height: '9px', backgroundColor: theme.surfaceSubtle }}
+          >
+            {categoryDistribution.map((cat: any, idx: number) => {
+              const catPct = Number(cat.percentage || 0);
+              const color = cat.color || CATEGORY_PALETTE[idx % CATEGORY_PALETTE.length];
+              if (catPct <= 0) return null;
+              return (
+                <div
+                  key={cat.categoryId || cat.name || idx}
+                  title={`${cat.categoryName || cat.name}: ${catPct}%`}
+                  style={{
+                    width: `${catPct}%`,
+                    backgroundColor: color,
+                    height: '100%',
+                    transition: 'width 0.4s ease',
+                  }}
+                />
+              );
+            })}
+          </div>
+
+          {/* Category Distribution Grid */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px', width: '100%' }}>
+            {categoryDistribution.slice(0, 6).map((cat: any, idx: number) => {
               const catAmount = Number(cat.totalAmount || cat.amount || 0);
               const catPct = Number(cat.percentage || 0);
-              const catColor = cat.color || theme.accentPrimary;
+              const catColor = cat.color || CATEGORY_PALETTE[idx % CATEGORY_PALETTE.length];
 
               return (
-                <div key={cat.categoryId || cat.name} style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                  <div className="d-flex align-items-center justify-content-between text-xs">
-                    <span className="font-semibold truncate" style={{ color: theme.textPrimary }}>
-                      {cat.categoryName || cat.name}
+                <div
+                  key={cat.categoryId || cat.name || idx}
+                  className="rounded-2xl border p-2.5 d-flex flex-column justify-content-between transition active:scale-95"
+                  style={{
+                    backgroundColor: theme.surfaceSubtle,
+                    borderColor: theme.borderHairline,
+                  }}
+                >
+                  <div className="d-flex align-items-center justify-content-between mb-1.5">
+                    <span
+                      className="d-inline-block w-2.5 h-2.5 rounded-circle flex-shrink-0"
+                      style={{ backgroundColor: catColor }}
+                    />
+                    <span
+                      className="text-[10px] font-bold px-1.5 py-0.5 rounded-full"
+                      style={{ backgroundColor: `${catColor}20`, color: catColor }}
+                    >
+                      {catPct}%
                     </span>
-                    <div className="text-right shrink-0">
-                      <span className="font-bold mr-2" style={{ fontVariantNumeric: 'tabular-nums', color: theme.textPrimary }}>
-                        {formatINR(catAmount)}
-                      </span>
-                      <span className="text-[10px] font-semibold" style={{ color: theme.textMuted }}>
-                        {catPct}%
-                      </span>
-                    </div>
                   </div>
 
-                  <div className="w-full rounded-full overflow-hidden" style={{ height: '6px', backgroundColor: theme.surfaceSubtle }}>
-                    <div
-                      className="h-full rounded-full transition-all duration-300"
-                      style={{
-                        width: `${Math.min(100, Math.max(3, catPct))}%`,
-                        backgroundColor: catColor,
-                      }}
-                    />
+                  <div className="text-xs font-bold truncate mb-0.5" style={{ color: theme.textPrimary }}>
+                    {cat.categoryName || cat.name}
+                  </div>
+
+                  <div
+                    className="text-[11px] font-semibold"
+                    style={{ fontVariantNumeric: 'tabular-nums', color: theme.textSecondary }}
+                  >
+                    {formatAmount(catAmount)}
                   </div>
                 </div>
               );
@@ -702,7 +1053,7 @@ export const BentoDashboardView: React.FC<Props> = ({
         </div>
       )}
 
-      {/* 5. INTERACTIVE ACTIVITY VELOCITY CHART */}
+      {/* 6. INTERACTIVE ACTIVITY VELOCITY CHART */}
       <div
         className="rounded-3xl border transition-all"
         style={{
@@ -724,7 +1075,7 @@ export const BentoDashboardView: React.FC<Props> = ({
               className="text-base font-bold mt-0.5"
               style={{ fontVariantNumeric: 'tabular-nums', color: theme.textPrimary }}
             >
-              {formatINR(chartPoints[scrubIndex].value)}
+              {formatAmount(chartPoints[scrubIndex].value)}
               <span className="text-xs font-normal ml-1.5" style={{ color: theme.textMuted }}>
                 at {chartPoints[scrubIndex].time}
               </span>
@@ -820,80 +1171,6 @@ export const BentoDashboardView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* 6. QUICK ACTION ROW */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-          gap: '10px',
-          width: '100%',
-        }}
-      >
-        {[
-          {
-            label: 'Send',
-            icon: Send,
-            color: '#3B82F6',
-            action: () => {
-              haptics.light();
-              onOpenBankAction('transfer');
-            },
-          },
-          {
-            label: 'Scan QR',
-            icon: QrCode,
-            color: '#8B5CF6',
-            action: () => {
-              haptics.light();
-              onOpenSplitBill();
-            },
-          },
-          {
-            label: 'Add',
-            icon: Plus,
-            color: '#10B981',
-            action: () => {
-              haptics.medium();
-              onOpenQuickAdd();
-            },
-          },
-          {
-            label: 'Ledger',
-            icon: SlidersHorizontal,
-            color: '#F59E0B',
-            action: () => {
-              haptics.light();
-              onNavigateToLedger();
-            },
-          },
-        ].map((action) => {
-          const Icon = action.icon;
-          return (
-            <button
-              key={action.label}
-              type="button"
-              onClick={action.action}
-              className="d-flex flex-column align-items-center gap-1.5 rounded-2xl border cursor-pointer transition active:scale-90"
-              style={{
-                backgroundColor: theme.surfaceCard,
-                borderColor: theme.borderHairline,
-                padding: '12px 6px',
-              }}
-            >
-              <div
-                className="w-9 h-9 rounded-xl d-flex align-items-center justify-content-center shrink-0"
-                style={{ backgroundColor: `${action.color}18`, color: action.color }}
-              >
-                <Icon size={16} />
-              </div>
-              <span className="text-[11px] font-medium" style={{ color: theme.textSecondary }}>
-                {action.label}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
       {/* 7. RECENT TRANSACTIONS ACTIVITY FEED */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', width: '100%' }}>
         <div className="d-flex align-items-center justify-content-between px-1">
@@ -959,7 +1236,7 @@ export const BentoDashboardView: React.FC<Props> = ({
                       fontVariantNumeric: 'tabular-nums',
                     }}
                   >
-                    -{formatINR(item.amount)}
+                    -{formatAmount(item.amount)}
                   </span>
                 </div>
               );
