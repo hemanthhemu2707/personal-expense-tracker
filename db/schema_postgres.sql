@@ -120,6 +120,11 @@ CREATE TABLE IF NOT EXISTS bank_transactions (
     bank_account_id INT NOT NULL REFERENCES bank_accounts(id) ON DELETE CASCADE,
     transaction_type VARCHAR(20) NOT NULL, -- 'CREDIT' | 'DEBIT' | 'TRANSFER'
     amount NUMERIC(18, 2) NOT NULL,
+    source_or_recipient VARCHAR(150),
+    category VARCHAR(100),
+    transaction_date DATE DEFAULT CURRENT_DATE,
+    notes VARCHAR(255),
+    balance_after NUMERIC(18, 2),
     description VARCHAR(255),
     reference_id VARCHAR(100),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()

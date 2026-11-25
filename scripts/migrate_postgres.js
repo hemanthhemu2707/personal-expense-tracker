@@ -13,21 +13,41 @@ if (!connectionString) {
 // Clean leading slash if user pasted "/postgres://..."
 const cleanUri = connectionString.replace(/^\/+/, '');
 
+async function connectWithFallback(uri) {
+  // First attempt with SSL
+  try {
+    const clientWithSsl = new Client({
+      connectionString: uri,
+      connectionTimeoutMillis: 10000,
+      ssl: { rejectUnauthorized: false }
+    });
+    await clientWithSsl.connect();
+    return clientWithSsl;
+  } catch (sslErr) {
+    if (sslErr.message && sslErr.message.includes('does not support SSL connections')) {
+      console.log('  ℹ Server does not support SSL, reconnecting over plain TCP...');
+      const clientPlain = new Client({
+        connectionString: uri,
+        connectionTimeoutMillis: 10000,
+        ssl: false
+      });
+      await clientPlain.connect();
+      return clientPlain;
+    }
+    throw sslErr;
+  }
+}
+
 async function runMigration() {
   console.log('------------------------------------------------------------');
   console.log('FinTracker PostgreSQL Automated Migration & Verification');
   console.log('------------------------------------------------------------');
   console.log('Target URI:', cleanUri.replace(/:[^:@]+@/, ':****@'));
 
-  const client = new Client({
-    connectionString: cleanUri,
-    connectionTimeoutMillis: 10000,
-    ssl: { rejectUnauthorized: false }
-  });
-
+  let client;
   try {
     console.log('\n[1/4] Connecting to PostgreSQL database...');
-    await client.connect();
+    client = await connectWithFallback(cleanUri);
     console.log('✓ Successfully connected to PostgreSQL!');
 
     const versionRes = await client.query('SELECT version();');
