@@ -181,13 +181,27 @@ CREATE TABLE IF NOT EXISTS user_documents (
 );
 
 -- ============================================================================
--- PERFORMANCE INDEXES
+-- HIGH-PERFORMANCE INDEXES & TEXT SEARCH EXTENSIONS
 -- ============================================================================
-CREATE INDEX IF NOT EXISTS ix_expenses_user_date ON expenses(user_id, expense_date DESC);
-CREATE INDEX IF NOT EXISTS ix_expenses_category ON expenses(category_id);
-CREATE INDEX IF NOT EXISTS ix_expenses_payment_method ON expenses(payment_method_id);
-CREATE INDEX IF NOT EXISTS ix_loans_user_active ON loans(user_id, is_active);
-CREATE INDEX IF NOT EXISTS ix_loan_repayments_loan ON loan_repayments(loan_id, payment_date DESC);
-CREATE INDEX IF NOT EXISTS ix_monthly_budgets_user_month ON monthly_budgets(user_id, month_year);
-CREATE INDEX IF NOT EXISTS ix_bank_transactions_account ON bank_transactions(bank_account_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS ix_user_documents_user ON user_documents(user_id, folder_name, created_at DESC);
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
+-- Expenses Composite & Partial Indexes
+CREATE INDEX IF NOT EXISTS ix_expenses_user_active_date ON expenses (user_id, is_active, expense_date DESC, created_at DESC);
+CREATE INDEX IF NOT EXISTS ix_expenses_bank_account ON expenses (bank_account_id) WHERE bank_account_id IS NOT NULL;
+CREATE INDEX IF NOT EXISTS ix_expenses_category_date ON expenses (category_id, expense_date DESC);
+CREATE INDEX IF NOT EXISTS ix_expenses_payment_method ON expenses (payment_method_id);
+CREATE INDEX IF NOT EXISTS ix_expenses_description_trgm ON expenses USING gin (description gin_trgm_ops);
+
+-- Bank Accounts & Transactions
+CREATE INDEX IF NOT EXISTS ix_bank_accounts_user_primary ON bank_accounts (user_id, is_primary_salary DESC, id ASC);
+CREATE INDEX IF NOT EXISTS ix_bank_transactions_account_date ON bank_transactions (bank_account_id, transaction_date DESC);
+CREATE INDEX IF NOT EXISTS ix_bank_transactions_user_date ON bank_transactions (user_id, transaction_date DESC);
+
+-- Loans & Debt Recovery
+CREATE INDEX IF NOT EXISTS ix_loans_user_active_direction ON loans (user_id, direction, due_date ASC) WHERE is_active = 1;
+CREATE INDEX IF NOT EXISTS ix_loan_repayments_loan_date ON loan_repayments (loan_id, payment_date DESC, total_paid);
+
+-- Budget & Vault
+CREATE INDEX IF NOT EXISTS ix_monthly_budgets_user_month ON monthly_budgets (user_id, month_year);
+CREATE INDEX IF NOT EXISTS ix_user_documents_user_category ON user_documents (user_id, category, created_at DESC);
+CREATE INDEX IF NOT EXISTS ix_user_documents_title_trgm ON user_documents USING gin (title gin_trgm_ops);
