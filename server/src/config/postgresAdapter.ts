@@ -1,0 +1,301 @@
+// ============================================================================
+// HIGH-PERFORMANCE POSTGRESQL ADAPTER & QUERY TRANSLATION BRIDGE
+// Native PostgreSQL 18.7 (Zoophost) with T-SQL Dialect Translation
+// ============================================================================
+
+import { Pool, PoolClient } from 'pg';
+
+const TABLE_MAP: Record<string, string> = {
+  'ExpenseCategories': 'expense_categories',
+  'PaymentMethods': 'payment_methods',
+  'BankAccounts': 'bank_accounts',
+  'Expenses': 'expenses',
+  'Loans': 'loans',
+  'LoanRepayments': 'loan_repayments',
+  'BankTransactions': 'bank_transactions',
+  'UserDocuments': 'user_documents',
+  'EmailNotificationConfigs': 'email_notification_configs',
+  'EmailNotificationLogs': 'email_notification_logs',
+  'UserSettings': 'user_settings',
+  'Users': 'users'
+};
+
+const COLUMN_MAP: Record<string, string> = {
+  'UserId': 'user_id',
+  'CategoryId': 'category_id',
+  'PaymentMethodId': 'payment_method_id',
+  'BankAccountId': 'bank_account_id',
+  'ExpenseDate': 'expense_date',
+  'CreatedAt': 'created_at',
+  'UpdatedAt': 'updated_at',
+  'IsActive': 'is_active',
+  'BankName': 'bank_name',
+  'AccountType': 'account_type',
+  'CurrentBalance': 'current_balance',
+  'IsPrimarySalary': 'is_primary_salary',
+  'AccountNumberMasked': 'account_number_masked',
+  'LastUpdated': 'last_updated',
+  'LoanName': 'loan_name',
+  'LoanType': 'loan_type',
+  'OriginalPrincipal': 'original_principal',
+  'InterestRateAnnual': 'interest_rate_annual',
+  'TenureMonths': 'tenure_months',
+  'CurrentOutstanding': 'current_outstanding',
+  'MonthlyEMI': 'monthly_emi',
+  'StartDate': 'start_date',
+  'MaturityDate': 'maturity_date',
+  'DueDate': 'due_date',
+  'EmiDayOfMonth': 'emi_day_of_month',
+  'IsEmiActive': 'is_emi_active',
+  'BorrowerName': 'borrower_name',
+  'BorrowerContact': 'borrower_contact',
+  'TotalPaid': 'total_paid',
+  'PrincipalComponent': 'principal_component',
+  'InterestComponent': 'interest_component',
+  'RepaymentType': 'repayment_type',
+  'IsAcknowledged': 'is_acknowledged',
+  'AcknowledgedAt': 'acknowledged_at',
+  'ReceiptNumber': 'receipt_number',
+  'DepositedBankAccountId': 'deposited_bank_account_id',
+  'SourceOrRecipient': 'source_or_recipient',
+  'TransactionDate': 'transaction_date',
+  'TransactionType': 'transaction_type',
+  'BalanceAfter': 'balance_after',
+  'OriginalFileName': 'original_file_name',
+  'FileType': 'file_type',
+  'FileSize': 'file_size',
+  'FileData': 'file_data',
+  'FolderName': 'folder_name',
+  'MonthlyIncome': 'monthly_income',
+  'SalaryDay': 'salary_day',
+  'DailyBudgetMode': 'daily_budget_mode',
+  'CustomDailyTarget': 'custom_daily_target',
+  'TargetSavings': 'target_savings',
+  'DisplayName': 'display_name',
+  'PasswordHash': 'password_hash',
+  'RecipientEmail': 'recipient_email',
+  'DailyDigestEnabled': 'daily_digest_enabled',
+  'DailyDigestTime': 'daily_digest_time',
+  'BudgetBreachAlert': 'budget_breach_alert',
+  'EmiReminders': 'emi_reminders',
+  'EmiDaysBefore': 'emi_days_before',
+  'LentDueReminders': 'lent_due_reminders',
+  'PaymentAcknowledgements': 'payment_acknowledgements',
+  'SmtpHost': 'smtp_host',
+  'SmtpPort': 'smtp_port',
+  'SmtpUser': 'smtp_user',
+  'SmtpPassword': 'smtp_password',
+  'SenderName': 'sender_name'
+};
+
+export function translateQuery(query: string, params: Record<string, any> = {}): { sql: string; values: any[] } {
+  let sql = query;
+
+  // 1. Extract & replace parameters (@Param -> $1, $2) BEFORE column/table mapping
+  const values: any[] = [];
+  sql = sql.replace(/@([a-zA-Z0-9_]+)/g, (_match, pName) => {
+    const pKey = pName.toLowerCase().replace(/_/g, '');
+    let matchedVal: any = undefined;
+    for (const [k, v] of Object.entries(params)) {
+      if (k.toLowerCase().replace(/_/g, '') === pKey) {
+        matchedVal = v;
+        break;
+      }
+    }
+    const idx = values.length + 1;
+    values.push(matchedVal);
+    return `$${idx}`;
+  });
+
+  // 2. Protect and quote aliases AS camelCase -> AS "camelCase"
+  const aliasPlaceholders: string[] = [];
+  sql = sql.replace(/\bAS\s+([a-zA-Z][a-zA-Z0-9_]*)/gi, (match, alias) => {
+    const upper = alias.toUpperCase();
+    if (['INT', 'FLOAT', 'VARCHAR', 'DATE', 'TEXT'].includes(upper)) return match;
+    const ph = `__ALIAS_PH_${aliasPlaceholders.length}__`;
+    aliasPlaceholders.push(`AS "${alias}"`);
+    return ph;
+  });
+
+  // 3. Translate SELECT TOP n
+  let hasTopLimit: number | null = null;
+  sql = sql.replace(/\bSELECT\s+TOP\s+(\d+)\b/gi, (_match, topNum) => {
+    hasTopLimit = parseInt(topNum, 10);
+    return 'SELECT';
+  });
+
+  // 4. Translate T-SQL Functions
+  sql = sql.replace(/SYSUTCDATETIME\(\)/gi, 'NOW()');
+  sql = sql.replace(/GETDATE\(\)/gi, 'NOW()');
+  sql = sql.replace(/\bISNULL\s*\(/gi, 'COALESCE(');
+  sql = sql.replace(/CONVERT\s*\(\s*VARCHAR\s*\(\s*\d+\s*\)\s*,\s*([^,]+)\s*,\s*120\s*\)/gi, "to_char($1, 'YYYY-MM-DD')");
+
+  // 5. Translate OUTPUT INSERTED.col1, INSERTED.col2 ... INTO or VALUES ...
+  const outputMatch = sql.match(/OUTPUT\s+([\s\S]+?)\s+VALUES/i);
+  if (outputMatch) {
+    const rawOutputCols = outputMatch[1];
+    let returningCols = rawOutputCols.replace(/INSERTED\./gi, '');
+    for (const [pascal, snake] of Object.entries(COLUMN_MAP)) {
+      returningCols = returningCols.replace(new RegExp(`\\b${pascal}\\b`, 'g'), snake);
+    }
+    sql = sql.replace(/OUTPUT\s+[\s\S]+?\s+VALUES/i, 'VALUES');
+    sql += ` RETURNING ${returningCols}`;
+  }
+
+  // 6. Map Table Names
+  for (const [pascal, snake] of Object.entries(TABLE_MAP)) {
+    const r = new RegExp(`\\b${pascal}\\b`, 'g');
+    sql = sql.replace(r, snake);
+  }
+
+  // 7. Map Column Names
+  for (const [pascal, snake] of Object.entries(COLUMN_MAP)) {
+    const r = new RegExp(`\\b${pascal}\\b`, 'g');
+    sql = sql.replace(r, snake);
+  }
+
+  // 8. Restore Protected Aliases
+  aliasPlaceholders.forEach((phVal, idx) => {
+    sql = sql.replace(`__ALIAS_PH_${idx}__`, phVal);
+  });
+
+  // 9. Append LIMIT if SELECT TOP was used and no existing LIMIT
+  if (hasTopLimit !== null && !/\bLIMIT\b/i.test(sql) && !/\bFETCH\s+NEXT\b/i.test(sql)) {
+    sql += ` LIMIT ${hasTopLimit}`;
+  }
+
+  return { sql, values };
+}
+
+export function makeCaseInsensitiveRow(row: any): any {
+  if (!row || typeof row !== 'object') return row;
+  const lowerMap: Record<string, any> = {};
+  for (const k of Object.keys(row)) {
+    lowerMap[k.toLowerCase()] = row[k];
+    lowerMap[k.toLowerCase().replace(/_/g, '')] = row[k];
+  }
+  return new Proxy(row, {
+    get(target, prop) {
+      if (typeof prop === 'string') {
+        const lower = prop.toLowerCase();
+        if (lower in lowerMap) return lowerMap[lower];
+        const noUnderscore = lower.replace(/_/g, '');
+        if (noUnderscore in lowerMap) return lowerMap[noUnderscore];
+      }
+      return target[prop];
+    }
+  });
+}
+
+export class PostgresRequest {
+  private params: Record<string, any> = {};
+  private poolOrClient: Pool | PoolClient;
+
+  constructor(poolOrClient: Pool | PoolClient) {
+    this.poolOrClient = poolOrClient;
+  }
+
+  input(name: string, typeOrVal: any, val?: any): this {
+    const finalVal = val !== undefined ? val : typeOrVal;
+    this.params[name] = finalVal;
+    return this;
+  }
+
+  async query(queryString: string): Promise<{ recordset: any[]; rowsAffected: number[] }> {
+    const { sql, values } = translateQuery(queryString, this.params);
+    try {
+      const res = await this.poolOrClient.query(sql, values);
+      const wrappedRows = (res.rows || []).map(r => makeCaseInsensitiveRow(r));
+      return {
+        recordset: wrappedRows,
+        rowsAffected: [res.rowCount ?? wrappedRows.length]
+      };
+    } catch (err: any) {
+      console.error('Postgres query error:', err.message);
+      console.error('Executed SQL:', sql);
+      console.error('Values:', values);
+      throw err;
+    }
+  }
+}
+
+export class PostgresTransaction {
+  private client: PoolClient | null = null;
+  private pool: Pool;
+
+  constructor(poolWrapper: any) {
+    this.pool = poolWrapper.rawPool;
+  }
+
+  async begin(): Promise<void> {
+    this.client = await this.pool.connect();
+    await this.client.query('BEGIN');
+  }
+
+  async commit(): Promise<void> {
+    if (this.client) {
+      await this.client.query('COMMIT');
+      this.client.release();
+      this.client = null;
+    }
+  }
+
+  async rollback(): Promise<void> {
+    if (this.client) {
+      await this.client.query('ROLLBACK');
+      this.client.release();
+      this.client = null;
+    }
+  }
+
+  request(): PostgresRequest {
+    if (!this.client) throw new Error('Transaction has not begun or is already closed');
+    return new PostgresRequest(this.client);
+  }
+}
+
+export class PostgresPoolWrapper {
+  public rawPool: Pool;
+  public Transaction = PostgresTransaction;
+
+  constructor(pool: Pool) {
+    this.rawPool = pool;
+  }
+
+  request(): PostgresRequest {
+    return new PostgresRequest(this.rawPool);
+  }
+
+  async query(queryString: string): Promise<{ recordset: any[]; rowsAffected: number[] }> {
+    return this.request().query(queryString);
+  }
+
+  on(event: string, callback: (...args: any[]) => void): void {
+    this.rawPool.on(event as any, callback);
+  }
+
+  async close(): Promise<void> {
+    await this.rawPool.end();
+  }
+}
+
+export async function createPostgresPool(connectionString: string): Promise<PostgresPoolWrapper> {
+  const pool = new Pool({
+    connectionString,
+    ssl: false,
+    max: 10,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 10000
+  });
+
+  // Verify connection
+  const client = await pool.connect();
+  try {
+    const res = await client.query('SELECT version();');
+    console.log(`✅ Connected successfully to Zoophost PostgreSQL: ${res.rows[0].version.split(' on ')[0]}`);
+  } finally {
+    client.release();
+  }
+
+  return new PostgresPoolWrapper(pool);
+}

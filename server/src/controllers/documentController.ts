@@ -133,7 +133,7 @@ export async function getDocuments(req: AuthenticatedRequest, res: Response) {
       query += ` ORDER BY CreatedAt DESC`;
 
       const result = await request.query(query);
-      const docs = (result.recordset || []).map(r => formatDoc(r, includeData));
+      const docs = (result.recordset || []).map((r: any) => formatDoc(r, includeData));
       return res.json(docs);
     } catch (err: any) {
       console.error('getDocuments DB error:', err.message);
@@ -507,7 +507,7 @@ export async function getDocumentFolders(req: AuthenticatedRequest, res: Respons
           ORDER BY documentCount DESC, FolderName ASC
         `);
 
-      const folders: DocumentFolderSummary[] = (result.recordset || []).map(r => ({
+      const folders: DocumentFolderSummary[] = (result.recordset || []).map((r: any) => ({
         folderName: r.folderName || 'General',
         documentCount: Number(r.documentCount) || 0,
         totalSizeBytes: Number(r.totalSizeBytes) || 0

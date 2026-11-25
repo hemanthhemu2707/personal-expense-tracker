@@ -8,6 +8,7 @@ import fs from 'fs';
 import path from 'path';
 import { ENV } from './env';
 import { EmailNotificationConfig, EmailLogEntry, BankAccount, BankTransaction, UserDocument } from '@expense-tracker/shared';
+import { createPostgresPool, PostgresPoolWrapper } from './postgresAdapter';
 
 export const dbConfig: sql.config = {
   server: ENV.DB_SERVER,
@@ -30,8 +31,9 @@ export const dbConfig: sql.config = {
   }
 };
 
-let pool: sql.ConnectionPool | null = null;
+let pool: any = null;
 let isConnected = false;
+let isPostgres = false;
 let connectionError: string | null = null;
 
 // ============================================================================
@@ -353,6 +355,23 @@ export const fallbackStore: FallbackStore = {
 // INITIALIZE DATABASE POOL & MIGRATIONS
 // ============================================================================
 export async function initializeDatabase(): Promise<boolean> {
+  // 1. Primary: Zoophost PostgreSQL Database
+  if (ENV.DB_TYPE === 'postgres' || ENV.POSTGRES_URL) {
+    console.log(`🔌 Attempting connection to Zoophost PostgreSQL (5.231.2.131:54320)...`);
+    try {
+      const pgWrapper = await createPostgresPool(ENV.POSTGRES_URL);
+      pool = pgWrapper;
+      isConnected = true;
+      isPostgres = true;
+      connectionError = null;
+      console.log(`✅ Connected successfully to Zoophost PostgreSQL: postgres://5.231.2.131:54320/postgres`);
+      return true;
+    } catch (pgErr: any) {
+      console.warn(`⚠️ Zoophost PostgreSQL connection notice (${pgErr.message}), trying MSSQL fallback...`);
+    }
+  }
+
+  // 2. Secondary: Remote MSSQL Server
   console.log(`🔌 Attempting connection to MSSQL Server: ${ENV.DB_SERVER}...`);
   try {
     pool = await new sql.ConnectionPool(dbConfig).connect();
@@ -361,6 +380,7 @@ export async function initializeDatabase(): Promise<boolean> {
       isConnected = false;
     });
     isConnected = true;
+    isPostgres = false;
     connectionError = null;
     console.log(`✅ Connected successfully to Microsoft SQL Server: ${ENV.DB_SERVER}/${ENV.DB_NAME}`);
 
@@ -369,8 +389,8 @@ export async function initializeDatabase(): Promise<boolean> {
     return true;
   } catch (err: any) {
     isConnected = false;
-    connectionError = err.message || 'Failed to connect to MSSQL';
-    console.warn(`⚠️ MSSQL connection failed (${connectionError}).`);
+    connectionError = err.message || 'Failed to connect to database';
+    console.warn(`⚠️ Database connection failed (${connectionError}).`);
     console.warn(`🛡️ Activating Resilient In-Memory & File Store preloaded with user's exact debts, categories, and targets.`);
     return false;
   }
@@ -591,7 +611,7 @@ async function runSchemaMigrations() {
   }
 }
 
-export function getPool(): sql.ConnectionPool | null {
+export function getPool(): any {
   return isConnected && pool ? pool : null;
 }
 
@@ -599,14 +619,66 @@ export function isDbActive(): boolean {
   return isConnected;
 }
 
+export function isUsingPostgres(): boolean {
+  return isConnected && isPostgres;
+}
+
 export function getDbStatus() {
   return {
     connected: isConnected,
-    server: ENV.DB_SERVER,
-    database: ENV.DB_NAME,
-    engine: isConnected ? 'Microsoft SQL Server (Remote)' : 'Resilient High-Speed Store',
+    server: isPostgres ? '5.231.2.131:54320' : ENV.DB_SERVER,
+    database: isPostgres ? 'postgres' : ENV.DB_NAME,
+    engine: isConnected ? (isPostgres ? 'PostgreSQL (Zoophost Alpine 18.7)' : 'Microsoft SQL Server (Remote)') : 'Resilient High-Speed Store',
     error: connectionError
   };
 }
 
-export { sql };
+// Proxied sql export providing transaction and request bridging for PostgreSQL
+const sqlProxy = new Proxy(sql, {
+  get(target, prop) {
+    if (prop === 'Transaction') {
+      return class {
+        private inner: any;
+        constructor(p: any) {
+          if (isPostgres && p && p.Transaction) {
+            this.inner = new p.Transaction(p);
+          } else {
+            this.inner = new (target.Transaction as any)(p);
+          }
+        }
+        begin() { return this.inner.begin(); }
+        commit() { return this.inner.commit(); }
+        rollback() { return this.inner.rollback(); }
+        get innerInstance() { return this.inner; }
+      };
+    }
+    if (prop === 'Request') {
+      return class {
+        private inner: any;
+        constructor(poolOrTx: any) {
+          if (isPostgres) {
+            if (poolOrTx && poolOrTx.innerInstance) {
+              this.inner = poolOrTx.innerInstance.request();
+            } else if (poolOrTx && poolOrTx.request) {
+              this.inner = poolOrTx.request();
+            }
+          } else {
+            this.inner = new (target.Request as any)(poolOrTx);
+          }
+        }
+        input(name: string, typeOrVal: any, val?: any) {
+          if (this.inner && this.inner.input) {
+            this.inner.input(name, typeOrVal, val);
+          }
+          return this;
+        }
+        query(sqlStr: string) {
+          return this.inner.query(sqlStr);
+        }
+      };
+    }
+    return (target as any)[prop];
+  }
+});
+
+export { sqlProxy as sql };
