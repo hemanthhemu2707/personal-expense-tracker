@@ -939,15 +939,15 @@ export const TransactionHistoryView: React.FC<Props> = ({
         <div className="row g-2">
           {/* 1. Search Box with Integrated Icon & Clear Trigger */}
           <div className="col-12 col-md-6">
-            <div className="ios-input-group d-flex align-items-center gap-2 w-100" style={{ minHeight: '44px' }}>
-              <Search size={16} className="text-dim flex-shrink-0" />
+            <div className="ios-input-group d-flex align-items-center gap-2 w-100" style={{ minHeight: '48px', borderRadius: '12px' }}>
+              <Search size={18} className="text-dim flex-shrink-0" />
               <input
                 type="text"
                 className="ios-input flex-grow-1"
                 placeholder="Search notes, category, bank..."
                 value={search}
                 onChange={e => setSearch(e.target.value)}
-                style={{ fontSize: '13.5px' }}
+                style={{ fontSize: '16px' }}
               />
               {search && (
                 <button
@@ -955,9 +955,9 @@ export const TransactionHistoryView: React.FC<Props> = ({
                   className="btn btn-sm btn-link text-dim p-0 text-decoration-none border-0 d-flex align-items-center justify-content-center"
                   onClick={() => setSearch('')}
                   title="Clear search query"
-                  style={{ width: '24px', height: '24px' }}
+                  style={{ width: '28px', height: '28px' }}
                 >
-                  <X size={15} />
+                  <X size={16} />
                 </button>
               )}
             </div>
@@ -965,15 +965,15 @@ export const TransactionHistoryView: React.FC<Props> = ({
 
           {/* 2. Unified Date Range Picker Field */}
           <div className="col-12 col-md-6">
-            <div className="datepicker-range-group d-flex align-items-center gap-2 px-3 py-1 w-100" style={{ minHeight: '44px' }}>
-              <Calendar size={16} className="text-dim flex-shrink-0" />
+            <div className="datepicker-range-group d-flex align-items-center gap-2 px-3 py-1 w-100" style={{ minHeight: '48px', borderRadius: '12px' }}>
+              <Calendar size={18} className="text-dim flex-shrink-0" />
               <div className="d-flex align-items-center flex-grow-1 gap-1">
                 <input
                   type="date"
                   className="ios-input text-center"
                   style={{
                     padding: '4px 2px',
-                    fontSize: '13px',
+                    fontSize: '14px',
                     fontWeight: 600,
                     colorScheme: themeMode === 'light' ? 'light' : 'dark',
                   }}
@@ -991,7 +991,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
                   className="ios-input text-center"
                   style={{
                     padding: '4px 2px',
-                    fontSize: '13px',
+                    fontSize: '14px',
                     fontWeight: 600,
                     colorScheme: themeMode === 'light' ? 'light' : 'dark',
                   }}
@@ -1014,9 +1014,9 @@ export const TransactionHistoryView: React.FC<Props> = ({
                     setActivePreset('all');
                   }}
                   title="Clear date filter"
-                  style={{ width: '24px', height: '24px' }}
+                  style={{ width: '28px', height: '28px' }}
                 >
-                  <X size={15} />
+                  <X size={16} />
                 </button>
               )}
             </div>
@@ -1026,7 +1026,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
           <div className="col-4">
             <select
               className="form-select form-select-sm form-control-custom w-100"
-              style={{ minHeight: '44px', fontSize: '13px' }}
+              style={{ minHeight: '48px', fontSize: '14px', borderRadius: '12px' }}
               value={selectedCat}
               onChange={e => {
                 setSelectedCat(e.target.value);
@@ -1046,7 +1046,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
           <div className="col-4">
             <select
               className="form-select form-select-sm form-control-custom w-100"
-              style={{ minHeight: '44px', fontSize: '13px' }}
+              style={{ minHeight: '48px', fontSize: '14px', borderRadius: '12px' }}
               value={selectedPaymentMethod}
               onChange={e => {
                 setSelectedPaymentMethod(e.target.value);
@@ -1066,7 +1066,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
           <div className="col-4">
             <select
               className="form-select form-select-sm form-control-custom w-100"
-              style={{ minHeight: '44px', fontSize: '13px' }}
+              style={{ minHeight: '48px', fontSize: '14px', borderRadius: '12px' }}
               value={selectedBank}
               onChange={e => {
                 setSelectedBank(e.target.value);

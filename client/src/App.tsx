@@ -73,111 +73,18 @@ import {
   BarChart3,
   Settings as SettingsIcon,
   Maximize2,
-  Minimize2
+  Minimize2,
+  Eye,
+  EyeOff,
+  Users,
+  Repeat,
+  Shield,
+  LogOut,
+  Lock
 } from 'lucide-react';
 import { shareDailySummaryToWhatsApp, downloadJsonBackup } from './services/shareService';
 import { exportMonthlyFinancialDigestPDF } from './services/exportService';
 import { haptics } from './utils/haptics';
-
-// ============================================================================
-// ARCHITECTURE SOURCE FILES (For Desktop Inspector)
-// ============================================================================
-const SOURCE_FILES: Record<string, string> = {
-  'unistyles.ts': `import { UnistylesRegistry } from 'react-native-unistyles';
-import { lightTheme, darkTheme } from './semantic';
-
-export const breakpoints = {
-  xs: 0,
-  sm: 380,
-  md: 768,
-} as const;
-
-UnistylesRegistry
-  .addBreakpoints(breakpoints)
-  .addThemes({
-    light: lightTheme,
-    dark: darkTheme,
-  })
-  .addConfig({
-    adaptiveThemes: true,
-  });`,
-
-  'BentoCard.tsx': `import React from 'react';
-import { View, ViewProps } from 'react-native';
-import { createStyleSheet, useStyles } from 'react-native-unistyles';
-import { PressableScale } from './PressableScale';
-
-export function BentoCard({ interactive, onPress, style, children, ...rest }: any) {
-  const { styles } = useStyles(stylesheet);
-  const content = (
-    <View style={[styles.card, style]} {...rest}>
-      {children}
-    </View>
-  );
-
-  if (interactive && onPress) {
-    return <PressableScale onPress={onPress}>{content}</PressableScale>;
-  }
-  return content;
-}`,
-
-  'PressableScale.tsx': `import React from 'react';
-import { Pressable } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
-import * as Haptics from 'expo-haptics';
-
-const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
-
-export function PressableScale({ children, onPressIn, onPressOut, ...props }: any) {
-  const scale = useSharedValue(1);
-
-  const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-  }));
-
-  return (
-    <AnimatedPressable
-      onPressIn={(e) => {
-        scale.value = withSpring(0.97, { damping: 15, stiffness: 300 });
-        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-        onPressIn?.(e);
-      }}
-      onPressOut={(e) => {
-        scale.value = withSpring(1, { damping: 15, stiffness: 300 });
-        onPressOut?.(e);
-      }}
-      style={animatedStyle}
-      {...props}
-    >
-      {children}
-    </AnimatedPressable>
-  );
-}`,
-
-  'DashboardScreen.tsx': `import React from 'react';
-import { View } from 'react-native';
-import { ScreenContainer, BentoCard, AppText } from '@/components/ui';
-import { useDashboardData } from '../hooks/useDashboardData';
-
-export default function DashboardScreen() {
-  const { data } = useDashboardData();
-
-  return (
-    <ScreenContainer>
-      <View style={{ flexDirection: 'row', gap: 12 }}>
-        <BentoCard style={{ flex: 1 }} interactive>
-          <AppText variant="caption">Sprint Goal</AppText>
-          <AppText variant="metric">78%</AppText>
-        </BentoCard>
-        <BentoCard style={{ flex: 1 }} interactive>
-          <AppText variant="caption">Net Balance</AppText>
-          <AppText variant="metric">₹25,104.00</AppText>
-        </BentoCard>
-      </View>
-    </ScreenContainer>
-  );
-}`
-};
 
 // ============================================================================
 // LAZY-LOADED TABS & MODALS (Reduces initial bundle by ~85% for instant boot!)
@@ -203,7 +110,9 @@ const SavingsGoalsModal = lazy(() => import('./components/Goals/SavingsGoalsModa
 const BillRadarModal = lazy(() => import('./components/Subscriptions/BillRadarModal').then(m => ({ default: m.BillRadarModal })));
 const ReceiptScannerModal = lazy(() => import('./components/Receipts/ReceiptScannerModal').then(m => ({ default: m.ReceiptScannerModal })));
 const InfographicShareModal = lazy(() => import('./components/Share/InfographicShareModal').then(m => ({ default: m.InfographicShareModal })));
+const MonthInReviewModal = lazy(() => import('./components/Dashboard/MonthInReviewModal').then(m => ({ default: m.MonthInReviewModal })));
 const PhonePeSuccessModal = lazy(() => import('./components/Common/PhonePeSuccessModal').then(m => ({ default: m.PhonePeSuccessModal })));
+import { PwaInstallBanner } from './components/Common/PwaInstallBanner';
 import type { PhonePeReceiptData } from './components/Common/PhonePeSuccessModal';
 
 // ============================================================================
@@ -371,10 +280,6 @@ export const App: React.FC = () => {
   };
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const [isStudioExpanded, setIsStudioExpanded] = useState(false);
-  const [inspectorTab, setInspectorTab] = useState<'tokens' | 'specs' | 'code'>('tokens');
-  const [selectedCodeFile, setSelectedCodeFile] = useState<string>('unistyles.ts');
-  const [copiedCode, setCopiedCode] = useState(false);
 
   // Modals state
   const [isQuickAddOpen, setIsQuickAddOpen] = useState(false);
@@ -392,6 +297,7 @@ export const App: React.FC = () => {
   const [isBillRadarOpen, setIsBillRadarOpen] = useState(false);
   const [isReceiptScannerOpen, setIsReceiptScannerOpen] = useState(false);
   const [isInfographicShareOpen, setIsInfographicShareOpen] = useState(false);
+  const [isMonthRecapOpen, setIsMonthRecapOpen] = useState(false);
   const [phonePeReceipt, setPhonePeReceipt] = useState<PhonePeReceiptData | null>(null);
   const [isAppLocked, setIsAppLocked] = useState(() => {
     if (typeof window === 'undefined') return false;
@@ -838,152 +744,423 @@ export const App: React.FC = () => {
         fontFamily: 'var(--ios-font)',
       }}
     >
-      {/* Top Studio Header (Desktop / Tablet) */}
-      <header
-        className="d-none d-lg-flex align-items-center justify-content-between px-4 py-2.5 border-bottom sticky-top z-3"
-        style={{
-          backgroundColor: theme.tabBlurBg || (resolvedThemeName === 'light' ? 'rgba(255, 255, 255, 0.85)' : 'rgba(15, 23, 42, 0.85)'),
-          backdropFilter: 'blur(16px)',
-          WebkitBackdropFilter: 'blur(16px)',
-          borderColor: theme.borderHairline,
-        }}
-      >
-        <div className="d-flex align-items-center gap-3">
-          <div
-            className="rounded-3 d-flex align-items-center justify-content-center text-white fw-bold shadow-sm"
-            style={{
-              width: '36px',
-              height: '36px',
-              background: branding.gradient,
-              fontSize: '18px',
-            }}
-          >
-            {branding.symbol}
-          </div>
-          <div>
-            <div className="d-flex align-items-center gap-2">
-              <h1 className="fs-6 fw-bold mb-0" style={{ letterSpacing: '-0.02em', color: theme.textPrimary }}>
-                {branding.name} • React Native Unistyles + Reanimated Studio
-              </h1>
-              <span
-                className="badge-soft badge-soft-success py-0 px-2 fw-semibold"
-                style={{ fontSize: '11px' }}
-              >
-                120 FPS UI-Thread
-              </span>
-            </div>
-            <p className="fs-9 mb-0" style={{ color: theme.textMuted }}>
-              Interactive Bento-Grid Output, 3-Tier Semantic Tokens &amp; Optimistic Mutation Flow
-            </p>
-          </div>
-        </div>
-
-        {/* Quick Studio Controls */}
-        <div className="d-flex align-items-center gap-2">
-          <button
-            type="button"
-            onClick={() => loadData(false)}
-            className="btn btn-sm d-flex align-items-center gap-1.5 px-3 py-1.5 rounded-3 fs-8 fw-semibold cursor-pointer"
-            style={{
-              backgroundColor: theme.surfaceCard,
-              borderColor: theme.borderHairline,
-              color: theme.textPrimary,
-            }}
-          >
-            <RefreshCw size={13} className={refreshing ? 'animate-spin text-indigo-400' : ''} />
-            <span>Simulate Fetch</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleToggleTheme}
-            className="btn btn-sm d-flex align-items-center gap-1.5 px-3 py-1.5 rounded-3 fs-8 fw-semibold cursor-pointer text-white"
-            style={{ backgroundColor: theme.accentPrimary, border: 'none' }}
-            title="Cycle: PhonePe Purple -> Daylight -> Dark"
-          >
-            {resolvedThemeName === 'phonepe' ? <Sparkles size={13} /> : resolvedThemeName === 'dark' ? <Sun size={13} /> : <Moon size={13} />}
-            <span>Theme: {resolvedThemeName.toUpperCase()}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setIsStudioExpanded(!isStudioExpanded)}
-            className="btn btn-sm d-flex align-items-center gap-1.5 px-2.5 py-1.5 rounded-3 fs-8 fw-semibold cursor-pointer"
-            style={{
-              backgroundColor: theme.surfaceCard,
-              borderColor: theme.borderHairline,
-              color: theme.textSecondary,
-            }}
-            title={isStudioExpanded ? 'Switch to Split Studio' : 'Expand Device View'}
-          >
-            {isStudioExpanded ? <Minimize2 size={13} /> : <Maximize2 size={13} />}
-            <span>{isStudioExpanded ? 'Split Studio' : 'Full Device'}</span>
-          </button>
-        </div>
-      </header>
-
-      {/* Main Workspace (Split on Desktop, Full-bleed on Mobile) */}
-      <div className="flex-grow-1 w-100 d-flex justify-content-center align-items-center p-0 p-lg-4">
-        <div
-          className={`w-100 ${isStudioExpanded ? 'd-flex justify-content-center' : 'row g-4 align-items-start justify-content-center'}`}
-          style={{ maxWidth: isStudioExpanded ? '460px' : '1400px' }}
+      {/* UNIFIED FINTECH RESPONSIVE APPLICATION LAYOUT */}
+      <div className="fin-app-layout min-vh-100 d-flex w-100">
+        {/* DESKTOP SIDEBAR NAVIGATION (Visible on >= 1024px: d-none d-lg-flex) */}
+        <aside
+          className="fin-desktop-sidebar d-none d-lg-flex"
+          style={{
+            backgroundColor: theme.bgCanvas,
+            borderColor: theme.borderHairline,
+          }}
         >
-          {/* LEFT / CENTER COLUMN: INTERACTIVE MOBILE DEVICE PREVIEW */}
-          <div className={isStudioExpanded ? 'w-100' : 'col-12 col-lg-5 d-flex justify-content-center'}>
-            <div className="app-device-bezel">
+          <div className="d-flex flex-column gap-4">
+            {/* Brand Logo & Title */}
+            <div className="d-flex align-items-center gap-2.5 px-2">
               <div
-                className="app-mobile-shell"
+                className="rounded-3 d-flex align-items-center justify-content-center text-white fw-bold shadow-sm"
                 style={{
-                  backgroundColor: theme.bgCanvas,
-                  color: theme.textPrimary,
+                  width: '38px',
+                  height: '38px',
+                  minWidth: '38px',
+                  background: branding.gradient,
+                  fontSize: '18px',
                 }}
               >
-                {/* Dynamic Island & In-App Notification Toast Overlay */}
-                <NotificationToast theme={theme} />
-
-                {/* iOS Status Bar + Dynamic Island (Rendered on Desktop / Tablet Simulator) */}
-                <div
-                  className="pt-2.5 pb-2 px-5 d-none d-sm-flex align-items-center justify-content-between z-2 select-none border-bottom border-white border-opacity-5"
-                  style={{ fontSize: '12px', fontWeight: 600, color: theme.textPrimary }}
-                >
-                  <span style={{ fontVariantNumeric: 'tabular-nums' }}>9:41</span>
-
-                  {/* Dynamic Island */}
-                  <div
-                    className="rounded-pill d-flex align-items-center justify-content-end px-2"
-                    style={{ width: '104px', height: '26px', backgroundColor: '#000000', boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.1)' }}
-                  >
-                    <div
-                      className="rounded-circle"
-                      style={{ width: '9px', height: '9px', backgroundColor: '#1e1b4b', border: '1px solid rgba(99,102,241,0.5)' }}
-                    />
-                  </div>
-
-                  {/* Status Icons */}
-                  <div className="d-flex align-items-center gap-1.5" style={{ color: theme.textSecondary }}>
-                    <div className="d-flex align-items-end" style={{ height: '10px', gap: '1.5px' }}>
-                      <span className="rounded-full" style={{ width: '2px', height: '4px', backgroundColor: 'currentColor' }} />
-                      <span className="rounded-full" style={{ width: '2px', height: '6px', backgroundColor: 'currentColor' }} />
-                      <span className="rounded-full" style={{ width: '2px', height: '8px', backgroundColor: 'currentColor' }} />
-                      <span className="rounded-full" style={{ width: '2px', height: '10px', backgroundColor: 'currentColor' }} />
-                    </div>
-                    <div className="p-0.5 rounded-1 border border-current d-flex align-items-center" style={{ width: '20px', height: '10px' }}>
-                      <div className="w-100 h-100 rounded-1" style={{ backgroundColor: 'currentColor' }} />
-                    </div>
-                  </div>
+                {branding.symbol}
+              </div>
+              <div className="min-w-0">
+                <div className="d-flex align-items-center gap-1.5">
+                  <h1 className="fs-6 fw-bold mb-0 truncate" style={{ color: theme.textPrimary, letterSpacing: '-0.02em' }}>
+                    {branding.name}
+                  </h1>
                 </div>
+                <span
+                  className="badge-soft badge-soft-success py-0 px-1.5 fw-semibold"
+                  style={{ fontSize: '10px' }}
+                >
+                  Fintech Pro
+                </span>
+              </div>
+            </div>
 
-                {/* Scrollable Screen Content (With ample pb-32 bottom dock clearance and 16px lateral padding) */}
+            {/* Primary Action Button: + Add Expense */}
+            <button
+              type="button"
+              onClick={() => {
+                haptics.medium();
+                setEditingExpense(null);
+                setIsQuickAddOpen(true);
+              }}
+              className="fin-btn-primary w-100"
+              title="Add New Transaction"
+            >
+              <Plus size={18} strokeWidth={2.8} />
+              <span>Add Expense</span>
+            </button>
+
+            {/* Core Navigation Items */}
+            <nav className="d-flex flex-column gap-1">
+              {[
+                { id: 'dashboard', label: 'Overview', icon: LayoutDashboard },
+                { id: 'expenses', label: 'Ledger & History', icon: ReceiptText },
+                { id: 'debts', label: 'Debts & Loans', icon: Landmark },
+                { id: 'analytics', label: 'Analytics & Charts', icon: BarChart3 },
+                { id: 'documents', label: 'Secure Vault', icon: FolderLock },
+                { id: 'settings', label: 'Settings', icon: SettingsIcon },
+              ].map((item) => {
+                const Icon = item.icon;
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      haptics.light();
+                      setActiveTab(item.id as any);
+                    }}
+                    className={`fin-desktop-sidebar-nav-item ${active ? 'active' : ''}`}
+                    style={{
+                      backgroundColor: active ? theme.accentSoft : 'transparent',
+                      color: active ? theme.accentPrimary : theme.textSecondary,
+                    }}
+                  >
+                    <Icon size={20} strokeWidth={active ? 2.5 : 2} style={{ color: active ? theme.accentPrimary : theme.textMuted }} />
+                    <span className="flex-grow-1">{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+
+            {/* Quick Tools Section */}
+            <div className="pt-2 border-top" style={{ borderColor: theme.borderHairline }}>
+              <div className="px-2 mb-2 font-label" style={{ color: theme.textMuted }}>
+                QUICK TOOLS
+              </div>
+              <div className="d-flex flex-column gap-1">
+                <button
+                  type="button"
+                  onClick={() => setIsSplitBillOpen(true)}
+                  className="fin-desktop-sidebar-nav-item py-2"
+                  style={{ color: theme.textSecondary }}
+                >
+                  <Users size={16} style={{ color: theme.textMuted }} />
+                  <span>Split Bill</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsVoiceLoggerOpen(true)}
+                  className="fin-desktop-sidebar-nav-item py-2"
+                  style={{ color: theme.textSecondary }}
+                >
+                  <Sparkles size={16} style={{ color: theme.textMuted }} />
+                  <span>Voice Entry</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsReceiptScannerOpen(true)}
+                  className="fin-desktop-sidebar-nav-item py-2"
+                  style={{ color: theme.textSecondary }}
+                >
+                  <FileText size={16} style={{ color: theme.textMuted }} />
+                  <span>Scan Receipt</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsSavingsGoalsOpen(true)}
+                  className="fin-desktop-sidebar-nav-item py-2"
+                  style={{ color: theme.textSecondary }}
+                >
+                  <Tag size={16} style={{ color: theme.textMuted }} />
+                  <span>Savings Goals</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsBillRadarOpen(true)}
+                  className="fin-desktop-sidebar-nav-item py-2"
+                  style={{ color: theme.textSecondary }}
+                >
+                  <Repeat size={16} style={{ color: theme.textMuted }} />
+                  <span>Bill Radar</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* User Profile & App Controls at bottom of Sidebar */}
+          <div className="pt-3 border-top d-flex flex-column gap-2" style={{ borderColor: theme.borderHairline }}>
+            <div
+              className="p-2.5 rounded-3 d-flex align-items-center justify-content-between cursor-pointer"
+              style={{ backgroundColor: theme.surfaceSubtle }}
+              onClick={() => setIsProfileOpen(true)}
+              title="View Account Profile"
+            >
+              <div className="d-flex align-items-center gap-2 min-w-0">
                 <div
-                  ref={scrollContainerRef}
-                  className="flex-grow-1 overflow-y-auto no-scrollbar app-scroll-content"
+                  className="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold shrink-0"
                   style={{
-                    padding: '16px 16px 120px 16px',
-                    width: '100%',
-                    maxWidth: '100vw',
-                    overflowX: 'hidden',
+                    width: '32px',
+                    height: '32px',
+                    background: branding.gradient,
+                    fontSize: '13px',
                   }}
                 >
+                  {data.user?.name ? data.user.name.charAt(0).toUpperCase() : 'U'}
+                </div>
+                <div className="min-w-0">
+                  <div className="fs-8 fw-bold truncate" style={{ color: theme.textPrimary }}>
+                    {data.user?.name || 'My Account'}
+                  </div>
+                  <div className="fs-9 truncate" style={{ color: theme.textMuted }}>
+                    {data.user?.email || 'Logged In'}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="d-flex align-items-center justify-content-between gap-1 pt-1">
+              <button
+                type="button"
+                onClick={handleToggleTheme}
+                className="btn btn-sm d-flex align-items-center gap-1.5 px-2.5 py-1.5 rounded-2 fs-9 fw-semibold cursor-pointer border-0 flex-grow-1"
+                style={{
+                  backgroundColor: theme.surfaceSubtle,
+                  color: theme.textPrimary,
+                }}
+                title="Toggle Theme"
+              >
+                {resolvedThemeName === 'phonepe' ? <Sparkles size={13} className="text-purple-400" /> : resolvedThemeName === 'dark' ? <Sun size={13} className="text-amber-400" /> : <Moon size={13} className="text-indigo-400" />}
+                <span className="truncate">{resolvedThemeName.toUpperCase()}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={togglePrivacyMode}
+                className="btn btn-sm p-1.5 rounded-2 border-0 cursor-pointer"
+                style={{
+                  backgroundColor: isPrivacyMode ? theme.accentSoft : theme.surfaceSubtle,
+                  color: isPrivacyMode ? theme.accentPrimary : theme.textMuted,
+                }}
+                title={isPrivacyMode ? 'Privacy Mode Active (Balances Masked)' : 'Enable Privacy Mode'}
+              >
+                {isPrivacyMode ? <EyeOff size={15} /> : <Eye size={15} />}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="btn btn-sm p-1.5 rounded-2 border-0 cursor-pointer text-rose-500"
+                style={{ backgroundColor: theme.surfaceSubtle }}
+                title="Sign Out"
+              >
+                <LogOut size={15} />
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        {/* MAIN APPLICATION VIEWPORT */}
+        <div className="fin-main-area flex-grow-1 min-w-0 d-flex flex-column" style={{ backgroundColor: theme.bgCanvas }}>
+          {/* DESKTOP TOP HEADER (Visible on >= 1024px: d-none d-lg-flex) */}
+          <header
+            className="fin-desktop-top-header d-none d-lg-flex"
+            style={{
+              backgroundColor: theme.tabBlurBg,
+              borderColor: theme.borderHairline,
+            }}
+          >
+            <div>
+              <h2 className="font-page-heading mb-0" style={{ color: theme.textPrimary }}>
+                {activeTab === 'dashboard' && 'Financial Overview'}
+                {activeTab === 'expenses' && 'Transaction History & Ledger'}
+                {activeTab === 'debts' && 'Loans & Debt Freedom'}
+                {activeTab === 'analytics' && 'Analytics & Visual Reports'}
+                {activeTab === 'documents' && 'Secure Document Vault'}
+                {activeTab === 'settings' && 'Appearance & Settings'}
+              </h2>
+              <p className="font-secondary mb-0" style={{ color: theme.textMuted }}>
+                {activeTab === 'dashboard' && `Welcome back, ${data.user?.name || 'User'} • Track daily discipline & net cash flow`}
+                {activeTab === 'expenses' && `${(data.allExpenses || data.recentExpenses || []).length} total records • Search, filter, and export`}
+                {activeTab === 'debts' && 'Manage borrowed and lent amounts with 1-tap repayment'}
+                {activeTab === 'analytics' && 'Deep-dive charts, category breakdowns, and spending velocity'}
+                {activeTab === 'documents' && 'Encrypted storage for receipts, invoices, and warranties'}
+                {activeTab === 'settings' && 'Personalize themes, notifications, security, and live branding'}
+              </p>
+            </div>
+
+            {/* Desktop Quick Actions */}
+            <div className="d-flex align-items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setIsMonthRecapOpen(true)}
+                className="btn btn-sm d-flex align-items-center gap-1.5 px-3 py-2 rounded-3 fs-8 fw-semibold cursor-pointer border-0"
+                style={{
+                  backgroundColor: theme.surfaceSubtle,
+                  color: theme.textPrimary,
+                }}
+                title="Monthly Financial Review"
+              >
+                <Sparkles size={14} className="text-purple-400" />
+                <span>Month in Review</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsInfographicShareOpen(true)}
+                className="btn btn-sm d-flex align-items-center gap-1.5 px-3 py-2 rounded-3 fs-8 fw-semibold cursor-pointer border-0"
+                style={{
+                  backgroundColor: theme.surfaceSubtle,
+                  color: theme.textPrimary,
+                }}
+                title="Export Infographic Share Card"
+              >
+                <Share2 size={14} />
+                <span>Share Story</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => loadData(false)}
+                className="btn btn-sm d-flex align-items-center gap-1.5 px-3 py-2 rounded-3 fs-8 fw-semibold cursor-pointer border-0"
+                style={{
+                  backgroundColor: theme.surfaceSubtle,
+                  color: theme.textPrimary,
+                }}
+                title="Refresh Live Data"
+              >
+                <RefreshCw size={14} className={refreshing ? 'animate-spin text-purple-400' : ''} />
+                <span>Sync</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsProfileOpen(true)}
+                className="btn btn-sm d-flex align-items-center gap-2 p-1 pe-2.5 rounded-pill border-0 cursor-pointer"
+                style={{ backgroundColor: theme.surfaceSubtle }}
+              >
+                <div
+                  className="rounded-circle d-flex align-items-center justify-content-center text-white fw-bold"
+                  style={{
+                    width: '28px',
+                    height: '28px',
+                    background: branding.gradient,
+                    fontSize: '12px',
+                  }}
+                >
+                  {data.user?.name ? data.user.name.charAt(0).toUpperCase() : 'U'}
+                </div>
+                <span className="fs-8 fw-semibold" style={{ color: theme.textPrimary }}>
+                  {data.user?.name?.split(' ')[0] || 'Profile'}
+                </span>
+              </button>
+            </div>
+          </header>
+
+          {/* MOBILE TOP HEADER (Visible on < 1024px: d-flex d-lg-none) */}
+          <header
+            className="fin-mobile-header d-flex d-lg-none"
+            style={{
+              backgroundColor: theme.tabBlurBg,
+              borderColor: theme.borderHairline,
+            }}
+          >
+            <div className="d-flex align-items-center gap-2.5" onClick={() => setIsProfileOpen(true)}>
+              <div
+                className="rounded-3 d-flex align-items-center justify-content-center text-white fw-bold shadow-sm"
+                style={{
+                  width: '36px',
+                  height: '36px',
+                  minWidth: '36px',
+                  background: branding.gradient,
+                  fontSize: '16px',
+                }}
+              >
+                {branding.symbol}
+              </div>
+              <div>
+                <h1 className="fs-6 fw-bold mb-0" style={{ color: theme.textPrimary, letterSpacing: '-0.02em' }}>
+                  {branding.name}
+                </h1>
+                <p className="fs-9 mb-0" style={{ color: theme.textMuted }}>
+                  {data.user?.name || 'Personal Finance'}
+                </p>
+              </div>
+            </div>
+
+            <div className="d-flex align-items-center gap-1.5">
+              <button
+                type="button"
+                onClick={togglePrivacyMode}
+                className="btn btn-sm p-2 rounded-circle border-0 cursor-pointer"
+                style={{
+                  backgroundColor: isPrivacyMode ? theme.accentSoft : 'transparent',
+                  color: isPrivacyMode ? theme.accentPrimary : theme.textSecondary,
+                }}
+                title="Toggle Privacy Mode"
+              >
+                {isPrivacyMode ? <EyeOff size={18} /> : <Eye size={18} />}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleToggleTheme}
+                className="btn btn-sm p-2 rounded-circle border-0 cursor-pointer"
+                style={{
+                  backgroundColor: 'transparent',
+                  color: theme.textSecondary,
+                }}
+                title="Toggle Theme"
+              >
+                {resolvedThemeName === 'phonepe' ? <Sparkles size={18} className="text-purple-400" /> : resolvedThemeName === 'dark' ? <Sun size={18} className="text-amber-400" /> : <Moon size={18} className="text-indigo-400" />}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => loadData(false)}
+                className="btn btn-sm p-2 rounded-circle border-0 cursor-pointer"
+                style={{
+                  backgroundColor: 'transparent',
+                  color: theme.textSecondary,
+                }}
+                title="Refresh"
+              >
+                <RefreshCw size={18} className={refreshing ? 'animate-spin text-purple-400' : ''} />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setIsProfileOpen(true)}
+                className="rounded-circle border-0 p-0 cursor-pointer"
+                style={{
+                  width: '32px',
+                  height: '32px',
+                  background: branding.gradient,
+                  color: '#FFFFFF',
+                  fontWeight: 700,
+                  fontSize: '13px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+                title="Profile"
+              >
+                {data.user?.name ? data.user.name.charAt(0).toUpperCase() : 'U'}
+              </button>
+            </div>
+          </header>
+
+          {/* SCROLLABLE SCREEN CONTENT CONTAINER */}
+          <div
+            ref={scrollContainerRef}
+            className="flex-grow-1 overflow-y-auto no-scrollbar app-scroll-content fin-content-scroll"
+          >
+            <div className="fin-content-container">
+              {/* Dynamic Notification Toast Overlay */}
+              <NotificationToast theme={theme} />
+
+              {/* PWA "Add to Home Screen" Native Install Trigger */}
+              <PwaInstallBanner theme={theme} branding={branding} />
+
                   {/* TAB 1: BENTO DASHBOARD VIEW */}
                   {activeTab === 'dashboard' && (
                     <BentoDashboardView
@@ -993,6 +1170,7 @@ export const App: React.FC = () => {
                       recentExpenses={data.recentExpenses || []}
                       loans={data.loans || []}
                       categoryDistribution={data.categoryDistribution || []}
+                      dailySpendingHistory={data.dailySpendingHistory || []}
                       theme={theme}
                       themeMode={resolvedThemeName}
                       branding={branding}
@@ -1008,6 +1186,7 @@ export const App: React.FC = () => {
                       onOpenBillRadar={() => setIsBillRadarOpen(true)}
                       onOpenReceiptScanner={() => setIsReceiptScannerOpen(true)}
                       onOpenInfographicShare={() => setIsInfographicShareOpen(true)}
+                      onOpenMonthRecap={() => setIsMonthRecapOpen(true)}
                       onOpenProfile={() => setIsProfileOpen(true)}
                       onOpenBudgetConfig={() => setIsBudgetConfigOpen(true)}
                       onOpenBankAction={(tab, bankId) => {
@@ -1124,426 +1303,170 @@ export const App: React.FC = () => {
                     />
                   )}
                 </div>
-
-                {/* Floating "Move to Top" Action Trigger (Appears when scrolled down) */}
-                {showScrollTop && (
-                  <button
-                    type="button"
-                    onClick={handleScrollToTop}
-                    className="app-scroll-to-top-btn border-0 animate-scaleUp"
-                    style={{
-                      backgroundColor: theme.accentPrimary,
-                      color: theme.accentText || '#FFFFFF',
-                    }}
-                    title="Move to Top"
-                    aria-label="Move to Top"
-                  >
-                    <ChevronUp size={18} strokeWidth={2.5} />
-                  </button>
-                )}
-
-                {/* Modern Fixed Bottom Navigation Dock with Elevated Center '+' Action Button */}
-                <div
-                  className="app-bottom-dock position-absolute bottom-0 start-0 end-0 px-3 pt-2 pb-3 d-flex align-items-center justify-content-between z-3"
-                  style={{
-                    backgroundColor: theme.tabBlurBg,
-                    backdropFilter: 'blur(20px)',
-                    WebkitBackdropFilter: 'blur(20px)',
-                    borderTop: `1px solid ${theme.borderHairline}`,
-                  }}
-                >
-                  {/* Tab 1: Overview */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      haptics.light();
-                      setActiveTab('dashboard');
-                    }}
-                    className="d-flex flex-column align-items-center gap-1 px-2.5 py-1.5 rounded-2xl border-0 cursor-pointer transition active:scale-95"
-                    style={{
-                      backgroundColor: activeTab === 'dashboard' ? theme.accentSoft : 'transparent',
-                      minWidth: '54px',
-                    }}
-                  >
-                    <Home
-                      size={18}
-                      style={{ color: activeTab === 'dashboard' ? theme.accentPrimary : theme.textMuted }}
-                    />
-                    <span
-                      className="fw-semibold"
-                      style={{
-                        fontSize: '10px',
-                        color: activeTab === 'dashboard' ? theme.accentPrimary : theme.textMuted,
-                      }}
-                    >
-                      Overview
-                    </span>
-                  </button>
-
-                  {/* Tab 2: Ledger */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      haptics.light();
-                      setActiveTab('expenses');
-                    }}
-                    className="d-flex flex-column align-items-center gap-1 px-2.5 py-1.5 rounded-2xl border-0 cursor-pointer transition active:scale-95"
-                    style={{
-                      backgroundColor: activeTab === 'expenses' ? theme.accentSoft : 'transparent',
-                      minWidth: '54px',
-                    }}
-                  >
-                    <BarChart3
-                      size={18}
-                      style={{ color: activeTab === 'expenses' ? theme.accentPrimary : theme.textMuted }}
-                    />
-                    <span
-                      className="fw-semibold"
-                      style={{
-                        fontSize: '10px',
-                        color: activeTab === 'expenses' ? theme.accentPrimary : theme.textMuted,
-                      }}
-                    >
-                      Ledger
-                    </span>
-                  </button>
-
-                  {/* Tab 3: CENTER ELEVATED '+' QUICK EXPENSE BUTTON */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      haptics.medium();
-                      setEditingExpense(null);
-                      setIsQuickAddOpen(true);
-                    }}
-                    className="rounded-circle border-0 d-flex align-items-center justify-content-center cursor-pointer transition active:scale-90"
-                    style={{
-                      width: '48px',
-                      height: '48px',
-                      marginTop: '-20px',
-                      background: 'linear-gradient(135deg, #6739B7 0%, #5f259f 100%)',
-                      boxShadow: '0 8px 20px rgba(95, 37, 159, 0.45)',
-                      color: '#FFFFFF',
-                      flexShrink: 0,
-                    }}
-                    title="Quick Add Expense"
-                  >
-                    <Plus size={24} strokeWidth={2.8} />
-                  </button>
-
-                  {/* Tab 4: Debts */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      haptics.light();
-                      setActiveTab('debts');
-                    }}
-                    className="d-flex flex-column align-items-center gap-1 px-2.5 py-1.5 rounded-2xl border-0 cursor-pointer transition active:scale-95"
-                    style={{
-                      backgroundColor: activeTab === 'debts' ? theme.accentSoft : 'transparent',
-                      minWidth: '54px',
-                    }}
-                  >
-                    <Landmark
-                      size={18}
-                      style={{ color: activeTab === 'debts' ? theme.accentPrimary : theme.textMuted }}
-                    />
-                    <span
-                      className="fw-semibold"
-                      style={{
-                        fontSize: '10px',
-                        color: activeTab === 'debts' ? theme.accentPrimary : theme.textMuted,
-                      }}
-                    >
-                      Debts
-                    </span>
-                  </button>
-
-                  {/* Tab 5: Settings */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      haptics.light();
-                      setActiveTab('settings');
-                    }}
-                    className="d-flex flex-column align-items-center gap-1 px-2.5 py-1.5 rounded-2xl border-0 cursor-pointer transition active:scale-95"
-                    style={{
-                      backgroundColor: activeTab === 'settings' ? theme.accentSoft : 'transparent',
-                      minWidth: '54px',
-                    }}
-                  >
-                    <SettingsIcon
-                      size={18}
-                      style={{ color: activeTab === 'settings' ? theme.accentPrimary : theme.textMuted }}
-                    />
-                    <span
-                      className="fw-semibold"
-                      style={{
-                        fontSize: '10px',
-                        color: activeTab === 'settings' ? theme.accentPrimary : theme.textMuted,
-                      }}
-                    >
-                      Settings
-                    </span>
-                  </button>
-                </div>
-
-                {/* iOS Home Indicator (Rendered on Desktop / Tablet Simulator) */}
-                <div className="position-absolute bottom-0 start-0 end-0 pb-1 d-none d-sm-flex justify-content-center pointer-events-none z-3">
-                  <div
-                    className="rounded-full opacity-40"
-                    style={{ width: '128px', height: '4px', backgroundColor: theme.textPrimary }}
-                  />
-                </div>
               </div>
-            </div>
-          </div>
 
-          {/* RIGHT COLUMN: ARCHITECTURE, TOKENS & CODE INSPECTOR (Desktop only) */}
-          {!isStudioExpanded && (
-            <div className="d-none d-lg-block col-lg-7">
-              <div
-                className="rounded-4 overflow-hidden border"
+              {/* Floating "Move to Top" Trigger */}
+              {showScrollTop && (
+                <button
+                  type="button"
+                  onClick={handleScrollToTop}
+                  className="app-scroll-to-top-btn border-0 animate-scaleUp"
+                  style={{
+                    backgroundColor: theme.accentPrimary,
+                    color: theme.accentText || '#FFFFFF',
+                  }}
+                  title="Move to Top"
+                  aria-label="Move to Top"
+                >
+                  <ChevronUp size={18} strokeWidth={2.5} />
+                </button>
+              )}
+
+              {/* Modern Fixed Bottom Navigation Dock for Mobile (< 1024px) */}
+              <nav
+                className="fin-mobile-bottom-dock d-flex d-lg-none"
                 style={{
-                  backgroundColor: resolvedThemeName === 'dark' ? 'rgba(17, 24, 39, 0.75)' : '#FFFFFF',
+                  backgroundColor: theme.tabBlurBg,
                   borderColor: theme.borderHairline,
-                  boxShadow: theme.cardShadow,
-                  minHeight: '820px',
                 }}
               >
-                {/* Inspector Navigation Tabs */}
-                <div
-                  className="px-4 pt-3 border-bottom d-flex align-items-center justify-content-between"
+                {/* Tab 1: Overview */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptics.light();
+                    setActiveTab('dashboard');
+                  }}
+                  className="d-flex flex-column align-items-center gap-1 px-2.5 py-1.5 rounded-2xl border-0 cursor-pointer transition active:scale-95"
                   style={{
-                    backgroundColor: theme.surfaceSubtle,
-                    borderColor: theme.borderHairline,
+                    backgroundColor: activeTab === 'dashboard' ? theme.accentSoft : 'transparent',
+                    minWidth: '54px',
                   }}
                 >
-                  <div className="d-flex align-items-center gap-2">
-                    {[
-                      { id: 'tokens', label: '3-Tier Design Tokens', icon: Palette },
-                      { id: 'specs', label: 'Component & Flow Specs', icon: Layers },
-                      { id: 'code', label: 'TypeScript Source', icon: Code2 },
-                    ].map((t) => {
-                      const Icon = t.icon;
-                      const active = inspectorTab === t.id;
-                      return (
-                        <button
-                          key={t.id}
-                          type="button"
-                          onClick={() => setInspectorTab(t.id as any)}
-                          className="px-3 py-2 fs-8 fw-bold d-flex align-items-center gap-1.5 border-0 bg-transparent cursor-pointer transition"
-                          style={{
-                            borderBottom: active ? `2px solid ${theme.accentPrimary}` : '2px solid transparent',
-                            color: active ? theme.accentPrimary : theme.textMuted,
-                          }}
-                        >
-                          <Icon size={14} />
-                          <span>{t.label}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-
-                  <span className="fs-9 font-mono" style={{ color: theme.textMuted }}>
-                    Active Theme: <strong style={{ color: theme.accentPrimary }}>{resolvedThemeName}</strong>
+                  <LayoutDashboard
+                    size={20}
+                    style={{ color: activeTab === 'dashboard' ? theme.accentPrimary : theme.textMuted }}
+                  />
+                  <span
+                    className="fw-semibold"
+                    style={{
+                      fontSize: '11px',
+                      color: activeTab === 'dashboard' ? theme.accentPrimary : theme.textMuted,
+                    }}
+                  >
+                    Overview
                   </span>
-                </div>
+                </button>
 
-                {/* Inspector Body */}
-                <div className="p-4 overflow-y-auto" style={{ maxHeight: '740px' }}>
-                  {/* TAB 1: TOKENS */}
-                  {inspectorTab === 'tokens' && (
-                    <div className="space-y-4">
-                      <div>
-                        <h6 className="fw-bold mb-1" style={{ color: theme.textPrimary }}>
-                          Tier 2: Live Semantic Token Mapping (<code>src/theme/semantic.ts</code>)
-                        </h6>
-                        <p className="fs-8 mb-3" style={{ color: theme.textMuted }}>
-                          Toggle Light/Dark mode in the header to inspect how semantic tokens remap native views directly.
-                        </p>
-                      </div>
+                {/* Tab 2: Ledger */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptics.light();
+                    setActiveTab('expenses');
+                  }}
+                  className="d-flex flex-column align-items-center gap-1 px-2.5 py-1.5 rounded-2xl border-0 cursor-pointer transition active:scale-95"
+                  style={{
+                    backgroundColor: activeTab === 'expenses' ? theme.accentSoft : 'transparent',
+                    minWidth: '54px',
+                  }}
+                >
+                  <ReceiptText
+                    size={20}
+                    style={{ color: activeTab === 'expenses' ? theme.accentPrimary : theme.textMuted }}
+                  />
+                  <span
+                    className="fw-semibold"
+                    style={{
+                      fontSize: '11px',
+                      color: activeTab === 'expenses' ? theme.accentPrimary : theme.textMuted,
+                    }}
+                  >
+                    Ledger
+                  </span>
+                </button>
 
-                      <div className="row g-2">
-                        {Object.entries(theme)
-                          .filter(([k]) => k !== 'name')
-                          .map(([key, value]) => (
-                            <div key={key} className="col-6">
-                              <div
-                                className="p-3 rounded-3 border d-flex align-items-center justify-content-between gap-2"
-                                style={{
-                                  backgroundColor: theme.surfaceSubtle,
-                                  borderColor: theme.borderHairline,
-                                }}
-                              >
-                                <div className="min-w-0">
-                                  <div className="font-mono fs-8 fw-bold truncate" style={{ color: theme.textPrimary }}>
-                                    theme.colors.{key}
-                                  </div>
-                                  <div className="font-mono fs-9 truncate" style={{ color: theme.textMuted }}>
-                                    {String(value)}
-                                  </div>
-                                </div>
-                                {String(value).startsWith('#') || String(value).startsWith('rgba') ? (
-                                  <div
-                                    className="rounded-2 border shrink-0"
-                                    style={{
-                                      width: '28px',
-                                      height: '28px',
-                                      backgroundColor: String(value),
-                                      borderColor: theme.borderHairline,
-                                    }}
-                                  />
-                                ) : (
-                                  <span className="badge-soft badge-soft-light fs-9 font-mono">shadow</span>
-                                )}
-                              </div>
-                            </div>
-                          ))}
-                      </div>
+                {/* Tab 3: CENTER ELEVATED '+' QUICK EXPENSE BUTTON */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptics.medium();
+                    setEditingExpense(null);
+                    setIsQuickAddOpen(true);
+                  }}
+                  className="rounded-circle border-0 d-flex align-items-center justify-content-center cursor-pointer transition active:scale-90"
+                  style={{
+                    width: '52px',
+                    height: '52px',
+                    marginTop: '-24px',
+                    background: 'linear-gradient(135deg, #6739B7 0%, #5f259f 100%)',
+                    boxShadow: '0 8px 24px rgba(95, 37, 159, 0.5)',
+                    color: '#FFFFFF',
+                    flexShrink: 0,
+                  }}
+                  title="Quick Add Expense"
+                >
+                  <Plus size={26} strokeWidth={2.8} />
+                </button>
 
-                      <div
-                        className="p-3.5 rounded-3 border"
-                        style={{
-                          backgroundColor: `${theme.accentPrimary}10`,
-                          borderColor: `${theme.accentPrimary}30`,
-                        }}
-                      >
-                        <h6 className="fs-8 fw-bold mb-2 d-flex align-items-center gap-1.5" style={{ color: theme.accentPrimary }}>
-                          <Cpu size={14} />
-                          <span>Tier 1: Immutable Scale Tokens (4pt / 8pt Grid)</span>
-                        </h6>
-                        <div className="row g-2 font-mono fs-9 text-center">
-                          {Object.entries(PRIMITIVES.spacing).map(([k, v]) => (
-                            <div key={k} className="col">
-                              <div
-                                className="p-2 rounded-2 border"
-                                style={{
-                                  backgroundColor: theme.surfaceCard,
-                                  borderColor: theme.borderHairline,
-                                }}
-                              >
-                                <div style={{ color: theme.textMuted }}>space.{k}</div>
-                                <div className="fw-bold" style={{ color: theme.textPrimary }}>{v}px</div>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  )}
+                {/* Tab 4: Debts */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptics.light();
+                    setActiveTab('debts');
+                  }}
+                  className="d-flex flex-column align-items-center gap-1 px-2.5 py-1.5 rounded-2xl border-0 cursor-pointer transition active:scale-95"
+                  style={{
+                    backgroundColor: activeTab === 'debts' ? theme.accentSoft : 'transparent',
+                    minWidth: '54px',
+                  }}
+                >
+                  <Landmark
+                    size={20}
+                    style={{ color: activeTab === 'debts' ? theme.accentPrimary : theme.textMuted }}
+                  />
+                  <span
+                    className="fw-semibold"
+                    style={{
+                      fontSize: '11px',
+                      color: activeTab === 'debts' ? theme.accentPrimary : theme.textMuted,
+                    }}
+                  >
+                    Debts
+                  </span>
+                </button>
 
-                  {/* TAB 2: SPECS */}
-                  {inspectorTab === 'specs' && (
-                    <div className="space-y-3">
-                      <div>
-                        <h6 className="fw-bold mb-1" style={{ color: theme.textPrimary }}>
-                          Component Design Rules &amp; Runtime Data Lifecycle
-                        </h6>
-                        <p className="fs-8 mb-3" style={{ color: theme.textMuted }}>
-                          Click any card, quick action button, or chart point inside the mobile preview to test live.
-                        </p>
-                      </div>
-
-                      {[
-                        {
-                          name: '<BentoCard />',
-                          tag: 'Surface & Elevation',
-                          desc: '20px border radius, 16px internal padding. Uses soft low-opacity shadows in Light Mode and switches to 0 elevation + 1px hairline border (#1F2937) in Dark Mode for crisp OLED contrast.',
-                        },
-                        {
-                          name: '<PressableScale />',
-                          tag: 'Reanimated UI Thread',
-                          desc: 'Wraps interactive cards and buttons. Springs scale to 0.97 on press-in and fires expo-haptics Light impact feedback on the native UI thread.',
-                        },
-                        {
-                          name: '<AppText numeric />',
-                          tag: 'Tabular Typography',
-                          desc: 'Enforces fontVariant: ["tabular-nums"] on balances, percentages, and timestamps so live updates never cause horizontal layout jitter.',
-                        },
-                        {
-                          name: '<AppBottomSheet /> + TanStack Query',
-                          tag: 'Optimistic Mutation Flow',
-                          desc: 'Tapping Quick Actions opens @gorhom/bottom-sheet. Submitting immediately inserts the item into FlashList, increments Net Balance, closes the sheet, and triggers a non-blocking Toast.',
-                        },
-                      ].map((spec) => (
-                        <div
-                          key={spec.name}
-                          className="p-3.5 rounded-3 border"
-                          style={{
-                            backgroundColor: theme.surfaceSubtle,
-                            borderColor: theme.borderHairline,
-                          }}
-                        >
-                          <div className="d-flex align-items-center justify-content-between mb-1.5">
-                            <code className="fw-bold" style={{ color: theme.accentPrimary }}>{spec.name}</code>
-                            <span className="badge-soft badge-soft-light fs-9">{spec.tag}</span>
-                          </div>
-                          <p className="fs-8 mb-0" style={{ color: theme.textSecondary }}>{spec.desc}</p>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* TAB 3: CODE */}
-                  {inspectorTab === 'code' && (
-                    <div className="space-y-3">
-                      <div className="d-flex align-items-center justify-content-between gap-2 flex-wrap">
-                        <div className="d-flex gap-1.5 flex-wrap">
-                          {Object.keys(SOURCE_FILES).map((fileName) => (
-                            <button
-                              key={fileName}
-                              type="button"
-                              onClick={() => setSelectedCodeFile(fileName)}
-                              className="px-2.5 py-1 rounded-2 fs-9 font-mono border-0 cursor-pointer transition"
-                              style={{
-                                backgroundColor: selectedCodeFile === fileName ? theme.accentPrimary : theme.surfaceSubtle,
-                                color: selectedCodeFile === fileName ? '#FFFFFF' : theme.textSecondary,
-                              }}
-                            >
-                              {fileName}
-                            </button>
-                          ))}
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => {
-                            navigator.clipboard.writeText(SOURCE_FILES[selectedCodeFile]);
-                            setCopiedCode(true);
-                            setTimeout(() => setCopiedCode(false), 1800);
-                          }}
-                          className="btn btn-sm d-flex align-items-center gap-1.5 px-2.5 py-1 rounded-2 fs-9 cursor-pointer"
-                          style={{
-                            backgroundColor: theme.surfaceSubtle,
-                            borderColor: theme.borderHairline,
-                            color: theme.textPrimary,
-                          }}
-                        >
-                          {copiedCode ? <Check size={12} className="text-emerald" /> : <Copy size={12} />}
-                          <span>{copiedCode ? 'Copied' : 'Copy File'}</span>
-                        </button>
-                      </div>
-
-                      <pre
-                        className="p-3.5 rounded-3 border font-mono fs-8 overflow-x-auto"
-                        style={{
-                          backgroundColor: theme.surfaceSubtle,
-                          borderColor: theme.borderHairline,
-                          color: theme.textPrimary,
-                          lineHeight: 1.5,
-                        }}
-                      >
-                        <code>{SOURCE_FILES[selectedCodeFile]}</code>
-                      </pre>
-                    </div>
-                  )}
-                </div>
-              </div>
+                {/* Tab 5: Settings */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptics.light();
+                    setActiveTab('settings');
+                  }}
+                  className="d-flex flex-column align-items-center gap-1 px-2.5 py-1.5 rounded-2xl border-0 cursor-pointer transition active:scale-95"
+                  style={{
+                    backgroundColor: activeTab === 'settings' ? theme.accentSoft : 'transparent',
+                    minWidth: '54px',
+                  }}
+                >
+                  <SettingsIcon
+                    size={20}
+                    style={{ color: activeTab === 'settings' ? theme.accentPrimary : theme.textMuted }}
+                  />
+                  <span
+                    className="fw-semibold"
+                    style={{
+                      fontSize: '11px',
+                      color: activeTab === 'settings' ? theme.accentPrimary : theme.textMuted,
+                    }}
+                  >
+                    Settings
+                  </span>
+                </button>
+              </nav>
             </div>
-          )}
-        </div>
-      </div>
+          </div>
 
       {/* Lazy Modals: Conditionally mounted only when active to save memory & network */}
       {isQuickAddOpen && (
@@ -1795,6 +1718,26 @@ export const App: React.FC = () => {
             categoryDistribution={data.categoryDistribution || []}
             branding={branding}
             theme={theme}
+            isPrivacyMode={isPrivacyMode}
+          />
+        </Suspense>
+      )}
+
+      {/* Feature 7: Executive Month in Review Story Recap */}
+      {isMonthRecapOpen && (
+        <Suspense fallback={null}>
+          <MonthInReviewModal
+            isOpen={isMonthRecapOpen}
+            onClose={() => setIsMonthRecapOpen(false)}
+            user={data.user}
+            metrics={data.metrics}
+            bankAccounts={data.bankAccounts || []}
+            expenses={data.allExpenses || data.recentExpenses || []}
+            loans={data.loans || []}
+            categoryDistribution={data.categoryDistribution || []}
+            dailySpendingHistory={data.dailySpendingHistory || []}
+            theme={theme}
+            branding={branding}
             isPrivacyMode={isPrivacyMode}
           />
         </Suspense>

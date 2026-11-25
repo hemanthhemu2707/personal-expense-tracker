@@ -28,9 +28,10 @@ import {
   Camera,
   PiggyBank,
   Repeat,
-  Share2
+  Share2,
+  Award
 } from 'lucide-react';
-import { formatINR, formatDateIndian, User, TargetMetrics, BankAccount, Expense, Loan } from '@expense-tracker/shared';
+import { formatINR, formatDateIndian, User, TargetMetrics, BankAccount, Expense, Loan, DailySpendingPoint } from '@expense-tracker/shared';
 import { SemanticTheme } from '../../theme/tokens';
 import { haptics } from '../../utils/haptics';
 import { AppBrandingConfig } from '../../services/brandingService';
@@ -55,6 +56,8 @@ interface Props {
   onOpenBillRadar: () => void;
   onOpenReceiptScanner: () => void;
   onOpenInfographicShare: () => void;
+  onOpenMonthRecap?: () => void;
+  dailySpendingHistory?: DailySpendingPoint[];
   onOpenProfile: () => void;
   onOpenBudgetConfig: () => void;
   onOpenBankAction: (tab?: 'transfer' | 'credit' | 'reconcile' | 'history' | 'add', bankId?: number) => void;
@@ -173,6 +176,8 @@ export const BentoDashboardView: React.FC<Props> = ({
   onOpenBillRadar,
   onOpenReceiptScanner,
   onOpenInfographicShare,
+  onOpenMonthRecap,
+  dailySpendingHistory = [],
   onOpenProfile,
   onOpenBudgetConfig,
   onOpenBankAction,
@@ -237,6 +242,46 @@ export const BentoDashboardView: React.FC<Props> = ({
   };
 
   const vibe = getMotivationalVibe();
+
+  // Dynamic Discipline Streak Calculation
+  const disciplineStreak = React.useMemo(() => {
+    if (!dailySpendingHistory || dailySpendingHistory.length === 0) {
+      return (metrics?.dailyBurnRatio !== undefined && metrics.dailyBurnRatio <= 1) ? 1 : 0;
+    }
+    let streak = 0;
+    for (let i = dailySpendingHistory.length - 1; i >= 0; i--) {
+      if (Number(dailySpendingHistory[i].amount) <= dailyTarget) {
+        streak++;
+      } else {
+        break;
+      }
+    }
+    return Math.max(1, streak);
+  }, [dailySpendingHistory, dailyTarget, metrics?.dailyBurnRatio]);
+
+  // Smart Mid-Day Burn Pace Warning
+  const smartPacingNotice = React.useMemo(() => {
+    const currentHour = new Date().getHours();
+    if (spentToday > dailyTarget) {
+      return {
+        text: `Daily ceiling breached by ${formatAmount(spentToday - dailyTarget)}. Compensate tomorrow to preserve runway.`,
+        color: theme.statusDanger,
+      };
+    }
+    if (dailyPercentage >= 75 && currentHour < 18) {
+      return {
+        text: `Pacing alert: ${formatAmount(dailyRemaining)} buffer left for dinner today.`,
+        color: theme.statusWarning,
+      };
+    }
+    if (dailyPercentage >= 50 && currentHour < 14) {
+      return {
+        text: `50% cap reached before afternoon. ${formatAmount(dailyRemaining)} buffer remaining.`,
+        color: theme.statusWarning,
+      };
+    }
+    return null;
+  }, [spentToday, dailyTarget, dailyPercentage, dailyRemaining, theme, isPrivacyMode]);
 
   // 2. Interactive Chart Scrub Nodes (Mirrors 9am - 7pm curve)
   const chartPoints = [
@@ -329,6 +374,27 @@ export const BentoDashboardView: React.FC<Props> = ({
             boxShadow: theme.cardShadow,
           }}
         >
+          {/* Month in Review Story Recap */}
+          {onOpenMonthRecap && (
+            <button
+              type="button"
+              onClick={() => {
+                haptics.light();
+                onOpenMonthRecap();
+              }}
+              className="rounded-full d-flex align-items-center justify-content-center border-0 cursor-pointer transition active:scale-90"
+              style={{
+                width: '36px',
+                height: '36px',
+                backgroundColor: 'transparent',
+                color: '#8B5CF6',
+              }}
+              title="View Monthly Executive Story Recap"
+            >
+              <Award size={18} />
+            </button>
+          )}
+
           {/* Share Story Infographic Button */}
           <button
             type="button"
@@ -766,6 +832,45 @@ export const BentoDashboardView: React.FC<Props> = ({
         </div>
       </div>
 
+      {/* 1.8 MONTHLY RECAP STORY BANNER (CRED / SPOTIFY WRAPPED STYLE) */}
+      {onOpenMonthRecap && (
+        <div
+          onClick={() => {
+            haptics.light();
+            onOpenMonthRecap();
+          }}
+          className="rounded-2xl border p-2.5 d-flex align-items-center justify-content-between cursor-pointer transition active:scale-[0.99]"
+          style={{
+            backgroundColor: theme.surfaceCard,
+            borderColor: theme.borderHairline,
+            background: 'linear-gradient(135deg, rgba(139, 92, 246, 0.12) 0%, rgba(59, 130, 246, 0.08) 100%)',
+          }}
+        >
+          <div className="d-flex align-items-center gap-2.5 min-w-0">
+            <div
+              className="w-8 h-8 rounded-xl d-flex align-items-center justify-content-center text-white flex-shrink-0"
+              style={{ background: 'linear-gradient(135deg, #8B5CF6 0%, #6D28D9 100%)' }}
+            >
+              <Award size={16} />
+            </div>
+            <div className="min-w-0">
+              <div className="d-flex align-items-center gap-1.5">
+                <span className="fw-bold fs-8" style={{ color: theme.textPrimary }}>
+                  Monthly Executive Story Recap
+                </span>
+                <span className="badge-soft badge-soft-success py-0 px-1.5 fs-9 fw-bold">
+                  Story
+                </span>
+              </div>
+              <span className="fs-9 text-truncate d-block" style={{ color: theme.textSecondary }}>
+                See your net savings rate, clean streaks &amp; debt progress ➔
+              </span>
+            </div>
+          </div>
+          <ArrowRight size={16} style={{ color: theme.textSecondary }} className="flex-shrink-0 ms-2" />
+        </div>
+      )}
+
       {/* 2. DAILY SPENT VS TARGET HERO BENTO CARD */}
       <div
         className="rounded-3xl border transition-all active:scale-[0.99] cursor-pointer"
@@ -809,7 +914,7 @@ export const BentoDashboardView: React.FC<Props> = ({
 
           <div className="d-flex align-items-center gap-1 text-[11px] font-semibold text-amber-400">
             <Flame size={14} className="fill-amber-400" />
-            <span>7d Streak</span>
+            <span>{disciplineStreak}d Streak</span>
           </div>
         </div>
 
@@ -857,7 +962,7 @@ export const BentoDashboardView: React.FC<Props> = ({
           />
         </div>
 
-        {/* Motivational Banner */}
+        {/* Motivational & Smart Pacing Banner */}
         <div
           className="rounded-2xl d-flex align-items-center gap-2"
           style={{
@@ -867,8 +972,8 @@ export const BentoDashboardView: React.FC<Props> = ({
           }}
         >
           <Sparkles size={14} className="shrink-0 text-amber-400" />
-          <span className="text-[11px] font-medium leading-tight truncate" style={{ color: theme.textSecondary }}>
-            {vibe.text}
+          <span className="text-[11px] font-medium leading-tight truncate" style={{ color: smartPacingNotice?.color || theme.textSecondary }}>
+            {smartPacingNotice?.text || vibe.text}
           </span>
         </div>
       </div>
