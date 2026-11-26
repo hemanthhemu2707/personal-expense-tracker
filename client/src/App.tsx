@@ -948,6 +948,20 @@ export const App: React.FC = () => {
 
               <button
                 type="button"
+                onClick={() => {
+                  sessionStorage.removeItem('finTracker_is_unlocked');
+                  localStorage.setItem('finTracker_app_lock_enabled', 'true');
+                  setIsAppLocked(true);
+                }}
+                className="btn btn-sm p-1.5 rounded-2 border-0 cursor-pointer text-indigo-400"
+                style={{ backgroundColor: theme.surfaceSubtle }}
+                title="Lock App with PIN"
+              >
+                <Lock size={15} />
+              </button>
+
+              <button
+                type="button"
                 onClick={handleLogout}
                 className="btn btn-sm p-1.5 rounded-2 border-0 cursor-pointer text-rose-500"
                 style={{ backgroundColor: theme.surfaceSubtle }}
@@ -1756,6 +1770,11 @@ export const App: React.FC = () => {
       {isAppLocked && (
         <AppLockModal
           onUnlock={() => setIsAppLocked(false)}
+          onLogout={() => {
+            setIsAppLocked(false);
+            sessionStorage.removeItem('finTracker_is_unlocked');
+            handleLogout();
+          }}
         />
       )}
 

@@ -17,7 +17,9 @@ import {
   Sparkles,
   Volume2,
   VolumeX,
-  Smartphone
+  Smartphone,
+  Lock,
+  KeyRound
 } from 'lucide-react';
 import { SemanticTheme, ThemeName } from '../../theme/tokens';
 import { User, TargetMetrics, BankAccount } from '@expense-tracker/shared';
@@ -194,6 +196,45 @@ export const AppearanceSettingsView: React.FC<Props> = ({
     await sendTestNotification(appNameInput || 'FinTracker');
     setTestNotifNotice('Notification dispatched! Check your notification tray / screen banner.');
     setTimeout(() => setTestNotifNotice(null), 3500);
+  };
+
+  // 4-Digit Security PIN State
+  const [isPinEnabled, setIsPinEnabled] = useState(() => {
+    return localStorage.getItem('finTracker_app_lock_enabled') === 'true';
+  });
+  const [pinValue, setPinValue] = useState<string | null>(() => {
+    return localStorage.getItem('finTracker_app_lock_pin');
+  });
+  const [isEditingPin, setIsEditingPin] = useState(false);
+  const [pinInput, setPinInput] = useState('');
+  const [pinNotice, setPinNotice] = useState<string | null>(null);
+
+  const handleTogglePinSwitch = () => {
+    haptics.light();
+    if (!pinValue) {
+      setIsEditingPin(true);
+      return;
+    }
+    const nextState = !isPinEnabled;
+    setIsPinEnabled(nextState);
+    localStorage.setItem('finTracker_app_lock_enabled', nextState ? 'true' : 'false');
+    setPinNotice(nextState ? 'PIN Lock Enabled' : 'PIN Lock Disabled');
+    setTimeout(() => setPinNotice(null), 2500);
+  };
+
+  const handleSavePin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (pinInput.length === 4) {
+      haptics.success();
+      localStorage.setItem('finTracker_app_lock_pin', pinInput);
+      localStorage.setItem('finTracker_app_lock_enabled', 'true');
+      setPinValue(pinInput);
+      setIsPinEnabled(true);
+      setIsEditingPin(false);
+      setPinInput('');
+      setPinNotice('4-Digit PIN Saved!');
+      setTimeout(() => setPinNotice(null), 3000);
+    }
   };
 
   return (
@@ -962,7 +1003,198 @@ export const AppearanceSettingsView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* 4. FINANCIAL & APP CONFIGURATION MENU ROWS */}
+      {/* 4. APP SECURITY & 4-DIGIT PIN LOCK */}
+      <div
+        style={{
+          backgroundColor: theme.surfaceCard,
+          border: `1px solid ${theme.borderHairline}`,
+          borderRadius: '24px',
+          padding: '18px 16px',
+          boxShadow: theme.cardShadow,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '12px',
+          width: '100%',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <div
+              style={{
+                width: '32px',
+                height: '32px',
+                borderRadius: '10px',
+                backgroundColor: theme.accentSoft,
+                color: theme.accentPrimary,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Lock size={16} />
+            </div>
+            <div>
+              <div style={{ fontSize: '13px', fontWeight: 700, color: theme.textPrimary }}>
+                App Security &amp; PIN Lock
+              </div>
+              <div style={{ fontSize: '11px', color: theme.textMuted }}>
+                {isPinEnabled ? '4-Digit PIN protection active' : 'PIN protection currently disabled'}
+              </div>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            {pinNotice && (
+              <span style={{ fontSize: '11px', fontWeight: 600, color: theme.statusSuccess }}>
+                {pinNotice}
+              </span>
+            )}
+            <div className="form-check form-switch m-0 p-0" style={{ minHeight: 'auto' }}>
+              <input
+                className="form-check-input ms-0"
+                type="checkbox"
+                role="switch"
+                checked={isPinEnabled}
+                onChange={handleTogglePinSwitch}
+                style={{ cursor: 'pointer', width: '2.5em', height: '1.3em' }}
+                title="Toggle PIN Lock"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Action row: Set/Change PIN & Lock App Now */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }}>
+          <button
+            type="button"
+            onClick={() => {
+              haptics.light();
+              setIsEditingPin(true);
+            }}
+            style={{
+              padding: '10px 12px',
+              borderRadius: '12px',
+              backgroundColor: theme.surfaceSubtle,
+              border: `1px solid ${theme.borderHairline}`,
+              color: theme.textPrimary,
+              fontSize: '11.5px',
+              fontWeight: 600,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '6px',
+              cursor: 'pointer',
+            }}
+          >
+            <KeyRound size={14} style={{ color: theme.accentPrimary }} />
+            <span>{pinValue ? 'Change PIN' : 'Set 4-Digit PIN'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              haptics.medium();
+              onLockApp();
+            }}
+            style={{
+              padding: '10px 12px',
+              borderRadius: '12px',
+              backgroundColor: theme.accentSoft,
+              border: `1px solid ${theme.accentPrimary}40`,
+              color: theme.accentPrimary,
+              fontSize: '11.5px',
+              fontWeight: 600,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: '6px',
+              cursor: 'pointer',
+            }}
+          >
+            <Lock size={14} />
+            <span>Lock App Now</span>
+          </button>
+        </div>
+
+        {isEditingPin && (
+          <form
+            onSubmit={handleSavePin}
+            style={{
+              padding: '12px',
+              borderRadius: '14px',
+              backgroundColor: theme.surfaceSubtle,
+              border: `1px solid ${theme.borderHairline}`,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '10px',
+            }}
+          >
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span style={{ fontSize: '12px', fontWeight: 600, color: theme.textPrimary }}>
+                Enter New 4-Digit Security PIN
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsEditingPin(false);
+                  setPinInput('');
+                }}
+                style={{
+                  background: 'transparent',
+                  border: 'none',
+                  fontSize: '11px',
+                  color: theme.textMuted,
+                  cursor: 'pointer',
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={4}
+                placeholder="••••"
+                value={pinInput}
+                onChange={e => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                autoFocus
+                style={{
+                  flex: 1,
+                  height: '42px',
+                  borderRadius: '10px',
+                  border: `1px solid ${theme.borderHairline}`,
+                  backgroundColor: theme.surfaceCard,
+                  color: theme.textPrimary,
+                  fontSize: '18px',
+                  textAlign: 'center',
+                  letterSpacing: '8px',
+                  outline: 'none',
+                }}
+              />
+              <button
+                type="submit"
+                disabled={pinInput.length !== 4}
+                style={{
+                  padding: '0 16px',
+                  height: '42px',
+                  borderRadius: '10px',
+                  backgroundColor: pinInput.length === 4 ? theme.accentPrimary : theme.surfaceSubtle,
+                  border: 'none',
+                  color: pinInput.length === 4 ? '#FFFFFF' : theme.textMuted,
+                  fontWeight: 600,
+                  fontSize: '12px',
+                  cursor: pinInput.length === 4 ? 'pointer' : 'not-allowed',
+                }}
+              >
+                Save PIN
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+
+      {/* 5. FINANCIAL & APP CONFIGURATION MENU ROWS */}
       <div
         style={{
           backgroundColor: theme.surfaceCard,
