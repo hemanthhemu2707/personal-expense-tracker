@@ -2116,6 +2116,124 @@ input.search-input-with-icon {
   -webkit-backdrop-filter: blur(24px);
 }
 
+/* ============================================================================
+   ANIMATED SPLASH SCREEN ("Track Expense")
+   ============================================================================ */
+@keyframes splashPulseRing {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.85;
+  }
+  60% {
+    opacity: 0.25;
+  }
+  100% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+}
+
+@keyframes splashGlowOrb {
+  0%, 100% {
+    transform: scale(1) translate(0, 0);
+    opacity: 0.5;
+  }
+  50% {
+    transform: scale(1.2) translate(6px, -8px);
+    opacity: 0.75;
+  }
+}
+
+@keyframes splashFloatEmblem {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-8px) rotate(-1.5deg);
+  }
+}
+
+@keyframes splashTextShimmer {
+  0% {
+    background-position: -200% center;
+  }
+  100% {
+    background-position: 200% center;
+  }
+}
+
+@keyframes splashSparkle {
+  0%, 100% {
+    transform: scale(0.65) rotate(0deg);
+    opacity: 0.35;
+  }
+  50% {
+    transform: scale(1.2) rotate(180deg);
+    opacity: 1;
+  }
+}
+
+@keyframes splashProgressBar {
+  0% {
+    width: 0%;
+  }
+  50% {
+    width: 65%;
+  }
+  100% {
+    width: 100%;
+  }
+}
+
+.splash-shimmer-title {
+  background: linear-gradient(
+    90deg,
+    #FFFFFF 0%,
+    #C4B5FD 20%,
+    #34D399 45%,
+    #A78BFA 70%,
+    #FFFFFF 100%
+  );
+  background-size: 250% auto;
+  color: transparent !important;
+  -webkit-background-clip: text !important;
+  background-clip: text !important;
+  animation: splashTextShimmer 2.8s linear infinite;
+}
+
+.splash-pulse-ring-1 {
+  position: absolute;
+  inset: -16px;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(139, 92, 246, 0.45);
+  animation: splashPulseRing 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) infinite;
+}
+
+.splash-pulse-ring-2 {
+  position: absolute;
+  inset: -28px;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(16, 185, 129, 0.35);
+  animation: splashPulseRing 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) infinite 0.7s;
+}
+
+.splash-pulse-ring-3 {
+  position: absolute;
+  inset: -42px;
+  border-radius: 9999px;
+  border: 1px solid rgba(99, 102, 241, 0.25);
+  animation: splashPulseRing 2.4s cubic-bezier(0.2, 0.8, 0.2, 1) infinite 1.4s;
+}
+
+.splash-emblem-container {
+  animation: splashFloatEmblem 3.2s ease-in-out infinite;
+}
+
+.splash-sparkle-icon {
+  animation: splashSparkle 2s ease-in-out infinite;
+}
+
+
 
 
 

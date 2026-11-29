@@ -35,6 +35,7 @@ import { FinancialHealthScoreCard } from './components/Dashboard/FinancialHealth
 import { UpcomingBillsBanner } from './components/Dashboard/UpcomingBillsBanner';
 import { CategoryBudgetAlertBanner } from './components/Dashboard/CategoryBudgetAlertBanner';
 import { AppLockModal } from './components/Common/AppLockModal';
+import { SplashScreen } from './components/Common/SplashScreen';
 import { DeleteConfirmModal } from './components/Common/DeleteConfirmModal';
 import { DashboardSkeleton } from './components/Dashboard/DashboardSkeleton';
 import { ErrorBoundary } from './components/Common/ErrorBoundary';
@@ -169,6 +170,9 @@ export const App: React.FC = () => {
   const [data, setData] = useState<DashboardPayload | null>(() => getCachedDashboard());
   const dataRef = useRef<DashboardPayload | null>(data);
   dataRef.current = data;
+
+  // Animated Splash Screen ("Track Expense") state for initial cold open
+  const [showSplash, setShowSplash] = useState(true);
 
   const [loading, setLoading] = useState<boolean>(() => !getCachedDashboard() && Boolean(localStorage.getItem('token')));
   const [refreshing, setRefreshing] = useState(false);
@@ -679,7 +683,18 @@ export const App: React.FC = () => {
     loadData(true);
   };
 
-  // If unauthenticated, present the clean Sign-In Screen directly
+  // 1. Initial Animated Splash Screen ("Track Expense")
+  if (showSplash) {
+    return (
+      <SplashScreen
+        appName="Track Expense"
+        durationMs={1350}
+        onFinish={() => setShowSplash(false)}
+      />
+    );
+  }
+
+  // 2. If unauthenticated, present the clean Sign-In Screen directly
   if (!token) {
     return (
       <div
@@ -698,7 +713,21 @@ export const App: React.FC = () => {
     );
   }
 
-  // Fast Skeleton placeholder while initial cold load executes
+  // 3. Security Lock Screen Guard (Directly after splash - ZERO skeleton flash!)
+  if (isAppLocked) {
+    return (
+      <AppLockModal
+        onUnlock={() => setIsAppLocked(false)}
+        onLogout={() => {
+          setIsAppLocked(false);
+          sessionStorage.removeItem('finTracker_is_unlocked');
+          handleLogout();
+        }}
+      />
+    );
+  }
+
+  // 4. Fast Skeleton placeholder while initial cold load executes (only if unlocked & no cache)
   if (loading && !data) {
     return <DashboardSkeleton />;
   }

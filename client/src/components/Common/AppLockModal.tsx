@@ -145,7 +145,7 @@ export const AppLockModal: React.FC<Props> = ({ onUnlock, onLogout }) => {
           <Lock size={30} />
         </div>
 
-        <h5 className="text-white fw-bold mb-1 tracking-tight">FinTracker Security</h5>
+        <h5 className="text-white fw-bold mb-1 tracking-tight">Track Expense Security</h5>
         <span className="text-dim fs-8 mb-3">
           {isSettingNewPin
             ? (confirmPin ? 'Confirm your 4-digit PIN' : 'Create a 4-digit security PIN')
