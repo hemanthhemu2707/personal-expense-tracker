@@ -211,6 +211,30 @@ export class PostgresRequest {
         rowsAffected: [res.rowCount ?? wrappedRows.length]
       };
     } catch (err: any) {
+      const isTransientConnErr =
+        err.message &&
+        (err.message.includes('Connection terminated') ||
+          err.message.includes('closed') ||
+          err.message.includes('ECONNRESET') ||
+          err.message.includes('ETIMEDOUT') ||
+          err.code === '57P01');
+
+      // Retry once if this is a transient pool connection failure
+      if (isTransientConnErr && typeof (this.poolOrClient as any).connect === 'function') {
+        console.warn('Transient Postgres connection error, retrying query once...', err.message);
+        try {
+          const retryRes = await this.poolOrClient.query(sql, values);
+          const wrappedRows = (retryRes.rows || []).map(r => makeCaseInsensitiveRow(r));
+          return {
+            recordset: wrappedRows,
+            rowsAffected: [retryRes.rowCount ?? wrappedRows.length]
+          };
+        } catch (retryErr: any) {
+          console.error('Postgres retry query error:', retryErr.message);
+          throw retryErr;
+        }
+      }
+
       console.error('Postgres query error:', err.message);
       console.error('Executed SQL:', sql);
       console.error('Values:', values);
@@ -234,17 +258,25 @@ export class PostgresTransaction {
 
   async commit(): Promise<void> {
     if (this.client) {
-      await this.client.query('COMMIT');
-      this.client.release();
-      this.client = null;
+      try {
+        await this.client.query('COMMIT');
+      } finally {
+        this.client.release();
+        this.client = null;
+      }
     }
   }
 
   async rollback(): Promise<void> {
     if (this.client) {
-      await this.client.query('ROLLBACK');
-      this.client.release();
-      this.client = null;
+      try {
+        await this.client.query('ROLLBACK');
+      } catch (err: any) {
+        console.warn('Postgres rollback notice:', err.message);
+      } finally {
+        this.client.release();
+        this.client = null;
+      }
     }
   }
 
@@ -281,11 +313,18 @@ export class PostgresPoolWrapper {
 
 export async function createPostgresPool(connectionString: string): Promise<PostgresPoolWrapper> {
   const pool = new Pool({
-    connectionString,
+    connectionString: connectionString.trim(),
     ssl: false,
-    max: 10,
-    idleTimeoutMillis: 30000,
-    connectionTimeoutMillis: 10000
+    max: 5,
+    idleTimeoutMillis: 15000,
+    connectionTimeoutMillis: 8000,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10000
+  });
+
+  // Background error handler to prevent uncaught exceptions on idle sockets
+  pool.on('error', (err: any) => {
+    console.warn('Postgres background idle client notice:', err?.message || err);
   });
 
   // Verify connection

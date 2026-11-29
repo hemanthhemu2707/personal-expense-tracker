@@ -12,7 +12,7 @@ export const ENV = {
   
   // Database Engine & Credentials (Defaulting to Zoophost PostgreSQL)
   DB_TYPE: process.env.DB_TYPE || 'postgres',
-  POSTGRES_URL: process.env.DATABASE_URL || process.env.POSTGRES_URL || 'postgres://postgres:B44eE1ImnPe14r3shfqwyedvsHtRz6E7nKgaCGXzDaYdbxhIBWmKpENC0cB4KQhE@5.231.2.131:54320/postgres',
+  POSTGRES_URL: (process.env.DATABASE_URL || process.env.POSTGRES_URL || 'postgres://postgres:B44eE1ImnPe14r3shfqwyedvsHtRz6E7nKgaCGXzDaYdbxhIBWmKpENC0cB4KQhE@5.231.2.131:54320/postgres').trim(),
 
   // Fallback Database Configuration for MSSQL
   DB_SERVER: process.env.DB_SERVER || 'db66657.public.databaseasp.net',

@@ -35,6 +35,8 @@ let pool: any = null;
 let isConnected = false;
 let isPostgres = false;
 let connectionError: string | null = null;
+let lastPostgresError: string | null = null;
+let attemptedPgUrl: string | null = null;
 
 // ============================================================================
 // RESILIENT IN-MEMORY FALLBACK STORE (Pre-seeded with Exact Seed Data)
@@ -357,16 +359,20 @@ export const fallbackStore: FallbackStore = {
 export async function initializeDatabase(): Promise<boolean> {
   // 1. Primary: Zoophost PostgreSQL Database
   if (ENV.DB_TYPE === 'postgres' || ENV.POSTGRES_URL) {
-    console.log(`🔌 Attempting connection to Zoophost PostgreSQL (5.231.2.131:54320)...`);
+    const rawPgUrl = ENV.POSTGRES_URL;
+    attemptedPgUrl = rawPgUrl ? rawPgUrl.replace(/:[^:@]+@/, ':***@') : null;
+    console.log(`🔌 Attempting connection to PostgreSQL (${attemptedPgUrl})...`);
     try {
-      const pgWrapper = await createPostgresPool(ENV.POSTGRES_URL);
+      const pgWrapper = await createPostgresPool(rawPgUrl);
       pool = pgWrapper;
       isConnected = true;
       isPostgres = true;
       connectionError = null;
-      console.log(`✅ Connected successfully to Zoophost PostgreSQL: postgres://5.231.2.131:54320/postgres`);
+      lastPostgresError = null;
+      console.log(`✅ Connected successfully to Zoophost PostgreSQL: ${attemptedPgUrl}`);
       return true;
     } catch (pgErr: any) {
+      lastPostgresError = pgErr?.message || String(pgErr);
       console.warn(`⚠️ Zoophost PostgreSQL connection notice (${pgErr.message}), trying MSSQL fallback...`);
     }
   }
@@ -629,7 +635,9 @@ export function getDbStatus() {
     server: isPostgres ? '5.231.2.131:54320' : ENV.DB_SERVER,
     database: isPostgres ? 'postgres' : ENV.DB_NAME,
     engine: isConnected ? (isPostgres ? 'PostgreSQL (Zoophost Alpine 18.7)' : 'Microsoft SQL Server (Remote)') : 'Resilient High-Speed Store',
-    error: connectionError
+    error: connectionError,
+    attemptedPgUrl,
+    lastPostgresError
   };
 }
 

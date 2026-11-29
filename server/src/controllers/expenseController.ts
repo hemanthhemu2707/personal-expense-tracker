@@ -143,10 +143,18 @@ export async function createExpense(req: AuthenticatedRequest, res: Response) {
     try {
       const pool = getPool();
       if (pool) {
-        // Resolve payment method name
-        const pmRes = await pool.request().input('Id', sql.Int, pmId).query('SELECT Name FROM PaymentMethods WHERE Id = @Id');
+        // Parallel fetch: Payment Method & Category details
+        const [pmRes, catRes] = await Promise.all([
+          pool.request().input('Id', sql.Int, pmId).query('SELECT Name FROM PaymentMethods WHERE Id = @Id'),
+          pool.request().input('Id', sql.Int, catId).query('SELECT Name, Icon FROM ExpenseCategories WHERE Id = @Id')
+        ]);
+
         if (pmRes.recordset.length > 0) {
           pmName = pmRes.recordset[0].Name;
+        }
+        if (catRes.recordset.length > 0) {
+          catName = catRes.recordset[0].Name;
+          catIcon = catRes.recordset[0].Icon || '📦';
         }
 
         // Auto-resolve bank account if not specified
@@ -168,13 +176,6 @@ export async function createExpense(req: AuthenticatedRequest, res: Response) {
           }
         }
 
-        // Fetch category details
-        const catRes = await pool.request().input('Id', sql.Int, catId).query('SELECT Name, Icon FROM ExpenseCategories WHERE Id = @Id');
-        if (catRes.recordset.length > 0) {
-          catName = catRes.recordset[0].Name;
-          catIcon = catRes.recordset[0].Icon || '📦';
-        }
-
         // Deduct from bank account balance and create BankTransactions audit log
         if (targetBankId) {
           const accRes = await pool.request()
@@ -187,25 +188,26 @@ export async function createExpense(req: AuthenticatedRequest, res: Response) {
             bankName = acc.BankName;
             newBalance = Math.round((Number(acc.CurrentBalance) - numAmount) * 100) / 100;
 
-            await pool.request()
-              .input('Id', sql.Int, targetBankId)
-              .input('NewBalance', sql.Decimal(18, 2), newBalance)
-              .input('LastUpdated', sql.Date, dateVal)
-              .query('UPDATE BankAccounts SET CurrentBalance = @NewBalance, LastUpdated = @LastUpdated WHERE Id = @Id');
-
-            await pool.request()
-              .input('UserId', sql.Int, userId)
-              .input('BankAccountId', sql.Int, targetBankId)
-              .input('Amount', sql.Decimal(18, 2), numAmount)
-              .input('Source', sql.NVarChar(150), desc || catName)
-              .input('Category', sql.NVarChar(50), catName)
-              .input('TxDate', sql.Date, dateVal)
-              .input('Notes', sql.NVarChar(255), `Expense payment: ${desc || catName} via ${pmName}`)
-              .input('BalanceAfter', sql.Decimal(18, 2), newBalance)
-              .query(`
-                INSERT INTO BankTransactions (UserId, BankAccountId, TransactionType, Amount, SourceOrRecipient, Category, TransactionDate, Notes, BalanceAfter)
-                VALUES (@UserId, @BankAccountId, 'DEBIT', @Amount, @Source, @Category, @TxDate, @Notes, @BalanceAfter)
-              `);
+            await Promise.all([
+              pool.request()
+                .input('Id', sql.Int, targetBankId)
+                .input('NewBalance', sql.Decimal(18, 2), newBalance)
+                .input('LastUpdated', sql.Date, dateVal)
+                .query('UPDATE BankAccounts SET CurrentBalance = @NewBalance, LastUpdated = @LastUpdated WHERE Id = @Id'),
+              pool.request()
+                .input('UserId', sql.Int, userId)
+                .input('BankAccountId', sql.Int, targetBankId)
+                .input('Amount', sql.Decimal(18, 2), numAmount)
+                .input('Source', sql.NVarChar(150), desc || catName)
+                .input('Category', sql.NVarChar(50), catName)
+                .input('TxDate', sql.Date, dateVal)
+                .input('Notes', sql.NVarChar(255), `Expense payment: ${desc || catName} via ${pmName}`)
+                .input('BalanceAfter', sql.Decimal(18, 2), newBalance)
+                .query(`
+                  INSERT INTO BankTransactions (UserId, BankAccountId, TransactionType, Amount, SourceOrRecipient, Category, TransactionDate, Notes, BalanceAfter)
+                  VALUES (@UserId, @BankAccountId, 'DEBIT', @Amount, @Source, @Category, @TxDate, @Notes, @BalanceAfter)
+                `)
+            ]);
           }
         }
 

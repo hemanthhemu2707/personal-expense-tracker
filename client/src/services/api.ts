@@ -32,7 +32,7 @@ import { queueOfflineExpense, flushOfflineQueue, OfflinePendingExpense } from '.
 
 const BASE_URL = '/api';
 
-async function request<T>(endpoint: string, options: RequestInit = {}): Promise<T> {
+async function request<T>(endpoint: string, options: RequestInit = {}, retryCount = 0): Promise<T> {
   const token = localStorage.getItem('token');
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
@@ -49,26 +49,45 @@ async function request<T>(endpoint: string, options: RequestInit = {}): Promise<
   const separator = endpoint.includes('?') ? '&' : '?';
   const url = `${BASE_URL}${endpoint}${separator}_t=${Date.now()}`;
 
-  const response = await fetch(url, {
-    cache: 'no-store',
-    ...options,
-    headers
-  });
+  try {
+    const response = await fetch(url, {
+      cache: 'no-store',
+      ...options,
+      headers
+    });
 
-  if (!response.ok) {
-    if (response.status === 401) {
-      localStorage.removeItem('token');
-      window.dispatchEvent(new CustomEvent('auth:unauthorized'));
-      throw new Error('Your session has expired. Please sign in again.');
+    if (!response.ok) {
+      if (response.status === 401) {
+        localStorage.removeItem('token');
+        window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+        throw new Error('Your session has expired. Please sign in again.');
+      }
+      if (response.status === 413) {
+        throw new Error('File payload exceeds cloud server limit (HTTP 413). Please choose a smaller file or compressed PDF (max ~3.5 MB).');
+      }
+
+      // Automatically retry on transient cold start timeouts (502, 503, 504)
+      const isTransientHttp = response.status === 502 || response.status === 503 || response.status === 504;
+      if (isTransientHttp && retryCount < 1) {
+        console.warn(`Transient HTTP ${response.status} from gateway, auto-retrying in 350ms...`);
+        await new Promise(r => setTimeout(r, 350));
+        return request<T>(endpoint, options, retryCount + 1);
+      }
+
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error || `HTTP ${response.status}: ${response.statusText || 'Request failed'}`);
     }
-    if (response.status === 413) {
-      throw new Error('File payload exceeds cloud server limit (HTTP 413). Please choose a smaller file or compressed PDF (max ~3.5 MB).');
+
+    return response.json();
+  } catch (err: any) {
+    const isNetworkErr = err instanceof TypeError && (err.message.includes('fetch') || err.message.includes('network') || err.message.includes('Failed'));
+    if (isNetworkErr && retryCount < 1 && navigator.onLine) {
+      console.warn('Transient network glitch, auto-retrying in 350ms...', err.message);
+      await new Promise(r => setTimeout(r, 350));
+      return request<T>(endpoint, options, retryCount + 1);
     }
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData.error || `HTTP ${response.status}: ${response.statusText || 'Request failed'}`);
+    throw err;
   }
-
-  return response.json();
 }
 
 export const api = {
