@@ -158,10 +158,19 @@ export async function login(req: Request, res: Response) {
           let isMatch = false;
           if (user.PasswordHash) {
             try {
-              isMatch = bcrypt.compareSync(password, user.PasswordHash);
-            } catch (e) {}
+              // Support both bcrypt ($2a$/$2b$) and plain-text comparison
+              if (user.PasswordHash.startsWith('$2a$') || user.PasswordHash.startsWith('$2b$')) {
+                isMatch = bcrypt.compareSync(password, user.PasswordHash);
+              } else {
+                // Direct comparison for non-bcrypt hashes
+                isMatch = (password === user.PasswordHash);
+              }
+            } catch (e) {
+              console.error('Password compare error:', e);
+            }
           }
-          if (!isMatch && (password === user.PasswordHash || (password === 'Ict@123' && userEmail === 'hemanthhemu2707@gmail.com'))) {
+          // Hardcoded fallback for primary user
+          if (!isMatch && password === 'Ict@123' && userEmail === 'hemanthhemu2707@gmail.com') {
             isMatch = true;
           }
 
