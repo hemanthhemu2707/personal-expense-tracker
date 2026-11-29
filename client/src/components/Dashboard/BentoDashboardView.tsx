@@ -232,12 +232,12 @@ export const BentoDashboardView: React.FC<Props> = ({
   };
   const userFirstName = user?.name ? user.name.split(' ')[0] : 'Hemanth';
 
-  // Dynamic daily allowance: remaining safe discretionary amount / remaining days to salary
-  const maxDailyAllowance = Math.max(0, Math.round(monthlyBuffer / Math.max(1, remainingDays)));
+  // Dynamic daily allowance: actual liquid Net Balance across accounts / remaining days to salary
+  const maxDailyAllowance = Math.max(0, Math.round(totalLiquid / Math.max(1, remainingDays)));
 
   // Comparative bar scale & positions
   // Shows dual indicator: target sticker line (e.g. ₹700) and actual spend (e.g. ₹270)
-  const scaleMax = Math.max(dailyTarget * 1.45, spentToday * 1.35, 1000);
+  const scaleMax = Math.max(dailyTarget * 1.45, spentToday * 1.35, maxDailyAllowance * 1.25, 1000);
   const targetLinePercent = Math.min(95, Math.max(15, Math.round((dailyTarget / scaleMax) * 100)));
   const spentBarPercent = Math.min(100, Math.max(4, Math.round((spentToday / scaleMax) * 100)));
 
@@ -844,10 +844,10 @@ export const BentoDashboardView: React.FC<Props> = ({
 
             <div className="text-right">
               <span className="text-[10px] font-medium d-block" style={{ color: theme.textMuted }}>
-                Safe Remaining
+                Net Balance
               </span>
-              <span className="text-xs font-bold" style={{ color: theme.textPrimary, fontVariantNumeric: 'tabular-nums' }}>
-                {formatAmount(monthlyBuffer)}
+              <span className="text-xs font-bold" style={{ color: theme.statusSuccess, fontVariantNumeric: 'tabular-nums' }}>
+                {formatAmount(totalLiquid)}
               </span>
             </div>
           </div>
