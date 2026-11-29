@@ -221,19 +221,24 @@ export class PostgresRequest {
           err.message.includes('ETIMEDOUT') ||
           err.code === '57P01');
 
-      // Retry once if this is a transient pool connection failure
+      // Retry up to 2 times if this is a transient pool connection failure
       if (isTransientConnErr && typeof (this.poolOrClient as any).connect === 'function') {
-        console.warn('Transient Postgres connection error, retrying query once...', err.message);
-        try {
-          const retryRes = await this.poolOrClient.query(sql, values);
-          const wrappedRows = (retryRes.rows || []).map(r => makeCaseInsensitiveRow(r));
-          return {
-            recordset: wrappedRows,
-            rowsAffected: [retryRes.rowCount ?? wrappedRows.length]
-          };
-        } catch (retryErr: any) {
-          console.error('Postgres retry query error:', retryErr.message);
-          throw retryErr;
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          console.warn(`Transient Postgres connection error (attempt ${attempt}/2), retrying in ${attempt * 300}ms...`, err.message);
+          await new Promise(r => setTimeout(r, attempt * 300));
+          try {
+            const retryRes = await this.poolOrClient.query(sql, values);
+            const wrappedRows = (retryRes.rows || []).map(r => makeCaseInsensitiveRow(r));
+            return {
+              recordset: wrappedRows,
+              rowsAffected: [retryRes.rowCount ?? wrappedRows.length]
+            };
+          } catch (retryErr: any) {
+            if (attempt === 2) {
+              console.error('Postgres retry query exhausted:', retryErr.message);
+              throw retryErr;
+            }
+          }
         }
       }
 
@@ -317,11 +322,14 @@ export async function createPostgresPool(connectionString: string): Promise<Post
   const pool = new Pool({
     connectionString: connectionString.trim(),
     ssl: false,
-    max: 5,
-    idleTimeoutMillis: 15000,
-    connectionTimeoutMillis: 8000,
+    max: 8,
+    min: 1,
+    idleTimeoutMillis: 30000,
+    connectionTimeoutMillis: 15000,
     keepAlive: true,
-    keepAliveInitialDelayMillis: 10000
+    keepAliveInitialDelayMillis: 5000,
+    statement_timeout: 30000,
+    query_timeout: 30000
   });
 
   // Background error handler to prevent uncaught exceptions on idle sockets

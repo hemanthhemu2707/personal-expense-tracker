@@ -361,6 +361,14 @@ export function getPool(): any {
   return isConnected && pool ? pool : null;
 }
 
+// Auto-reconnect if pool is dead (handles Vercel cold start reconnection)
+export async function getPoolSafe(): Promise<any> {
+  if (isConnected && pool) return pool;
+  console.warn('⚠️ Pool not connected, attempting auto-reconnect...');
+  await initializeDatabase();
+  return isConnected && pool ? pool : null;
+}
+
 export function isDbActive(): boolean {
   return isConnected;
 }

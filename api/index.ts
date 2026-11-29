@@ -3,12 +3,17 @@ import { initializeDatabase, isDbActive } from '../server/src/config/db';
 import { checkAndDispatchDuePushNotifications } from '../server/src/services/pushNotificationService';
 
 let isDbInitialized = false;
+let initPromise: Promise<boolean> | null = null;
 
 export default async function handler(req: any, res: any) {
   try {
     if (!isDbInitialized || !isDbActive()) {
       try {
-        const ok = await initializeDatabase();
+        // Prevent concurrent DB initialization (cold start race)
+        if (!initPromise) {
+          initPromise = initializeDatabase().finally(() => { initPromise = null; });
+        }
+        const ok = await initPromise;
         if (ok) {
           isDbInitialized = true;
         }

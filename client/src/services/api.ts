@@ -68,9 +68,10 @@ async function request<T>(endpoint: string, options: RequestInit = {}, retryCoun
 
       // Automatically retry on transient cold start timeouts (502, 503, 504)
       const isTransientHttp = response.status === 502 || response.status === 503 || response.status === 504;
-      if (isTransientHttp && retryCount < 1) {
-        console.warn(`Transient HTTP ${response.status} from gateway, auto-retrying in 350ms...`);
-        await new Promise(r => setTimeout(r, 350));
+      if (isTransientHttp && retryCount < 2) {
+        const backoff = (retryCount + 1) * 800;
+        console.warn(`Transient HTTP ${response.status} from gateway, auto-retrying in ${backoff}ms (attempt ${retryCount + 1}/2)...`);
+        await new Promise(r => setTimeout(r, backoff));
         return request<T>(endpoint, options, retryCount + 1);
       }
 
@@ -81,9 +82,10 @@ async function request<T>(endpoint: string, options: RequestInit = {}, retryCoun
     return response.json();
   } catch (err: any) {
     const isNetworkErr = err instanceof TypeError && (err.message.includes('fetch') || err.message.includes('network') || err.message.includes('Failed'));
-    if (isNetworkErr && retryCount < 1 && navigator.onLine) {
-      console.warn('Transient network glitch, auto-retrying in 350ms...', err.message);
-      await new Promise(r => setTimeout(r, 350));
+    if (isNetworkErr && retryCount < 2 && navigator.onLine) {
+      const backoff = (retryCount + 1) * 800;
+      console.warn(`Transient network glitch, auto-retrying in ${backoff}ms (attempt ${retryCount + 1}/2)...`, err.message);
+      await new Promise(r => setTimeout(r, backoff));
       return request<T>(endpoint, options, retryCount + 1);
     }
     throw err;
