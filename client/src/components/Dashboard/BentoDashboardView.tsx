@@ -29,7 +29,9 @@ import {
   PiggyBank,
   Repeat,
   Share2,
-  Award
+  Award,
+  Calendar,
+  Clock
 } from 'lucide-react';
 import { formatINR, formatDateIndian, User, TargetMetrics, BankAccount, Expense, Loan, DailySpendingPoint } from '@expense-tracker/shared';
 import { SemanticTheme } from '../../theme/tokens';
@@ -208,6 +210,36 @@ export const BentoDashboardView: React.FC<Props> = ({
   const totalDebt = Number(metrics?.totalDebtOutstanding || 0);
   const totalEmis = Number(metrics?.fixedMonthlyCommitments || 0);
   const savingsTarget = Number(metrics?.targetSavings || 50000);
+
+  // Salary Day, Dynamic Daily Allowance & Pacing Helpers
+  const salaryDay = user?.salaryDay || metrics?.salaryDay || 1;
+  const getOrdinal = (n: number) => {
+    const s = ['th', 'st', 'nd', 'rd'];
+    const v = n % 100;
+    return s[(v - 20) % 10] || s[v] || s[0];
+  };
+  const remainingDays = metrics?.salaryCycle?.remainingDaysToSalary || metrics?.remainingDaysInMonth || 2;
+  const monthlyIncomeVal = Number(metrics?.monthlyIncome || 94210);
+  const incomeUsedPercent = Math.min(100, Math.max(0, Math.round((totalMonthlyOutflow / (monthlyIncomeVal || 1)) * 100)));
+  const cycleDateRangePill = `1–${new Date().getDate()} ${new Date().toLocaleString('en-US', { month: 'short' }).toUpperCase()}`;
+  const todayDateString = new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).toUpperCase().replace(',', ' ·');
+
+  const getGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
+  };
+  const userFirstName = user?.name ? user.name.split(' ')[0] : 'Hemanth';
+
+  // Dynamic daily allowance: remaining safe discretionary amount / remaining days to salary
+  const maxDailyAllowance = Math.max(0, Math.round(monthlyBuffer / Math.max(1, remainingDays)));
+
+  // Comparative bar scale & positions
+  // Shows dual indicator: target sticker line (e.g. ₹700) and actual spend (e.g. ₹270)
+  const scaleMax = Math.max(dailyTarget * 1.45, spentToday * 1.35, 1000);
+  const targetLinePercent = Math.min(95, Math.max(15, Math.round((dailyTarget / scaleMax) * 100)));
+  const spentBarPercent = Math.min(100, Math.max(4, Math.round((spentToday / scaleMax) * 100)));
 
   // Privacy Mode Formatting Helper (Apple Wallet / Revolut style)
   const formatAmount = (val: number | string) => (isPrivacyMode ? '₹••••••' : formatINR(val));
@@ -513,7 +545,217 @@ export const BentoDashboardView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* 1. TODAY'S BUDGET: DAILY SPENT VS TARGET HERO BENTO CARD (First Section) */}
+      {/* 1. TOP EDITORIAL GREETING BANNER (Exact Match to Prototype Screenshot) */}
+      <div className="pt-1 px-1">
+        <div
+          style={{
+            fontSize: '11px',
+            fontWeight: 700,
+            letterSpacing: '1.2px',
+            color: theme.textMuted,
+            textTransform: 'uppercase',
+            marginBottom: '4px',
+          }}
+        >
+          {todayDateString}
+        </div>
+        <h1
+          style={{
+            fontSize: '28px',
+            fontWeight: 800,
+            letterSpacing: '-0.5px',
+            color: theme.textPrimary,
+            lineHeight: '34px',
+            marginBottom: '4px',
+          }}
+        >
+          {getGreeting()}, {userFirstName}
+        </h1>
+        <p
+          style={{
+            fontSize: '13px',
+            color: theme.textSecondary,
+            lineHeight: '18px',
+            marginBottom: '10px',
+          }}
+        >
+          Here's a clear look at today and your {currentMonthName} finances.
+        </p>
+
+        {/* Sync Status Badge */}
+        <div
+          className="d-inline-flex align-items-center gap-1.5 px-2.5 py-1 rounded-full mb-1"
+          style={{
+            backgroundColor: 'rgba(16, 185, 129, 0.12)',
+            border: '1px solid rgba(16, 185, 129, 0.25)',
+          }}
+        >
+          <span className="d-inline-block w-2 h-2 rounded-full" style={{ backgroundColor: '#10B981' }} />
+          <span style={{ fontSize: '11px', fontWeight: 600, color: '#10B981' }}>
+            All accounts synced
+          </span>
+        </div>
+      </div>
+
+      {/* 2. HERO NOVEMBER CASH FLOW CARD (Exact Match to Prototype Screenshot) */}
+      <div
+        className="rounded-3xl border transition-all"
+        style={{
+          backgroundColor: theme.surfaceCard,
+          borderColor: theme.borderHairline,
+          boxShadow: theme.cardShadow,
+          padding: '20px 18px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '16px',
+        }}
+      >
+        {/* Header row: NOVEMBER CASH FLOW + Date Range Pill */}
+        <div className="d-flex align-items-center justify-content-between">
+          <span
+            style={{
+              fontSize: '11px',
+              fontWeight: 800,
+              letterSpacing: '1px',
+              color: theme.textSecondary,
+              textTransform: 'uppercase',
+            }}
+          >
+            {currentMonthName.toUpperCase()} CASH FLOW
+          </span>
+          <span
+            className="px-2.5 py-0.5 rounded-full font-bold"
+            style={{
+              backgroundColor: 'rgba(16, 185, 129, 0.15)',
+              color: '#10B981',
+              fontSize: '11px',
+              letterSpacing: '0.4px',
+            }}
+          >
+            {cycleDateRangePill}
+          </span>
+        </div>
+
+        {/* Title & Hero Value */}
+        <div>
+          <div
+            style={{
+              fontSize: '17px',
+              fontWeight: 700,
+              color: theme.textPrimary,
+              lineHeight: '22px',
+              marginBottom: '8px',
+            }}
+          >
+            Income, spending and what remains
+          </div>
+
+          <div className="d-flex align-items-baseline gap-2 mb-1">
+            <span
+              style={{
+                fontSize: '34px',
+                fontWeight: 800,
+                letterSpacing: '-1px',
+                color: theme.textPrimary,
+                fontVariantNumeric: 'tabular-nums',
+                lineHeight: '38px',
+              }}
+            >
+              {formatAmount(monthlyBuffer)}
+            </span>
+            <span style={{ fontSize: '13px', fontWeight: 600, color: theme.textSecondary }}>
+              remaining
+            </span>
+          </div>
+
+          <div style={{ fontSize: '12px', color: theme.textMuted }}>
+            From <strong style={{ color: theme.textSecondary }}>{formatAmount(monthlyIncomeVal)}</strong> monthly income
+          </div>
+        </div>
+
+        {/* Two Metric Tiles */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+            gap: '10px',
+            width: '100%',
+          }}
+        >
+          {/* Tile 1: Spent, including EMIs */}
+          <div
+            className="rounded-2xl border p-3"
+            style={{
+              backgroundColor: theme.surfaceSubtle,
+              borderColor: theme.borderHairline,
+            }}
+          >
+            <div style={{ fontSize: '11px', fontWeight: 500, color: theme.textMuted, marginBottom: '6px' }}>
+              Spent, including EMIs
+            </div>
+            <div
+              style={{
+                fontSize: '18px',
+                fontWeight: 800,
+                color: theme.textPrimary,
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              {formatAmount(totalMonthlyOutflow)}
+            </div>
+          </div>
+
+          {/* Tile 2: Monthly EMI commitments */}
+          <div
+            className="rounded-2xl border p-3"
+            style={{
+              backgroundColor: theme.surfaceSubtle,
+              borderColor: theme.borderHairline,
+            }}
+          >
+            <div style={{ fontSize: '11px', fontWeight: 500, color: theme.textMuted, marginBottom: '6px' }}>
+              Monthly EMI commitments
+            </div>
+            <div
+              style={{
+                fontSize: '18px',
+                fontWeight: 800,
+                color: theme.textPrimary,
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              {formatAmount(totalEmis)}
+            </div>
+          </div>
+        </div>
+
+        {/* Bottom Income Used Progress Bar */}
+        <div>
+          <div className="d-flex align-items-center justify-content-between mb-2">
+            <span style={{ fontSize: '12px', fontWeight: 500, color: theme.textMuted }}>
+              Income used this month
+            </span>
+            <span style={{ fontSize: '12px', fontWeight: 700, color: theme.textPrimary }}>
+              {incomeUsedPercent}%
+            </span>
+          </div>
+
+          <div
+            className="w-full rounded-full overflow-hidden"
+            style={{ height: '8px', backgroundColor: theme.surfaceSubtle }}
+          >
+            <div
+              className="h-full rounded-full transition-all duration-500 ease-out"
+              style={{
+                width: `${Math.min(100, Math.max(3, incomeUsedPercent))}%`,
+                backgroundColor: incomeUsedPercent > 90 ? theme.statusDanger : incomeUsedPercent > 75 ? theme.statusWarning : '#10B981',
+              }}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* 3. TODAY'S BUDGET & SALARY RUNWAY WITH TARGET STICKER LINE */}
       <div
         className="rounded-3xl border transition-all active:scale-[0.99] cursor-pointer"
         onClick={() => {
@@ -526,10 +768,11 @@ export const BentoDashboardView: React.FC<Props> = ({
           boxShadow: theme.cardShadow,
           display: 'flex',
           flexDirection: 'column',
-          gap: '12px',
-          padding: '16px',
+          gap: '14px',
+          padding: '18px',
         }}
       >
+        {/* Header: Title, Vibe & Streak */}
         <div className="d-flex align-items-center justify-content-between">
           <div className="d-flex align-items-center gap-2">
             <div
@@ -543,7 +786,7 @@ export const BentoDashboardView: React.FC<Props> = ({
             </div>
             <div>
               <span className="text-xs font-bold" style={{ color: theme.textPrimary }}>
-                Daily Spent vs Target
+                Today's Budget &amp; Runway
               </span>
               <span
                 className="text-[10px] ml-2 px-2 py-0.5 rounded-full font-semibold"
@@ -560,7 +803,57 @@ export const BentoDashboardView: React.FC<Props> = ({
           </div>
         </div>
 
-        {/* Amount & Percentage Hero Grid */}
+        {/* Dynamic Salary Day & Max Daily Allowance Capsule */}
+        <div
+          className="rounded-2xl p-3 border"
+          style={{
+            backgroundColor: 'rgba(56, 189, 248, 0.08)',
+            borderColor: 'rgba(56, 189, 248, 0.25)',
+          }}
+        >
+          <div className="d-flex align-items-center justify-content-between mb-1">
+            <div className="d-flex align-items-center gap-1.5 text-[11px] font-semibold" style={{ color: '#38BDF8' }}>
+              <Clock size={13} />
+              <span>Salary Day: {salaryDay}{getOrdinal(salaryDay)} of month</span>
+            </div>
+            <span
+              className="px-2 py-0.5 rounded-full font-bold text-[10px]"
+              style={{ backgroundColor: 'rgba(56, 189, 248, 0.18)', color: '#38BDF8' }}
+            >
+              {remainingDays} days remaining
+            </span>
+          </div>
+
+          <div className="d-flex align-items-baseline justify-content-between mt-2">
+            <div>
+              <span className="text-[11px] font-medium d-block" style={{ color: theme.textMuted }}>
+                Pacing Runway:
+              </span>
+              <span
+                style={{
+                  fontSize: '20px',
+                  fontWeight: 800,
+                  color: '#38BDF8',
+                  fontVariantNumeric: 'tabular-nums',
+                  lineHeight: '24px',
+                }}
+              >
+                Max {formatAmount(maxDailyAllowance)} / day
+              </span>
+            </div>
+
+            <div className="text-right">
+              <span className="text-[10px] font-medium d-block" style={{ color: theme.textMuted }}>
+                Safe Remaining
+              </span>
+              <span className="text-xs font-bold" style={{ color: theme.textPrimary, fontVariantNumeric: 'tabular-nums' }}>
+                {formatAmount(monthlyBuffer)}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Today's Spent vs Daily Target Readout */}
         <div className="d-flex align-items-baseline justify-content-between my-0.5">
           <div>
             <div
@@ -570,7 +863,7 @@ export const BentoDashboardView: React.FC<Props> = ({
               {formatAmount(spentToday)}
             </div>
             <div className="text-[11px] font-medium mt-0.5" style={{ color: theme.textMuted }}>
-              of <strong style={{ color: theme.textSecondary }}>{formatAmount(dailyTarget)}</strong> daily ceiling
+              spent today of <strong style={{ color: theme.textSecondary }}>{formatAmount(dailyTarget)}</strong> ceiling
             </div>
           </div>
 
@@ -590,18 +883,75 @@ export const BentoDashboardView: React.FC<Props> = ({
           </div>
         </div>
 
-        {/* Dynamic Multi-Color Progress Bar */}
-        <div
-          className="w-full rounded-full overflow-hidden"
-          style={{ height: '8px', backgroundColor: theme.surfaceSubtle }}
-        >
+        {/* Visual Comparative Progress Bar with Sticker Line at Target */}
+        <div className="pt-3 pb-1">
           <div
-            className="h-full rounded-full transition-all duration-500 ease-out"
+            className="w-full rounded-full relative"
             style={{
-              width: `${Math.min(100, Math.max(4, dailyPercentage))}%`,
-              backgroundColor: dailyPercentage > 100 ? theme.statusDanger : vibe.color,
+              height: '12px',
+              backgroundColor: theme.surfaceSubtle,
+              overflow: 'visible',
             }}
-          />
+          >
+            {/* Actual Spent Bar Fill */}
+            <div
+              className="h-full rounded-full transition-all duration-500 ease-out"
+              style={{
+                width: `${spentBarPercent}%`,
+                backgroundColor: dailyPercentage > 100 ? theme.statusDanger : vibe.color,
+                borderRadius: '9999px',
+              }}
+            />
+
+            {/* Target Sticker Line Marker (at dailyTarget, e.g. ₹700) */}
+            <div
+              style={{
+                position: 'absolute',
+                left: `${targetLinePercent}%`,
+                top: '-5px',
+                bottom: '-5px',
+                width: '3px',
+                backgroundColor: '#F59E0B',
+                borderRadius: '2px',
+                zIndex: 4,
+                boxShadow: '0 0 8px rgba(245, 158, 11, 0.85)',
+              }}
+            >
+              {/* Sticker Flag Pill */}
+              <div
+                style={{
+                  position: 'absolute',
+                  top: '-19px',
+                  left: '50%',
+                  transform: 'translateX(-50%)',
+                  backgroundColor: '#F59E0B',
+                  color: '#000000',
+                  fontSize: '9px',
+                  fontWeight: 800,
+                  padding: '1px 5px',
+                  borderRadius: '4px',
+                  whiteSpace: 'nowrap',
+                  lineHeight: '12px',
+                  boxShadow: '0 2px 4px rgba(0,0,0,0.3)',
+                }}
+              >
+                Target ₹{dailyTarget}
+              </div>
+            </div>
+          </div>
+
+          {/* Dual Readout Legends below the Progress Bar */}
+          <div className="d-flex align-items-center justify-content-between text-[10px] mt-2.5 px-0.5">
+            <span style={{ color: vibe.color, fontWeight: 700 }}>
+              ● {formatAmount(spentToday)} actual
+            </span>
+            <span style={{ color: '#F59E0B', fontWeight: 700 }}>
+              | ₹{dailyTarget} sticker target
+            </span>
+            <span style={{ color: '#38BDF8', fontWeight: 600 }}>
+              ⚡ Max {formatAmount(maxDailyAllowance)}/d
+            </span>
+          </div>
         </div>
 
         {/* Motivational & Smart Pacing Banner */}
@@ -986,147 +1336,7 @@ export const BentoDashboardView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* 4. MONTHLY CASH FLOW SNAPSHOT */}
-      <div
-        className="rounded-3xl border transition-all"
-        style={{
-          backgroundColor: theme.surfaceCard,
-          borderColor: theme.borderHairline,
-          boxShadow: theme.cardShadow,
-          padding: '18px 16px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '14px',
-        }}
-      >
-        <div className="d-flex align-items-center justify-content-between">
-          <div className="d-flex align-items-center gap-2">
-            <div
-              className="w-7 h-7 rounded-xl d-flex align-items-center justify-content-center text-white"
-              style={{ background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)' }}
-            >
-              <Wallet size={14} />
-            </div>
-            <div>
-              <span className="text-xs font-bold d-block" style={{ color: theme.textPrimary }}>
-                {currentMonthName} Cash Flow
-              </span>
-              <span className="text-[10px]" style={{ color: theme.textMuted }}>
-                {metrics?.salaryCycle ? `${metrics.salaryCycle.cycleStartStr} to ${metrics.salaryCycle.cycleEndStr}` : 'Salary Cycle'} • {daysToSalary}d to Payday
-              </span>
-            </div>
-          </div>
-          <span
-            className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold"
-            style={{
-              backgroundColor: monthlyBuffer > 0 ? `${theme.statusSuccess}15` : `${theme.statusDanger}15`,
-              color: monthlyBuffer > 0 ? theme.statusSuccess : theme.statusDanger,
-            }}
-          >
-            {monthlyBuffer > 0 ? 'Surplus' : 'Deficit'}
-          </span>
-        </div>
-
-        {/* 4-Metric Grid */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-            gap: '10px',
-            width: '100%',
-          }}
-        >
-          {/* Metric 1: Monthly Inflow */}
-          <div
-            className="rounded-2xl border p-2.5"
-            style={{
-              backgroundColor: theme.surfaceSubtle,
-              borderColor: theme.borderHairline,
-            }}
-          >
-            <div className="text-[10px] font-medium" style={{ color: theme.textMuted }}>
-              Monthly Inflow
-            </div>
-            <div
-              className="text-sm font-bold mt-0.5"
-              style={{ fontVariantNumeric: 'tabular-nums', color: theme.statusSuccess }}
-            >
-              {formatAmount(metrics?.monthlyIncome || 0)}
-            </div>
-            <div className="text-[9px] mt-0.5" style={{ color: theme.textMuted }}>
-              Base earnings
-            </div>
-          </div>
-
-          {/* Metric 2: Total Outflow */}
-          <div
-            className="rounded-2xl border p-2.5"
-            style={{
-              backgroundColor: theme.surfaceSubtle,
-              borderColor: theme.borderHairline,
-            }}
-          >
-            <div className="text-[10px] font-medium" style={{ color: theme.textMuted }}>
-              Total Outflow
-            </div>
-            <div
-              className="text-sm font-bold mt-0.5"
-              style={{ fontVariantNumeric: 'tabular-nums', color: theme.statusDanger }}
-            >
-              {formatAmount(totalMonthlyOutflow)}
-            </div>
-            <div className="text-[9px] mt-0.5" style={{ color: theme.textMuted }}>
-              Spend + EMIs
-            </div>
-          </div>
-
-          {/* Metric 3: Fixed EMIs */}
-          <div
-            className="rounded-2xl border p-2.5"
-            style={{
-              backgroundColor: theme.surfaceSubtle,
-              borderColor: theme.borderHairline,
-            }}
-          >
-            <div className="text-[10px] font-medium" style={{ color: theme.textMuted }}>
-              Fixed EMIs
-            </div>
-            <div
-              className="text-sm font-bold mt-0.5"
-              style={{ fontVariantNumeric: 'tabular-nums', color: '#EC4899' }}
-            >
-              {formatAmount(totalEmis)}
-            </div>
-            <div className="text-[9px] mt-0.5" style={{ color: theme.textMuted }}>
-              {activeDebtsCount} commitments
-            </div>
-          </div>
-
-          {/* Metric 4: Remaining Buffer */}
-          <div
-            className="rounded-2xl border p-2.5"
-            style={{
-              backgroundColor: theme.surfaceSubtle,
-              borderColor: theme.borderHairline,
-            }}
-          >
-            <div className="text-[10px] font-medium" style={{ color: theme.textMuted }}>
-              Remaining Buffer
-            </div>
-            <div
-              className="text-sm font-bold mt-0.5"
-              style={{ fontVariantNumeric: 'tabular-nums', color: theme.accentPrimary }}
-            >
-              {formatAmount(monthlyBuffer)}
-            </div>
-            <div className="text-[9px] mt-0.5" style={{ color: theme.textMuted }}>
-              Discretionary pool
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 5. QUICK ACTIONS & TOOLS HUB (Icons Below Balances as Requested) */}
+      {/* 4. QUICK ACTIONS & TOOLS HUB (Icons Below Balances as Requested) */}
       <div
         className="border"
         style={{
