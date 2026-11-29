@@ -323,8 +323,8 @@ export const BentoDashboardView: React.FC<Props> = ({
         </div>
       )}
 
-      {/* Header Row: Dynamic App Branding, Greeting & Actions */}
-      <div className="d-flex align-items-center justify-content-between pt-1">
+      {/* Header Row: Dynamic App Branding, Greeting & Actions (Desktop only - Mobile has unified fin-mobile-header) */}
+      <div className="d-none d-lg-flex align-items-center justify-content-between pt-1">
         <div className="d-flex align-items-center gap-3 min-w-0">
           <div
             className="rounded-full d-flex align-items-center justify-content-center text-white fw-bold shadow-sm flex-shrink-0"
@@ -608,7 +608,7 @@ export const BentoDashboardView: React.FC<Props> = ({
         >
           {[
             {
-              label: 'Add Spend',
+              label: 'Expense',
               sub: '+ Outflow',
               icon: Plus,
               color: '#00B386',
@@ -619,7 +619,7 @@ export const BentoDashboardView: React.FC<Props> = ({
             },
             {
               label: 'To Bank',
-              sub: 'Bank2Bank',
+              sub: 'Transfer',
               icon: Send,
               color: '#06B6D4',
               action: () => {
@@ -748,7 +748,7 @@ export const BentoDashboardView: React.FC<Props> = ({
             },
             {
               label: 'Scan Bill',
-              sub: 'Camera OCR',
+              sub: 'Scan OCR',
               icon: Camera,
               color: '#3B82F6',
               action: () => {

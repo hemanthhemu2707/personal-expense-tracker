@@ -62,7 +62,7 @@ export const PRESET_SYMBOLS = [
 ];
 
 export const PRESET_NAMES = [
-  'FinTracker', 'PhonePe', 'MyExpense', 'CashFlow', 'BudgetHero', 'WealthPulse', 'Hemanth Fin'
+  'Track Expense', 'PhonePe', 'FinTracker', 'MyExpense', 'CashFlow', 'BudgetHero', 'WealthPulse', 'Hemanth Fin'
 ];
 
 const STORAGE_KEY = 'fintracker_app_branding_v2';

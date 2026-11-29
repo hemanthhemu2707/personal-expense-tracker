@@ -76,7 +76,7 @@ export const AuthModal: React.FC<Props> = ({ isOpen, onClose, onAuthSuccess, dis
             </div>
             <div>
               <h5 className="text-white fw-bold mb-0">
-                {tab === 'login' ? 'Sign In to FinTracker' : 'Create New Account'}
+                {tab === 'login' ? 'Sign In to Track Expense' : 'Create New Account'}
               </h5>
               <span className="text-dim fs-8">Personal Expense & Debt Manager</span>
             </div>

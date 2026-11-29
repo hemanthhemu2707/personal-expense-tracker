@@ -1450,9 +1450,22 @@ input.search-input-with-icon {
   }
   .app-scroll-to-top-btn {
     position: fixed !important;
-    bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important;
-    right: 14px !important;
-    z-index: 1060 !important;
+    bottom: calc(88px + env(safe-area-inset-bottom, 0px)) !important;
+    right: 16px !important;
+    z-index: 40 !important;
+  }
+}
+
+/* Hide desktop browser scrollbar track on touch / mobile viewports for clean iOS native feel */
+@media (max-width: 1024px) {
+  ::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+  * {
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
   }
 }
 
@@ -1467,7 +1480,7 @@ input.search-input-with-icon {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1060;
+  z-index: 40;
   cursor: pointer;
   border: 1px solid rgba(255, 255, 255, 0.25);
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.4);

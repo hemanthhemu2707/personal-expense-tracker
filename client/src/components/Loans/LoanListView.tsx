@@ -711,13 +711,13 @@ export const LoanListView: React.FC<Props> = ({
           className="btn btn-sm fw-bold d-flex align-items-center justify-content-center gap-1.5 px-3 py-2 rounded-4 text-white text-nowrap flex-shrink-0"
           style={{
             background: directionTab === 'BORROWED'
-              ? 'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)'
+              ? 'linear-gradient(135deg, #6739B7 0%, #5f259f 100%)'
               : directionTab === 'LENT'
               ? 'linear-gradient(135deg, #30d158 0%, #249d42 100%)'
               : 'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
             border: 'none',
             boxShadow: directionTab === 'BORROWED'
-              ? '0 4px 14px rgba(239, 68, 68, 0.4)'
+              ? '0 4px 14px rgba(103, 57, 183, 0.4)'
               : directionTab === 'LENT'
               ? '0 4px 14px rgba(48, 209, 88, 0.4)'
               : '0 4px 14px rgba(59, 130, 246, 0.4)'

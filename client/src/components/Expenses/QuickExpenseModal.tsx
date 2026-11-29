@@ -1237,7 +1237,7 @@ export const QuickExpenseModal: React.FC<Props> = ({
                         <Check size={12} /> {receiptFileName || 'Bill photo attached'}
                       </span>
                     ) : (
-                      <span className="text-dim fs-8">Bill Receipt / Photo (Optional)</span>
+                      <span className="text-dim fs-8">Bill Receipt (Optional)</span>
                     )}
                   </div>
 

@@ -477,7 +477,7 @@ export const AppearanceSettingsView: React.FC<Props> = ({
             }}
           />
           {/* Quick preset chips */}
-          <div style={{ display: 'flex', gap: '6px', overflowX: 'auto', marginTop: '8px' }} className="no-scrollbar">
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '8px' }}>
             {PRESET_NAMES.map((name) => (
               <button
                 key={name}

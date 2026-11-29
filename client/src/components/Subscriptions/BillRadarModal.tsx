@@ -228,7 +228,7 @@ export const BillRadarModal: React.FC<Props> = ({
           backgroundColor: theme.surfaceCard,
           borderColor: theme.borderHairline,
           borderRadius: '20px',
-          padding: '24px 20px 20px 20px',
+          padding: '24px 20px 48px 20px',
           maxWidth: '520px',
           maxHeight: '90vh',
           boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.5)',

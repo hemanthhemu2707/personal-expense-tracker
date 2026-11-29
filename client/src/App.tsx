@@ -359,6 +359,21 @@ export const App: React.FC = () => {
   const [bankActionTab, setBankActionTab] = useState<'transfer' | 'credit' | 'reconcile' | 'history' | 'add'>('transfer');
   const [bankActionBankId, setBankActionBankId] = useState<number | undefined>(undefined);
 
+  // Check if any modal / overlay is currently active to prevent button collision
+  const isAnyModalOpen = isQuickAddOpen || isAuthOpen || isProfileOpen || isCategoriesOpen ||
+    isBudgetConfigOpen || isPaydayModalOpen || isSubscriptionsOpen || isSplitBillOpen ||
+    isVoiceLoggerOpen || isSavingsGoalsOpen || isBillRadarOpen || isReceiptScannerOpen ||
+    isInfographicShareOpen || isMonthRecapOpen || isEmailConfigOpen || isCreditMoneyOpen ||
+    isBankActionOpen || isAppLocked;
+
+  // Reset scroll position to top whenever active tab changes
+  useEffect(() => {
+    if (scrollContainerRef.current) {
+      scrollContainerRef.current.scrollTop = 0;
+    }
+    window.scrollTo(0, 0);
+  }, [activeTab]);
+
   // iOS Add to Home Screen PWA prompt banner state
   const [showIosPwaBanner, setShowIosPwaBanner] = useState(() => {
     if (typeof window === 'undefined') return false;
@@ -1348,8 +1363,8 @@ export const App: React.FC = () => {
                 </div>
               </div>
 
-              {/* Floating "Move to Top" Trigger */}
-              {showScrollTop && (
+              {/* Floating "Move to Top" Trigger (Hidden when any modal is open to prevent collision) */}
+              {showScrollTop && !isAnyModalOpen && (
                 <button
                   type="button"
                   onClick={handleScrollToTop}
