@@ -1,35 +1,12 @@
 // ============================================================================
 // DATABASE CONNECTION & ORCHESTRATION LAYER
-// Microsoft SQL Server (MSSQL) with Decimal Precision & Resilient Fallback
+// Native PostgreSQL 18.7 (Zoophost Alpine) - MSSQL is strictly disabled
 // ============================================================================
 
 import sql from 'mssql';
-import fs from 'fs';
-import path from 'path';
 import { ENV } from './env';
 import { EmailNotificationConfig, EmailLogEntry, BankAccount, BankTransaction, UserDocument } from '@expense-tracker/shared';
 import { createPostgresPool, PostgresPoolWrapper } from './postgresAdapter';
-
-export const dbConfig: sql.config = {
-  server: ENV.DB_SERVER,
-  port: ENV.DB_PORT,
-  database: ENV.DB_NAME,
-  user: ENV.DB_USER,
-  password: ENV.DB_PASSWORD,
-  options: {
-    encrypt: ENV.DB_ENCRYPT,
-    trustServerCertificate: ENV.DB_TRUST_CERT,
-    enableArithAbort: true,
-    connectTimeout: ENV.DB_TIMEOUT
-  },
-  connectionTimeout: ENV.DB_TIMEOUT,
-  requestTimeout: ENV.DB_TIMEOUT,
-  pool: {
-    max: 10,
-    min: 0,
-    idleTimeoutMillis: 30000
-  }
-};
 
 let pool: any = null;
 let isConnected = false;
@@ -354,266 +331,29 @@ export const fallbackStore: FallbackStore = {
 };
 
 // ============================================================================
-// INITIALIZE DATABASE POOL & MIGRATIONS
+// INITIALIZE DATABASE POOL (PostgreSQL Only - MSSQL is strictly disabled)
 // ============================================================================
 export async function initializeDatabase(): Promise<boolean> {
-  // 1. Primary: Zoophost PostgreSQL Database
-  if (ENV.DB_TYPE === 'postgres' || ENV.POSTGRES_URL) {
-    const rawPgUrl = ENV.POSTGRES_URL;
-    attemptedPgUrl = rawPgUrl ? rawPgUrl.replace(/:[^:@]+@/, ':***@') : null;
-    console.log(`🔌 Attempting connection to PostgreSQL (${attemptedPgUrl})...`);
-    try {
-      const pgWrapper = await createPostgresPool(rawPgUrl);
-      pool = pgWrapper;
-      isConnected = true;
-      isPostgres = true;
-      connectionError = null;
-      lastPostgresError = null;
-      console.log(`✅ Connected successfully to Zoophost PostgreSQL: ${attemptedPgUrl}`);
-      return true;
-    } catch (pgErr: any) {
-      lastPostgresError = pgErr?.message || String(pgErr);
-      console.warn(`⚠️ Zoophost PostgreSQL connection notice (${pgErr.message}), trying MSSQL fallback...`);
-    }
-  }
-
-  // 2. Secondary: Remote MSSQL Server
-  console.log(`🔌 Attempting connection to MSSQL Server: ${ENV.DB_SERVER}...`);
+  // EXCLUSIVELY Zoophost PostgreSQL 18.7 (MSSQL connection is strictly disabled)
+  const rawPgUrl = ENV.POSTGRES_URL;
+  attemptedPgUrl = rawPgUrl ? rawPgUrl.replace(/:[^:@]+@/, ':***@') : null;
+  console.log(`🔌 Connecting to Zoophost PostgreSQL (${attemptedPgUrl})...`);
   try {
-    pool = await new sql.ConnectionPool(dbConfig).connect();
-    pool.on('error', (poolErr: any) => {
-      console.warn('MSSQL Pool error event:', poolErr?.message || poolErr);
-      isConnected = false;
-    });
+    const pgWrapper = await createPostgresPool(rawPgUrl);
+    pool = pgWrapper;
     isConnected = true;
-    isPostgres = false;
+    isPostgres = true;
     connectionError = null;
-    console.log(`✅ Connected successfully to Microsoft SQL Server: ${ENV.DB_SERVER}/${ENV.DB_NAME}`);
-
-    // Run schema script
-    await runSchemaMigrations();
+    lastPostgresError = null;
+    console.log(`✅ Connected successfully to Zoophost PostgreSQL: ${attemptedPgUrl}`);
     return true;
-  } catch (err: any) {
+  } catch (pgErr: any) {
     isConnected = false;
-    connectionError = err.message || 'Failed to connect to database';
-    console.warn(`⚠️ Database connection failed (${connectionError}).`);
-    console.warn(`🛡️ Activating Resilient In-Memory & File Store preloaded with user's exact debts, categories, and targets.`);
+    isPostgres = false;
+    lastPostgresError = pgErr?.message || String(pgErr);
+    connectionError = `PostgreSQL connection error: ${lastPostgresError}`;
+    console.error(`❌ PostgreSQL connection failed: ${connectionError}. MSSQL connection is strictly disabled.`);
     return false;
-  }
-}
-
-async function runSchemaMigrations() {
-  if (!pool || !isConnected) return;
-  try {
-    // 1. Unconditionally ensure UserDocuments table exists
-    try {
-      await pool.request().query(`
-        IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'UserDocuments')
-        BEGIN
-            CREATE TABLE UserDocuments (
-                Id INT IDENTITY(1,1) PRIMARY KEY,
-                UserId INT NOT NULL,
-                Title NVARCHAR(200) NOT NULL,
-                OriginalFileName NVARCHAR(255) NOT NULL,
-                FileType NVARCHAR(100) NOT NULL,
-                FileSize INT NOT NULL,
-                FileData NVARCHAR(MAX) NOT NULL,
-                FolderName NVARCHAR(100) NOT NULL DEFAULT 'General',
-                Category NVARCHAR(100) NOT NULL DEFAULT 'Other',
-                Notes NVARCHAR(MAX) NULL,
-                Tags NVARCHAR(255) NULL,
-                CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
-                UpdatedAt DATETIME2 NULL
-            );
-            CREATE INDEX IX_UserDocuments_UserId ON UserDocuments(UserId, FolderName, CreatedAt DESC);
-        END;
-
-        IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('Loans') AND name = 'DueDate')
-        BEGIN
-            ALTER TABLE Loans ADD DueDate DATE NULL;
-        END;
-
-        -- Unconditionally ensure EmailNotificationConfigs exists for SMTP & notification alerts
-        IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'EmailNotificationConfigs')
-        BEGIN
-            CREATE TABLE EmailNotificationConfigs (
-                Id INT IDENTITY(1,1) PRIMARY KEY,
-                UserId INT NOT NULL UNIQUE,
-                Enabled BIT NOT NULL DEFAULT 1,
-                RecipientEmail NVARCHAR(150) NOT NULL,
-                DailyDigestEnabled BIT NOT NULL DEFAULT 1,
-                DailyDigestTime NVARCHAR(10) NOT NULL DEFAULT '21:00',
-                BudgetBreachAlert BIT NOT NULL DEFAULT 1,
-                EmiReminders BIT NOT NULL DEFAULT 1,
-                EmiDaysBefore INT NOT NULL DEFAULT 2,
-                LentDueReminders BIT NOT NULL DEFAULT 1,
-                PaymentAcknowledgements BIT NOT NULL DEFAULT 1,
-                SmtpHost NVARCHAR(150) NULL,
-                SmtpPort INT NULL DEFAULT 587,
-                SmtpUser NVARCHAR(150) NULL,
-                SmtpPassword NVARCHAR(255) NULL,
-                SenderName NVARCHAR(100) NULL DEFAULT 'FinTracker Alerts',
-                UpdatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
-            );
-        END;
-
-        IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('EmailNotificationConfigs') AND name = 'SmtpHost')
-            ALTER TABLE EmailNotificationConfigs ADD SmtpHost NVARCHAR(150) NULL;
-        IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('EmailNotificationConfigs') AND name = 'SmtpPort')
-            ALTER TABLE EmailNotificationConfigs ADD SmtpPort INT NULL DEFAULT 587;
-        IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('EmailNotificationConfigs') AND name = 'SmtpUser')
-            ALTER TABLE EmailNotificationConfigs ADD SmtpUser NVARCHAR(150) NULL;
-        IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('EmailNotificationConfigs') AND name = 'SmtpPassword')
-            ALTER TABLE EmailNotificationConfigs ADD SmtpPassword NVARCHAR(255) NULL;
-        IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('EmailNotificationConfigs') AND name = 'SenderName')
-            ALTER TABLE EmailNotificationConfigs ADD SenderName NVARCHAR(100) NULL DEFAULT 'FinTracker Alerts';
-
-        -- Ensure EmailNotificationLogs table exists
-        IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'EmailNotificationLogs')
-        BEGIN
-            CREATE TABLE EmailNotificationLogs (
-                Id NVARCHAR(60) PRIMARY KEY,
-                UserId INT NOT NULL,
-                TriggerType NVARCHAR(50) NOT NULL,
-                Recipient NVARCHAR(150) NOT NULL,
-                Subject NVARCHAR(255) NOT NULL,
-                SentAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
-                Status NVARCHAR(20) NOT NULL,
-                PreviewHtml NVARCHAR(MAX) NULL,
-                ErrorMessage NVARCHAR(MAX) NULL
-            );
-            CREATE INDEX IX_EmailNotificationLogs_UserId ON EmailNotificationLogs(UserId, SentAt DESC);
-        END;
-      `);
-    } catch (e) {
-      console.warn('Notice: UserDocuments table check:', e);
-    }
-
-    const schemaPath = path.resolve(__dirname, '../../../db/schema.sql');
-    const seedPath = path.resolve(__dirname, '../../../db/seed.sql');
-
-    if (fs.existsSync(schemaPath)) {
-      const schemaSql = fs.readFileSync(schemaPath, 'utf8');
-      const batches = schemaSql.split(/;\s*GO|;\s*--/gi).filter(b => b.trim().length > 0);
-      for (const batch of batches) {
-        if (batch.trim()) {
-          try {
-            await pool.request().query(batch);
-          } catch (e) {
-            // Ignore if already created
-          }
-        }
-      }
-    }
-
-    if (fs.existsSync(seedPath)) {
-      const seedSql = fs.readFileSync(seedPath, 'utf8');
-      const batches = seedSql.split(/;\s*GO|;\s*--/gi).filter(b => b.trim().length > 0);
-      for (const batch of batches) {
-        if (batch.trim()) {
-          try {
-            await pool.request().query(batch);
-          } catch (e) {
-            // Ignore if already seeded
-          }
-        }
-      }
-
-      // Purge any legacy dummy admin data if present
-      try {
-        await pool.request().query(`
-          DELETE FROM LoanRepayments WHERE LoanId IN (SELECT Id FROM Loans WHERE UserId IN (SELECT Id FROM Users WHERE Email = 'admin@expensetracker.local'));
-          DELETE FROM Loans WHERE UserId IN (SELECT Id FROM Users WHERE Email = 'admin@expensetracker.local');
-          DELETE FROM Expenses WHERE UserId IN (SELECT Id FROM Users WHERE Email = 'admin@expensetracker.local');
-          DELETE FROM SavingsAccounts WHERE UserId IN (SELECT Id FROM Users WHERE Email = 'admin@expensetracker.local');
-          DELETE FROM Users WHERE Email = 'admin@expensetracker.local';
-        `);
-      } catch (e) {}
-
-      // Seed / Sync User hemanth G
-      try {
-        await pool.request().query(`
-          IF NOT EXISTS (SELECT 1 FROM Users WHERE Email = 'hemanthhemu2707@gmail.com')
-          BEGIN
-              INSERT INTO Users (Email, PasswordHash, MonthlyIncome, CreatedAt)
-              VALUES ('hemanthhemu2707@gmail.com', '$2a$10$AaFzZIIwIRsJKagPkKUIZentKH1ZRb0jSBNeJAzzeh5uvhIKLQeHK', 98000.00, SYSUTCDATETIME());
-          END
-          ELSE
-          BEGIN
-              UPDATE Users SET PasswordHash = '$2a$10$AaFzZIIwIRsJKagPkKUIZentKH1ZRb0jSBNeJAzzeh5uvhIKLQeHK'
-              WHERE Email = 'hemanthhemu2707@gmail.com';
-          END;
-
-          IF NOT EXISTS (SELECT 1 FROM Users WHERE Email = 'hemanth.g@expensetracker.local')
-          BEGIN
-              INSERT INTO Users (Email, PasswordHash, MonthlyIncome, CreatedAt)
-              VALUES ('hemanth.g@expensetracker.local', '$2a$10$AaFzZIIwIRsJKagPkKUIZentKH1ZRb0jSBNeJAzzeh5uvhIKLQeHK', 98000.00, SYSUTCDATETIME());
-          END;
-
-          -- Bank Accounts
-          IF NOT EXISTS (SELECT 1 FROM BankAccounts WHERE BankName = 'Canara Bank')
-              INSERT INTO BankAccounts (UserId, BankName, AccountType, CurrentBalance, IsPrimarySalary, AccountNumberMasked, LastUpdated)
-              VALUES (1, 'Canara Bank', 'Savings Account', 2783.95, 0, '•••450', '2026-11-07');
-
-          IF NOT EXISTS (SELECT 1 FROM BankAccounts WHERE BankName = 'HDFC Bank')
-              INSERT INTO BankAccounts (UserId, BankName, AccountType, CurrentBalance, IsPrimarySalary, AccountNumberMasked, LastUpdated)
-              VALUES (1, 'HDFC Bank', 'Salary Account', 13173.86, 1, '•••855', '2026-11-07');
-
-          IF NOT EXISTS (SELECT 1 FROM BankAccounts WHERE AccountType = 'Cash Wallet' OR BankName LIKE '%Cash%')
-              INSERT INTO BankAccounts (UserId, BankName, AccountType, CurrentBalance, IsPrimarySalary, AccountNumberMasked, LastUpdated)
-              VALUES (1, 'Cash in Hand', 'Cash Wallet', 1500.00, 0, 'CASH-WALLET', CAST(GETDATE() AS DATE));
-
-          -- Active Loans
-          IF NOT EXISTS (SELECT 1 FROM Loans WHERE LoanName = 'HDFC Personal Loan')
-              INSERT INTO Loans (UserId, LoanName, LoanType, OriginalPrincipal, CurrentOutstanding, InterestRateAnnual, MonthlyEMI, TenureMonths, IsActive)
-              VALUES (1, 'HDFC Personal Loan', 'Bank Loan', 578000.00, 557145.00, 13.07, 13172.00, 60, 1);
-
-          IF NOT EXISTS (SELECT 1 FROM Loans WHERE LoanName = 'Education Loan')
-              INSERT INTO Loans (UserId, LoanName, LoanType, OriginalPrincipal, CurrentOutstanding, InterestRateAnnual, MonthlyEMI, TenureMonths, MaturityDate, IsActive)
-              VALUES (1, 'Education Loan', 'Bank Loan', 225000.00, 186792.59, 10.25, 4853.00, 72, '2032-03-10', 1);
-
-          IF NOT EXISTS (SELECT 1 FROM Loans WHERE LoanName = 'Gold Loan')
-              INSERT INTO Loans (UserId, LoanName, LoanType, OriginalPrincipal, CurrentOutstanding, InterestRateAnnual, MonthlyEMI, TenureMonths, IsActive)
-              VALUES (1, 'Gold Loan', 'Gold Loan', 100000.00, 100000.00, 9.00, 750.00, 12, 1);
-
-          IF NOT EXISTS (SELECT 1 FROM Loans WHERE LoanName = 'Credit Card Outstanding')
-              INSERT INTO Loans (UserId, LoanName, LoanType, OriginalPrincipal, CurrentOutstanding, InterestRateAnnual, MonthlyEMI, TenureMonths, IsActive)
-              VALUES (1, 'Credit Card Outstanding', 'Credit Card', 42000.00, 42000.00, 0.00, 8000.00, 6, 1);
-
-          IF NOT EXISTS (SELECT 1 FROM Loans WHERE LoanName = 'Personal Borrowing - Sinchu')
-              INSERT INTO Loans (UserId, LoanName, LoanType, OriginalPrincipal, CurrentOutstanding, InterestRateAnnual, MonthlyEMI, TenureMonths, IsActive)
-              VALUES (1, 'Personal Borrowing - Sinchu', 'Informal Borrowing', 20000.00, 20000.00, 0.00, 0.00, 12, 1);
-
-          IF NOT EXISTS (SELECT 1 FROM Loans WHERE LoanName = 'Personal Borrowing - Siddu')
-              INSERT INTO Loans (UserId, LoanName, LoanType, OriginalPrincipal, CurrentOutstanding, InterestRateAnnual, MonthlyEMI, TenureMonths, IsActive)
-              VALUES (1, 'Personal Borrowing - Siddu', 'Informal Borrowing', 50000.00, 50000.00, 0.00, 0.00, 12, 1);
-
-          -- User Documents & File Vault
-          IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'UserDocuments')
-          BEGIN
-              CREATE TABLE UserDocuments (
-                  Id INT IDENTITY(1,1) PRIMARY KEY,
-                  UserId INT NOT NULL,
-                  Title NVARCHAR(200) NOT NULL,
-                  OriginalFileName NVARCHAR(255) NOT NULL,
-                  FileType NVARCHAR(100) NOT NULL,
-                  FileSize INT NOT NULL,
-                  FileData NVARCHAR(MAX) NOT NULL,
-                  FolderName NVARCHAR(100) NOT NULL DEFAULT 'General',
-                  Category NVARCHAR(100) NOT NULL DEFAULT 'Other',
-                  Notes NVARCHAR(MAX) NULL,
-                  Tags NVARCHAR(255) NULL,
-                  CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
-                  UpdatedAt DATETIME2 NULL
-              );
-              CREATE INDEX IX_UserDocuments_UserId ON UserDocuments(UserId, FolderName, CreatedAt DESC);
-          END;
-        `);
-      } catch (e) {}
-    }
-    console.log('✅ MSSQL Tables & Seed Data Verified');
-  } catch (error) {
-    console.error('Migration notice:', error);
   }
 }
 
@@ -626,15 +366,15 @@ export function isDbActive(): boolean {
 }
 
 export function isUsingPostgres(): boolean {
-  return isConnected && isPostgres;
+  return isConnected;
 }
 
 export function getDbStatus() {
   return {
     connected: isConnected,
-    server: isPostgres ? '5.231.2.131:54320' : ENV.DB_SERVER,
-    database: isPostgres ? 'postgres' : ENV.DB_NAME,
-    engine: isConnected ? (isPostgres ? 'PostgreSQL (Zoophost Alpine 18.7)' : 'Microsoft SQL Server (Remote)') : 'Resilient High-Speed Store',
+    server: '5.231.2.131:54320',
+    database: 'postgres',
+    engine: isConnected ? 'PostgreSQL (Zoophost Alpine 18.7)' : 'PostgreSQL (Disconnected)',
     error: connectionError,
     attemptedPgUrl,
     lastPostgresError

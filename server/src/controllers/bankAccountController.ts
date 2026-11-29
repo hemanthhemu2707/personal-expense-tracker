@@ -1,7 +1,6 @@
 import { Response } from 'express';
-import sql from 'mssql';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
-import { getPool, fallbackStore } from '../config/db';
+import { getPool, fallbackStore, sql } from '../config/db';
 import { BankAccount, BankTransaction } from '@expense-tracker/shared';
 
 // Get all bank accounts strictly from DB

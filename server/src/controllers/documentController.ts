@@ -1,7 +1,6 @@
 import { Response } from 'express';
-import sql from 'mssql';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
-import { getPool, fallbackStore } from '../config/db';
+import { getPool, fallbackStore, sql } from '../config/db';
 import { UserDocument, CreateDocumentDTO, UpdateDocumentDTO, DocumentFolderSummary } from '@expense-tracker/shared';
 
 // Helper to format document from DB row
@@ -37,29 +36,25 @@ function formatDoc(row: any, includeData = false): UserDocument {
   return doc;
 }
 
-// Self-healing table check helper
-export async function ensureUserDocumentsTable(pool: sql.ConnectionPool): Promise<void> {
+// Self-healing table check helper (PostgreSQL compatible)
+export async function ensureUserDocumentsTable(pool: any): Promise<void> {
   try {
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'UserDocuments')
-      BEGIN
-          CREATE TABLE UserDocuments (
-              Id INT IDENTITY(1,1) PRIMARY KEY,
-              UserId INT NOT NULL,
-              Title NVARCHAR(200) NOT NULL,
-              OriginalFileName NVARCHAR(255) NOT NULL,
-              FileType NVARCHAR(100) NOT NULL,
-              FileSize INT NOT NULL,
-              FileData NVARCHAR(MAX) NOT NULL,
-              FolderName NVARCHAR(100) NOT NULL DEFAULT 'General',
-              Category NVARCHAR(100) NOT NULL DEFAULT 'Other',
-              Notes NVARCHAR(MAX) NULL,
-              Tags NVARCHAR(255) NULL,
-              CreatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
-              UpdatedAt DATETIME2 NULL
-          );
-          CREATE INDEX IX_UserDocuments_UserId ON UserDocuments(UserId, FolderName, CreatedAt DESC);
-      END;
+      CREATE TABLE IF NOT EXISTS UserDocuments (
+        Id SERIAL PRIMARY KEY,
+        UserId INT NOT NULL,
+        Title VARCHAR(200) NOT NULL,
+        OriginalFileName VARCHAR(255) NOT NULL,
+        FileType VARCHAR(100) NOT NULL,
+        FileSize INT NOT NULL,
+        FileData TEXT NOT NULL,
+        FolderName VARCHAR(100) NOT NULL DEFAULT 'General',
+        Category VARCHAR(100) NOT NULL DEFAULT 'Other',
+        Notes TEXT NULL,
+        Tags VARCHAR(255) NULL,
+        CreatedAt TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UpdatedAt TIMESTAMPTZ NULL
+      );
     `);
   } catch (e: any) {
     console.warn('ensureUserDocumentsTable warning:', e.message);

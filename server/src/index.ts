@@ -6,7 +6,7 @@ import { startPushCronRunner } from './services/pushNotificationService';
 async function startServer() {
   console.log('🚀 Starting Personal Daily Expense Manager & Debt Tracker API Server...');
 
-  // Initialize MSSQL Database or Resilient Fallback
+  // Initialize Zoophost PostgreSQL Database (MSSQL disabled)
   await initializeDatabase();
 
   // Start background push notification scheduler
