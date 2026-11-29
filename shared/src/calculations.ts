@@ -362,10 +362,13 @@ export function calculateTargetEngine(
   const remainingThisWeek = Math.round((weeklyTarget - spentThisWeek) * 100) / 100;
   const maxCanSpendThisWeek = Math.max(0, remainingThisWeek);
 
-  // User Requirement: "remaining amount with split with still day of salary so how much max u can spend that also example 3635 so for salart still 9 days left so 3635/9"
+  // User Requirement: Runway must be divided based on net balance remaining across liquid bank accounts,
+  // NOT theoretical safe pool budget (e.g. Net Balance ₹2,527 / 3 days = ₹842/day, NOT ₹22,014 / 3 = ₹7,338/day)
   const remainingDaysToSalary = Math.max(1, salaryCycle.remainingDaysToSalary);
-  const dailySalaryRunway = Math.max(0, Math.round((remainingThisMonth / remainingDaysToSalary) * 100) / 100);
   const liquidDailyRunway = Math.max(0, Math.round(((totalLiquidCash || 0) / remainingDaysToSalary) * 100) / 100);
+  const dailySalaryRunway = (totalLiquidCash !== undefined && totalLiquidCash !== null && totalLiquidCash > 0)
+    ? liquidDailyRunway
+    : Math.max(0, Math.round((remainingThisMonth / remainingDaysToSalary) * 100) / 100);
 
   const remainingToday = Math.round((dailyTarget - spentToday) * 100) / 100;
   const dailyBurnRatio = dailyTarget > 0 ? spentToday / dailyTarget : (spentToday > 0 ? 2.0 : 0);
