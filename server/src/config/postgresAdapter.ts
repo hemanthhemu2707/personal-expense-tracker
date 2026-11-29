@@ -25,6 +25,8 @@ const COLUMN_MAP: Record<string, string> = {
   'CategoryId': 'category_id',
   'PaymentMethodId': 'payment_method_id',
   'BankAccountId': 'bank_account_id',
+  'LoanId': 'loan_id',
+  'ReferenceId': 'reference_id',
   'ExpenseDate': 'expense_date',
   'CreatedAt': 'created_at',
   'UpdatedAt': 'updated_at',
