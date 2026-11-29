@@ -58,9 +58,13 @@ async function request<T>(endpoint: string, options: RequestInit = {}, retryCoun
 
     if (!response.ok) {
       if (response.status === 401) {
-        localStorage.removeItem('token');
-        window.dispatchEvent(new CustomEvent('auth:unauthorized'));
-        throw new Error('Your session has expired. Please sign in again.');
+        if (!endpoint.includes('/auth/login') && !endpoint.includes('/auth/register')) {
+          localStorage.removeItem('token');
+          window.dispatchEvent(new CustomEvent('auth:unauthorized'));
+          throw new Error('Your session has expired. Please sign in again.');
+        }
+        const errJson = await response.json().catch(() => ({}));
+        throw new Error(errJson.error || 'Invalid email or password. Please check your credentials.');
       }
       if (response.status === 413) {
         throw new Error('File payload exceeds cloud server limit (HTTP 413). Please choose a smaller file or compressed PDF (max ~3.5 MB).');

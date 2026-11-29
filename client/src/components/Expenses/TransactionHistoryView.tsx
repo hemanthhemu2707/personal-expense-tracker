@@ -146,6 +146,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
   // UI View toggles
   const [viewMode, setViewMode] = useState<'hybrid' | 'charts' | 'ledger'>('hybrid');
   const [groupByDate, setGroupByDate] = useState<boolean>(true);
+  const [velocityPeriod, setVelocityPeriod] = useState<'daily' | 'weekly'>('daily');
 
   // Quick Preset Handlers
   const applyPreset = (preset: 'all' | 'today' | '7days' | 'thisMonth' | 'highTicket') => {
@@ -1087,8 +1088,8 @@ export const TransactionHistoryView: React.FC<Props> = ({
       {/* 4. VISUAL CHARTING SUITE (Rendered in Hybrid and Charts Focus modes) */}
       {(viewMode === 'hybrid' || viewMode === 'charts') && (
         <div className="row g-3">
-          {/* Chart 1: Daily Outflow Velocity & Trend */}
-          <div className={viewMode === 'charts' ? 'col-12 col-lg-7' : 'col-12 col-lg-7'}>
+          {/* Chart 1: Outflow Velocity (Tabbed: Daily Trend vs Weekly Cycle) */}
+          <div className="col-12 col-lg-7">
             <div
               className="glass-card p-3 p-md-4 rounded-4 h-100"
               style={{
@@ -1096,32 +1097,95 @@ export const TransactionHistoryView: React.FC<Props> = ({
                 border: '1px solid var(--ios-border-hairline, #1F2937)'
               }}
             >
-              <div className="d-flex align-items-center justify-content-between mb-3">
+              <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                 <div className="d-flex align-items-center gap-2">
                   <div
                     className="rounded-3 d-flex align-items-center justify-content-center"
-                    style={{ width: '32px', height: '32px', background: 'rgba(16, 185, 129, 0.15)', color: '#10b981' }}
+                    style={{
+                      width: '32px',
+                      height: '32px',
+                      background: velocityPeriod === 'daily' ? 'rgba(16, 185, 129, 0.15)' : 'rgba(14, 165, 233, 0.15)',
+                      color: velocityPeriod === 'daily' ? '#10b981' : '#38bdf8'
+                    }}
                   >
-                    <TrendingDown size={16} />
+                    {velocityPeriod === 'daily' ? <TrendingDown size={16} /> : <BarChart3 size={16} />}
                   </div>
                   <div>
-                    <h6 className="text-white fw-bold mb-0">Daily Outflow Velocity</h6>
-                    <span className="text-dim fs-9">Chronological spending trend across ledger</span>
+                    <h6 className="text-white fw-bold mb-0">
+                      {velocityPeriod === 'daily' ? 'Daily Outflow Velocity' : 'Weekly Cycle Performance'}
+                    </h6>
+                    <span className="text-dim fs-9">
+                      {velocityPeriod === 'daily'
+                        ? 'Chronological spending trend across ledger'
+                        : `Cycle weekly buckets vs ₹${metrics?.weeklyTargetFixed || 4900}/wk cap`}
+                    </span>
                   </div>
                 </div>
-                <span className="badge-soft badge-soft-success fs-9 mono-font">
-                  {chronologicalDailyData.length} Active Days
-                </span>
+
+                <div className="d-flex align-items-center gap-2">
+                  {/* Segmented Pill Tabs */}
+                  <div
+                    className="d-inline-flex p-1 rounded-pill"
+                    style={{
+                      backgroundColor: 'rgba(255, 255, 255, 0.06)',
+                      border: '1px solid rgba(255, 255, 255, 0.1)'
+                    }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setVelocityPeriod('daily')}
+                      className="btn btn-sm px-2.5 py-0.5 rounded-pill fs-9 fw-bold border-0 transition"
+                      style={{
+                        backgroundColor: velocityPeriod === 'daily' ? '#10b981' : 'transparent',
+                        color: velocityPeriod === 'daily' ? '#ffffff' : 'rgba(255, 255, 255, 0.6)'
+                      }}
+                    >
+                      Daily Trend
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setVelocityPeriod('weekly')}
+                      className="btn btn-sm px-2.5 py-0.5 rounded-pill fs-9 fw-bold border-0 transition"
+                      style={{
+                        backgroundColor: velocityPeriod === 'weekly' ? '#0ea5e9' : 'transparent',
+                        color: velocityPeriod === 'weekly' ? '#ffffff' : 'rgba(255, 255, 255, 0.6)'
+                      }}
+                    >
+                      Weekly Cycle
+                    </button>
+                  </div>
+
+                  <span
+                    className={`badge-soft fs-9 mono-font ${
+                      velocityPeriod === 'daily' ? 'badge-soft-success' : 'badge-soft-info'
+                    }`}
+                  >
+                    {velocityPeriod === 'daily'
+                      ? `${chronologicalDailyData.length} Days`
+                      : `${weeklyBuckets.length} Weeks`}
+                  </span>
+                </div>
               </div>
 
-              {chronologicalDailyData.length > 0 ? (
+              {velocityPeriod === 'daily' ? (
+                chronologicalDailyData.length > 0 ? (
+                  <div style={{ height: '220px' }}>
+                    <Bar data={trendChartData as any} options={trendChartOptions as any} />
+                  </div>
+                ) : (
+                  <div className="d-flex flex-column align-items-center justify-content-center py-5 text-dim fs-8">
+                    <BarChart3 size={32} className="mb-2 opacity-50" />
+                    No outflow recorded in selected filter range.
+                  </div>
+                )
+              ) : weeklyBuckets.length > 0 ? (
                 <div style={{ height: '220px' }}>
-                  <Bar data={trendChartData as any} options={trendChartOptions as any} />
+                  <Bar data={weeklyBucketsChartData as any} options={weeklyBucketsChartOptions as any} />
                 </div>
               ) : (
                 <div className="d-flex flex-column align-items-center justify-content-center py-5 text-dim fs-8">
                   <BarChart3 size={32} className="mb-2 opacity-50" />
-                  No outflow recorded in selected filter range.
+                  No weekly cycle data available.
                 </div>
               )}
             </div>
@@ -1205,42 +1269,8 @@ export const TransactionHistoryView: React.FC<Props> = ({
             </div>
           </div>
 
-          {/* Chart 3: Weekly Cycle Performance Bar Chart */}
-          {weeklyBuckets.length > 0 && (
-            <div className={viewMode === 'charts' ? 'col-12 col-lg-6' : 'col-12 col-lg-6'}>
-              <div
-                className="glass-card p-3 p-md-4 rounded-4 h-100"
-                style={{
-                  background: 'var(--ios-surface-card, #111827)',
-                  border: '1px solid var(--ios-border-hairline, #1F2937)'
-                }}
-              >
-                <div className="d-flex align-items-center justify-content-between mb-3">
-                  <div className="d-flex align-items-center gap-2">
-                    <div
-                      className="rounded-3 d-flex align-items-center justify-content-center"
-                      style={{ width: '32px', height: '32px', background: 'rgba(14, 165, 233, 0.15)', color: '#38bdf8' }}
-                    >
-                      <BarChart3 size={16} />
-                    </div>
-                    <div>
-                      <h6 className="text-white fw-bold mb-0">Weekly Spend vs Target (700 × 7)</h6>
-                      <span className="text-dim fs-9">Cycle weekly buckets vs ₹{metrics?.weeklyTargetFixed || 4900}/wk cap</span>
-                    </div>
-                  </div>
-                  <span className="badge-soft badge-soft-info fs-9">
-                    {weeklyBuckets.length} Weeks in Cycle
-                  </span>
-                </div>
-                <div style={{ height: '200px' }}>
-                  <Bar data={weeklyBucketsChartData as any} options={weeklyBucketsChartOptions as any} />
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Chart 4: Day-of-Week Velocity Distribution */}
-          <div className={viewMode === 'charts' ? (weeklyBuckets.length > 0 ? 'col-12 col-lg-6' : 'col-12') : (weeklyBuckets.length > 0 ? 'col-12 col-lg-6' : 'col-12')}>
+          {/* Chart 3: Day-of-Week Velocity Distribution */}
+          <div className="col-12 col-lg-12">
             <div
               className="glass-card p-3 p-md-4 rounded-4 h-100"
               style={{

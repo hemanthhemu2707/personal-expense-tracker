@@ -1254,6 +1254,7 @@ export const App: React.FC = () => {
                       }}
                       onOpenSplitBill={() => setIsSplitBillOpen(true)}
                       onNavigateToLedger={() => setActiveTab('expenses')}
+                      onNavigateToDebts={() => setActiveTab('debts')}
                       onEditExpense={(exp) => {
                         setEditingExpense(exp);
                         setIsQuickAddOpen(true);

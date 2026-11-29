@@ -10,6 +10,7 @@ const TABLE_MAP: Record<string, string> = {
   'PaymentMethods': 'payment_methods',
   'BankAccounts': 'bank_accounts',
   'Expenses': 'expenses',
+  'LoanCategories': 'loan_categories',
   'Loans': 'loans',
   'LoanRepayments': 'loan_repayments',
   'BankTransactions': 'bank_transactions',

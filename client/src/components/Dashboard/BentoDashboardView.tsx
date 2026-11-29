@@ -35,7 +35,6 @@ import { formatINR, formatDateIndian, User, TargetMetrics, BankAccount, Expense,
 import { SemanticTheme } from '../../theme/tokens';
 import { haptics } from '../../utils/haptics';
 import { AppBrandingConfig } from '../../services/brandingService';
-import { FinancialHealthScoreCard } from './FinancialHealthScoreCard';
 
 interface Props {
   user: User;
@@ -63,6 +62,7 @@ interface Props {
   onOpenBankAction: (tab?: 'transfer' | 'credit' | 'reconcile' | 'history' | 'add', bankId?: number) => void;
   onOpenSplitBill: () => void;
   onNavigateToLedger: () => void;
+  onNavigateToDebts?: () => void;
   onEditExpense: (exp: Expense) => void;
   onDeleteExpense: (id: number) => void;
   onRefresh: () => void;
@@ -183,6 +183,7 @@ export const BentoDashboardView: React.FC<Props> = ({
   onOpenBankAction,
   onOpenSplitBill,
   onNavigateToLedger,
+  onNavigateToDebts,
   onEditExpense,
   onRefresh,
   isRefreshing,
@@ -196,6 +197,17 @@ export const BentoDashboardView: React.FC<Props> = ({
   const safeVariablePool = Number(metrics?.safeVariablePool || metrics?.monthlyIncome || 1);
   const budgetProgress = Math.min(100, Math.max(0, Math.round((spentThisMonth / (safeVariablePool || 1)) * 100)));
   const daysToSalary = metrics?.salaryCycle?.remainingDaysToSalary || metrics?.remainingDaysInMonth || 9;
+
+  // Monthly Cash Flow & Debt metrics
+  const currentMonthName = new Date().toLocaleString('en-IN', { month: 'long' });
+  const totalMonthlyOutflow = (metrics?.spentThisMonth || 0) + (metrics?.fixedMonthlyCommitments || 0);
+  const monthlyBuffer = metrics?.remainingThisMonth !== undefined
+    ? Number(metrics.remainingThisMonth)
+    : Math.max(0, (metrics?.safeVariablePool || 0) - (metrics?.spentThisMonth || 0));
+  const activeDebtsCount = loans && loans.length > 0 ? loans.length : 8;
+  const totalDebt = Number(metrics?.totalDebtOutstanding || 0);
+  const totalEmis = Number(metrics?.fixedMonthlyCommitments || 0);
+  const savingsTarget = Number(metrics?.targetSavings || 50000);
 
   // Privacy Mode Formatting Helper (Apple Wallet / Revolut style)
   const formatAmount = (val: number | string) => (isPrivacyMode ? '₹••••••' : formatINR(val));
@@ -501,377 +513,7 @@ export const BentoDashboardView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* PhonePe UPI ID Bar with 1-Tap Copy & QR */}
-      <div
-        className="d-flex align-items-center justify-content-between px-3 py-2 border cursor-pointer transition active:opacity-80"
-        style={{
-          backgroundColor: theme.surfaceCard,
-          borderColor: theme.borderHairline,
-          borderRadius: '16px',
-          boxShadow: theme.cardShadow,
-        }}
-        onClick={() => {
-          const upiId = `expense.${(user?.email || 'user').split('@')[0].replace(/[^a-zA-Z0-9]/g, '')}@ibl`;
-          navigator.clipboard.writeText(upiId);
-          setInternalToast(`Copied UPI ID: ${upiId}`);
-          haptics.light();
-          setTimeout(() => setInternalToast(null), 2500);
-        }}
-      >
-        <div className="d-flex align-items-center gap-2.5 min-w-0">
-          <div
-            className="d-flex align-items-center justify-content-center flex-shrink-0 text-white font-bold"
-            style={{
-              width: '32px',
-              height: '32px',
-              borderRadius: '10px',
-              background: 'linear-gradient(135deg, #6739B7 0%, #5f259f 100%)',
-              fontSize: '13px',
-              boxShadow: '0 2px 8px rgba(95, 37, 159, 0.35)',
-            }}
-          >
-            Pe
-          </div>
-          <div className="min-w-0">
-            <span
-              style={{
-                fontSize: '11px',
-                fontWeight: 600,
-                color: theme.textSecondary,
-                display: 'block',
-                lineHeight: '14px',
-                letterSpacing: '0.3px',
-              }}
-            >
-              DEFAULT UPI ID
-            </span>
-            <span
-              className="text-truncate fw-semibold"
-              style={{
-                fontSize: '13px',
-                color: theme.textPrimary,
-                display: 'block',
-                lineHeight: '18px',
-              }}
-            >
-              {`expense.${(user?.email || 'user').split('@')[0].replace(/[^a-zA-Z0-9]/g, '')}@ibl`}
-            </span>
-          </div>
-        </div>
-        <div className="d-flex align-items-center gap-2 flex-shrink-0">
-          <span
-            className="px-2 py-0.5 rounded-full font-semibold"
-            style={{
-              backgroundColor: `${theme.accentPrimary}18`,
-              color: theme.accentPrimary,
-              fontSize: '11px',
-              lineHeight: '16px',
-            }}
-          >
-            Copy
-          </span>
-          <QrCode size={18} style={{ color: theme.textSecondary }} />
-        </div>
-      </div>
-
-      {/* 1. TRANSFER MONEY HUB (PhonePe 4-Column Layout) */}
-      <div
-        className="border"
-        style={{
-          backgroundColor: theme.surfaceCard,
-          borderColor: theme.borderHairline,
-          borderRadius: '20px',
-          padding: '16px',
-          boxShadow: theme.cardShadow,
-        }}
-      >
-        <div className="d-flex align-items-center justify-content-between mb-3">
-          <span
-            style={{
-              fontSize: '12px',
-              fontWeight: 700,
-              letterSpacing: '0.8px',
-              color: theme.textSecondary,
-              textTransform: 'uppercase',
-            }}
-          >
-            Transfer Money
-          </span>
-        </div>
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-            gap: '8px',
-            width: '100%',
-          }}
-        >
-          {[
-            {
-              label: 'Expense',
-              sub: '+ Outflow',
-              icon: Plus,
-              color: '#00B386',
-              action: () => {
-                haptics.medium();
-                onOpenQuickAdd();
-              },
-            },
-            {
-              label: 'To Bank',
-              sub: 'Transfer',
-              icon: Send,
-              color: '#06B6D4',
-              action: () => {
-                haptics.light();
-                onOpenBankAction('transfer');
-              },
-            },
-            {
-              label: 'Split Bill',
-              sub: 'Instant QR',
-              icon: Users,
-              color: '#8B5CF6',
-              action: () => {
-                haptics.light();
-                onOpenSplitBill();
-              },
-            },
-            {
-              label: 'Passbook',
-              sub: 'Ledger',
-              icon: FileText,
-              color: '#64748B',
-              action: () => {
-                haptics.light();
-                onNavigateToLedger();
-              },
-            },
-          ].map((act) => {
-            const Icon = act.icon;
-            return (
-              <button
-                key={act.label}
-                type="button"
-                onClick={act.action}
-                className="d-flex flex-column align-items-center justify-content-center text-center border-0 cursor-pointer transition active:scale-95 bg-transparent p-1"
-                style={{
-                  minHeight: '80px',
-                  width: '100%',
-                }}
-              >
-                <div
-                  className="d-flex align-items-center justify-content-center mb-1.5 transition-transform"
-                  style={{
-                    width: '46px',
-                    height: '46px',
-                    borderRadius: '14px',
-                    backgroundColor: `${act.color}15`,
-                    color: act.color,
-                    border: `1px solid ${act.color}35`,
-                  }}
-                >
-                  <Icon size={22} strokeWidth={2.2} />
-                </div>
-                <span
-                  className="w-100 text-truncate px-1"
-                  style={{
-                    fontSize: '12px',
-                    lineHeight: '16px',
-                    fontWeight: 600,
-                    color: theme.textPrimary,
-                    letterSpacing: '-0.2px',
-                  }}
-                >
-                  {act.label}
-                </span>
-                <span
-                  className="w-100 text-truncate px-1"
-                  style={{
-                    fontSize: '11px',
-                    lineHeight: '14px',
-                    fontWeight: 500,
-                    color: theme.textMuted,
-                    marginTop: '1px',
-                  }}
-                >
-                  {act.sub}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* 2. RECHARGE & BILLS HUB (PhonePe Financial Tools) */}
-      <div
-        className="border"
-        style={{
-          backgroundColor: theme.surfaceCard,
-          borderColor: theme.borderHairline,
-          borderRadius: '20px',
-          padding: '16px',
-          boxShadow: theme.cardShadow,
-        }}
-      >
-        <div className="d-flex align-items-center justify-content-between mb-3">
-          <span
-            style={{
-              fontSize: '12px',
-              fontWeight: 700,
-              letterSpacing: '0.8px',
-              color: theme.textSecondary,
-              textTransform: 'uppercase',
-            }}
-          >
-            Recharge &amp; Pay Bills
-          </span>
-        </div>
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-            gap: '8px',
-            width: '100%',
-          }}
-        >
-          {[
-            {
-              label: 'Voice AI',
-              sub: '1-Sec Log',
-              icon: Mic,
-              color: '#6739B7',
-              action: () => {
-                haptics.medium();
-                onOpenVoiceLogger();
-              },
-            },
-            {
-              label: 'Scan Bill',
-              sub: 'Scan OCR',
-              icon: Camera,
-              color: '#3B82F6',
-              action: () => {
-                haptics.light();
-                onOpenReceiptScanner();
-              },
-            },
-            {
-              label: 'Bill Radar',
-              sub: 'Due Dates',
-              icon: Repeat,
-              color: '#EC4899',
-              action: () => {
-                haptics.light();
-                onOpenBillRadar();
-              },
-            },
-            {
-              label: 'Goals',
-              sub: 'Gullak Pot',
-              icon: PiggyBank,
-              color: '#F59E0B',
-              action: () => {
-                haptics.light();
-                onOpenSavingsGoals();
-              },
-            },
-          ].map((act) => {
-            const Icon = act.icon;
-            return (
-              <button
-                key={act.label}
-                type="button"
-                onClick={act.action}
-                className="d-flex flex-column align-items-center justify-content-center text-center border-0 cursor-pointer transition active:scale-95 bg-transparent p-1"
-                style={{
-                  minHeight: '80px',
-                  width: '100%',
-                }}
-              >
-                <div
-                  className="d-flex align-items-center justify-content-center mb-1.5 transition-transform"
-                  style={{
-                    width: '46px',
-                    height: '46px',
-                    borderRadius: '14px',
-                    backgroundColor: `${act.color}15`,
-                    color: act.color,
-                    border: `1px solid ${act.color}35`,
-                  }}
-                >
-                  <Icon size={22} strokeWidth={2.2} />
-                </div>
-                <span
-                  className="w-100 text-truncate px-1"
-                  style={{
-                    fontSize: '12px',
-                    lineHeight: '16px',
-                    fontWeight: 600,
-                    color: theme.textPrimary,
-                    letterSpacing: '-0.2px',
-                  }}
-                >
-                  {act.label}
-                </span>
-                <span
-                  className="w-100 text-truncate px-1"
-                  style={{
-                    fontSize: '11px',
-                    lineHeight: '14px',
-                    fontWeight: 500,
-                    color: theme.textMuted,
-                    marginTop: '1px',
-                  }}
-                >
-                  {act.sub}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* 1.8 MONTHLY RECAP STORY BANNER (CRED / SPOTIFY WRAPPED STYLE) */}
-      {onOpenMonthRecap && (
-        <div
-          onClick={() => {
-            haptics.light();
-            onOpenMonthRecap();
-          }}
-          className="rounded-2xl border p-2.5 d-flex align-items-center justify-content-between cursor-pointer transition active:scale-[0.99]"
-          style={{
-            backgroundColor: theme.surfaceCard,
-            borderColor: theme.borderHairline,
-            background: 'linear-gradient(135deg, rgba(139, 92, 246, 0.12) 0%, rgba(59, 130, 246, 0.08) 100%)',
-          }}
-        >
-          <div className="d-flex align-items-center gap-2.5 min-w-0">
-            <div
-              className="w-8 h-8 rounded-xl d-flex align-items-center justify-content-center text-white flex-shrink-0"
-              style={{ background: 'linear-gradient(135deg, #8B5CF6 0%, #6D28D9 100%)' }}
-            >
-              <Award size={16} />
-            </div>
-            <div className="min-w-0">
-              <div className="d-flex align-items-center gap-1.5">
-                <span className="fw-bold fs-8" style={{ color: theme.textPrimary }}>
-                  Monthly Executive Story Recap
-                </span>
-                <span className="badge-soft badge-soft-success py-0 px-1.5 fs-9 fw-bold">
-                  Story
-                </span>
-              </div>
-              <span className="fs-9 text-truncate d-block" style={{ color: theme.textSecondary }}>
-                See your net savings rate, clean streaks &amp; debt progress ➔
-              </span>
-            </div>
-          </div>
-          <ArrowRight size={16} style={{ color: theme.textSecondary }} className="flex-shrink-0 ms-2" />
-        </div>
-      )}
-
-      {/* 2. DAILY SPENT VS TARGET HERO BENTO CARD */}
+      {/* 1. TODAY'S BUDGET: DAILY SPENT VS TARGET HERO BENTO CARD (First Section) */}
       <div
         className="rounded-3xl border transition-all active:scale-[0.99] cursor-pointer"
         onClick={() => {
@@ -978,16 +620,7 @@ export const BentoDashboardView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* 2.5 FINANCIAL HEALTH SCORE & MONTH-END RUNWAY CARD (Feature #3) */}
-      <FinancialHealthScoreCard
-        metrics={metrics}
-        loans={loans}
-        bankAccounts={bankAccounts}
-        theme={theme}
-        isPrivacyMode={isPrivacyMode}
-      />
-
-      {/* 3. 2-COLUMN METRIC CARDS (Sprint Goal + Total Net Liquid) */}
+      {/* 2. 2-COLUMN METRIC CARDS (Sprint Goal + Total Net Liquid) */}
       <div
         style={{
           display: 'grid',
@@ -1105,7 +738,7 @@ export const BentoDashboardView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* 4. APPLE WALLET-STYLE BANK ACCOUNT CARDS & BIFURCATION */}
+      {/* 3. APPLE WALLET-STYLE BANK ACCOUNT CARDS & BIFURCATION */}
       <div
         className="rounded-3xl border transition-all"
         style={{
@@ -1350,6 +983,560 @@ export const BentoDashboardView: React.FC<Props> = ({
               No bank accounts linked yet. Tap '+ Add Bank' to bifurcate liquid funds.
             </div>
           )}
+        </div>
+      </div>
+
+      {/* 4. MONTHLY CASH FLOW SNAPSHOT */}
+      <div
+        className="rounded-3xl border transition-all"
+        style={{
+          backgroundColor: theme.surfaceCard,
+          borderColor: theme.borderHairline,
+          boxShadow: theme.cardShadow,
+          padding: '18px 16px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '14px',
+        }}
+      >
+        <div className="d-flex align-items-center justify-content-between">
+          <div className="d-flex align-items-center gap-2">
+            <div
+              className="w-7 h-7 rounded-xl d-flex align-items-center justify-content-center text-white"
+              style={{ background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)' }}
+            >
+              <Wallet size={14} />
+            </div>
+            <div>
+              <span className="text-xs font-bold d-block" style={{ color: theme.textPrimary }}>
+                {currentMonthName} Cash Flow
+              </span>
+              <span className="text-[10px]" style={{ color: theme.textMuted }}>
+                {metrics?.salaryCycle ? `${metrics.salaryCycle.cycleStartStr} to ${metrics.salaryCycle.cycleEndStr}` : 'Salary Cycle'} • {daysToSalary}d to Payday
+              </span>
+            </div>
+          </div>
+          <span
+            className="px-2.5 py-0.5 rounded-full text-[10px] font-semibold"
+            style={{
+              backgroundColor: monthlyBuffer > 0 ? `${theme.statusSuccess}15` : `${theme.statusDanger}15`,
+              color: monthlyBuffer > 0 ? theme.statusSuccess : theme.statusDanger,
+            }}
+          >
+            {monthlyBuffer > 0 ? 'Surplus' : 'Deficit'}
+          </span>
+        </div>
+
+        {/* 4-Metric Grid */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+            gap: '10px',
+            width: '100%',
+          }}
+        >
+          {/* Metric 1: Monthly Inflow */}
+          <div
+            className="rounded-2xl border p-2.5"
+            style={{
+              backgroundColor: theme.surfaceSubtle,
+              borderColor: theme.borderHairline,
+            }}
+          >
+            <div className="text-[10px] font-medium" style={{ color: theme.textMuted }}>
+              Monthly Inflow
+            </div>
+            <div
+              className="text-sm font-bold mt-0.5"
+              style={{ fontVariantNumeric: 'tabular-nums', color: theme.statusSuccess }}
+            >
+              {formatAmount(metrics?.monthlyIncome || 0)}
+            </div>
+            <div className="text-[9px] mt-0.5" style={{ color: theme.textMuted }}>
+              Base earnings
+            </div>
+          </div>
+
+          {/* Metric 2: Total Outflow */}
+          <div
+            className="rounded-2xl border p-2.5"
+            style={{
+              backgroundColor: theme.surfaceSubtle,
+              borderColor: theme.borderHairline,
+            }}
+          >
+            <div className="text-[10px] font-medium" style={{ color: theme.textMuted }}>
+              Total Outflow
+            </div>
+            <div
+              className="text-sm font-bold mt-0.5"
+              style={{ fontVariantNumeric: 'tabular-nums', color: theme.statusDanger }}
+            >
+              {formatAmount(totalMonthlyOutflow)}
+            </div>
+            <div className="text-[9px] mt-0.5" style={{ color: theme.textMuted }}>
+              Spend + EMIs
+            </div>
+          </div>
+
+          {/* Metric 3: Fixed EMIs */}
+          <div
+            className="rounded-2xl border p-2.5"
+            style={{
+              backgroundColor: theme.surfaceSubtle,
+              borderColor: theme.borderHairline,
+            }}
+          >
+            <div className="text-[10px] font-medium" style={{ color: theme.textMuted }}>
+              Fixed EMIs
+            </div>
+            <div
+              className="text-sm font-bold mt-0.5"
+              style={{ fontVariantNumeric: 'tabular-nums', color: '#EC4899' }}
+            >
+              {formatAmount(totalEmis)}
+            </div>
+            <div className="text-[9px] mt-0.5" style={{ color: theme.textMuted }}>
+              {activeDebtsCount} commitments
+            </div>
+          </div>
+
+          {/* Metric 4: Remaining Buffer */}
+          <div
+            className="rounded-2xl border p-2.5"
+            style={{
+              backgroundColor: theme.surfaceSubtle,
+              borderColor: theme.borderHairline,
+            }}
+          >
+            <div className="text-[10px] font-medium" style={{ color: theme.textMuted }}>
+              Remaining Buffer
+            </div>
+            <div
+              className="text-sm font-bold mt-0.5"
+              style={{ fontVariantNumeric: 'tabular-nums', color: theme.accentPrimary }}
+            >
+              {formatAmount(monthlyBuffer)}
+            </div>
+            <div className="text-[9px] mt-0.5" style={{ color: theme.textMuted }}>
+              Discretionary pool
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 5. QUICK ACTIONS & TOOLS HUB (Icons Below Balances as Requested) */}
+      <div
+        className="border"
+        style={{
+          backgroundColor: theme.surfaceCard,
+          borderColor: theme.borderHairline,
+          borderRadius: '20px',
+          padding: '16px',
+          boxShadow: theme.cardShadow,
+        }}
+      >
+        <div className="d-flex align-items-center justify-content-between mb-3">
+          <span
+            style={{
+              fontSize: '12px',
+              fontWeight: 700,
+              letterSpacing: '0.8px',
+              color: theme.textSecondary,
+              textTransform: 'uppercase',
+            }}
+          >
+            Transfer Money
+          </span>
+        </div>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+            gap: '8px',
+            width: '100%',
+          }}
+        >
+          {[
+            {
+              label: 'Expense',
+              sub: '+ Outflow',
+              icon: Plus,
+              color: '#00B386',
+              action: () => {
+                haptics.medium();
+                onOpenQuickAdd();
+              },
+            },
+            {
+              label: 'To Bank',
+              sub: 'Transfer',
+              icon: Send,
+              color: '#06B6D4',
+              action: () => {
+                haptics.light();
+                onOpenBankAction('transfer');
+              },
+            },
+            {
+              label: 'Split Bill',
+              sub: 'Instant QR',
+              icon: Users,
+              color: '#8B5CF6',
+              action: () => {
+                haptics.light();
+                onOpenSplitBill();
+              },
+            },
+            {
+              label: 'Passbook',
+              sub: 'Ledger',
+              icon: FileText,
+              color: '#64748B',
+              action: () => {
+                haptics.light();
+                onNavigateToLedger();
+              },
+            },
+          ].map((act) => {
+            const Icon = act.icon;
+            return (
+              <button
+                key={act.label}
+                type="button"
+                onClick={act.action}
+                className="d-flex flex-column align-items-center justify-content-center text-center border-0 cursor-pointer transition active:scale-95 bg-transparent p-1"
+                style={{
+                  minHeight: '80px',
+                  width: '100%',
+                }}
+              >
+                <div
+                  className="d-flex align-items-center justify-content-center mb-1.5 transition-transform"
+                  style={{
+                    width: '46px',
+                    height: '46px',
+                    borderRadius: '14px',
+                    backgroundColor: `${act.color}15`,
+                    color: act.color,
+                    border: `1px solid ${act.color}35`,
+                  }}
+                >
+                  <Icon size={22} strokeWidth={2.2} />
+                </div>
+                <span
+                  className="w-100 text-truncate px-1"
+                  style={{
+                    fontSize: '12px',
+                    lineHeight: '16px',
+                    fontWeight: 600,
+                    color: theme.textPrimary,
+                    letterSpacing: '-0.2px',
+                  }}
+                >
+                  {act.label}
+                </span>
+                <span
+                  className="w-100 text-truncate px-1"
+                  style={{
+                    fontSize: '11px',
+                    lineHeight: '14px',
+                    fontWeight: 500,
+                    color: theme.textMuted,
+                    marginTop: '1px',
+                  }}
+                >
+                  {act.sub}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 6. RECHARGE & BILLS HUB (Tools) */}
+      <div
+        className="border"
+        style={{
+          backgroundColor: theme.surfaceCard,
+          borderColor: theme.borderHairline,
+          borderRadius: '20px',
+          padding: '16px',
+          boxShadow: theme.cardShadow,
+        }}
+      >
+        <div className="d-flex align-items-center justify-content-between mb-3">
+          <span
+            style={{
+              fontSize: '12px',
+              fontWeight: 700,
+              letterSpacing: '0.8px',
+              color: theme.textSecondary,
+              textTransform: 'uppercase',
+            }}
+          >
+            Recharge &amp; Pay Bills
+          </span>
+        </div>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+            gap: '8px',
+            width: '100%',
+          }}
+        >
+          {[
+            {
+              label: 'Voice AI',
+              sub: '1-Sec Log',
+              icon: Mic,
+              color: '#6739B7',
+              action: () => {
+                haptics.medium();
+                onOpenVoiceLogger();
+              },
+            },
+            {
+              label: 'Scan Bill',
+              sub: 'Scan OCR',
+              icon: Camera,
+              color: '#3B82F6',
+              action: () => {
+                haptics.light();
+                onOpenReceiptScanner();
+              },
+            },
+            {
+              label: 'Bill Radar',
+              sub: 'Due Dates',
+              icon: Repeat,
+              color: '#EC4899',
+              action: () => {
+                haptics.light();
+                onOpenBillRadar();
+              },
+            },
+            {
+              label: 'Goals',
+              sub: 'Gullak Pot',
+              icon: PiggyBank,
+              color: '#F59E0B',
+              action: () => {
+                haptics.light();
+                onOpenSavingsGoals();
+              },
+            },
+          ].map((act) => {
+            const Icon = act.icon;
+            return (
+              <button
+                key={act.label}
+                type="button"
+                onClick={act.action}
+                className="d-flex flex-column align-items-center justify-content-center text-center border-0 cursor-pointer transition active:scale-95 bg-transparent p-1"
+                style={{
+                  minHeight: '80px',
+                  width: '100%',
+                }}
+              >
+                <div
+                  className="d-flex align-items-center justify-content-center mb-1.5 transition-transform"
+                  style={{
+                    width: '46px',
+                    height: '46px',
+                    borderRadius: '14px',
+                    backgroundColor: `${act.color}15`,
+                    color: act.color,
+                    border: `1px solid ${act.color}35`,
+                  }}
+                >
+                  <Icon size={22} strokeWidth={2.2} />
+                </div>
+                <span
+                  className="w-100 text-truncate px-1"
+                  style={{
+                    fontSize: '12px',
+                    lineHeight: '16px',
+                    fontWeight: 600,
+                    color: theme.textPrimary,
+                    letterSpacing: '-0.2px',
+                  }}
+                >
+                  {act.label}
+                </span>
+                <span
+                  className="w-100 text-truncate px-1"
+                  style={{
+                    fontSize: '11px',
+                    lineHeight: '14px',
+                    fontWeight: 500,
+                    color: theme.textMuted,
+                    marginTop: '1px',
+                  }}
+                >
+                  {act.sub}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 7. MONTHLY RECAP STORY BANNER */}
+      {onOpenMonthRecap && (
+        <div
+          onClick={() => {
+            haptics.light();
+            onOpenMonthRecap();
+          }}
+          className="rounded-2xl border p-2.5 d-flex align-items-center justify-content-between cursor-pointer transition active:scale-[0.99]"
+          style={{
+            backgroundColor: theme.surfaceCard,
+            borderColor: theme.borderHairline,
+            background: 'linear-gradient(135deg, rgba(139, 92, 246, 0.12) 0%, rgba(59, 130, 246, 0.08) 100%)',
+          }}
+        >
+          <div className="d-flex align-items-center gap-2.5 min-w-0">
+            <div
+              className="w-8 h-8 rounded-xl d-flex align-items-center justify-content-center text-white flex-shrink-0"
+              style={{ background: 'linear-gradient(135deg, #8B5CF6 0%, #6D28D9 100%)' }}
+            >
+              <Award size={16} />
+            </div>
+            <div className="min-w-0">
+              <div className="d-flex align-items-center gap-1.5">
+                <span className="fw-bold fs-8" style={{ color: theme.textPrimary }}>
+                  Monthly Executive Story Recap
+                </span>
+                <span className="badge-soft badge-soft-success py-0 px-1.5 fs-9 fw-bold">
+                  Story
+                </span>
+              </div>
+              <span className="fs-9 text-truncate d-block" style={{ color: theme.textSecondary }}>
+                See your net savings rate, clean streaks &amp; debt progress ➔
+              </span>
+            </div>
+          </div>
+          <ArrowRight size={16} style={{ color: theme.textSecondary }} className="flex-shrink-0 ms-2" />
+        </div>
+      )}
+
+      {/* 8. DEBT SNAPSHOT & SAVINGS GOALS (2-Column Cards) */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+          gap: '12px',
+          width: '100%',
+        }}
+      >
+        {/* Card 1: Debt Snapshot */}
+        <div
+          onClick={() => {
+            haptics.light();
+            if (onNavigateToDebts) {
+              onNavigateToDebts();
+            } else {
+              onNavigateToLedger();
+            }
+          }}
+          className="rounded-2xl cursor-pointer select-none border transition-all active:scale-[0.98]"
+          style={{
+            backgroundColor: theme.surfaceCard,
+            borderColor: theme.borderHairline,
+            boxShadow: theme.cardShadow,
+            padding: '16px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+          }}
+        >
+          <div>
+            <div className="d-flex align-items-center justify-content-between mb-2">
+              <span className="text-xs font-bold" style={{ color: theme.textSecondary }}>
+                Debt Snapshot
+              </span>
+              <ChevronRight size={14} style={{ color: theme.textMuted }} />
+            </div>
+            <div
+              className="text-base font-bold tracking-tight truncate"
+              style={{ fontVariantNumeric: 'tabular-nums', color: theme.statusDanger }}
+            >
+              {formatAmount(totalDebt)}
+            </div>
+            <div className="text-[11px] mt-0.5 truncate" style={{ color: theme.textMuted }}>
+              Across {activeDebtsCount} facilities
+            </div>
+          </div>
+
+          <div
+            className="mt-3 pt-2 border-top d-flex align-items-center justify-content-between text-[10px]"
+            style={{ borderColor: theme.borderHairline }}
+          >
+            <span style={{ color: theme.textMuted }}>Monthly:</span>
+            <span className="font-semibold" style={{ color: theme.textPrimary }}>
+              {formatAmount(totalEmis)}/mo
+            </span>
+          </div>
+        </div>
+
+        {/* Card 2: Savings Goal (Rainy Day Fund) */}
+        <div
+          onClick={() => {
+            haptics.light();
+            onOpenSavingsGoals();
+          }}
+          className="rounded-2xl cursor-pointer select-none border transition-all active:scale-[0.98]"
+          style={{
+            backgroundColor: theme.surfaceCard,
+            borderColor: theme.borderHairline,
+            boxShadow: theme.cardShadow,
+            padding: '16px',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+          }}
+        >
+          <div>
+            <div className="d-flex align-items-center justify-content-between mb-2">
+              <span className="text-xs font-bold" style={{ color: theme.textSecondary }}>
+                Savings Goal
+              </span>
+              <PiggyBank size={14} style={{ color: '#F59E0B' }} />
+            </div>
+            <div
+              className="text-base font-bold tracking-tight truncate"
+              style={{ fontVariantNumeric: 'tabular-nums', color: '#F59E0B' }}
+            >
+              {formatAmount(savingsTarget)}
+            </div>
+            <div className="text-[11px] mt-0.5 truncate" style={{ color: theme.textMuted }}>
+              Emergency Rainy Day
+            </div>
+          </div>
+
+          <div className="mt-3 pt-2 border-top" style={{ borderColor: theme.borderHairline }}>
+            <div
+              className="w-full rounded-full overflow-hidden mb-1"
+              style={{ height: '5px', backgroundColor: theme.surfaceSubtle }}
+            >
+              <div
+                className="h-full rounded-full"
+                style={{
+                  width: `${Math.min(100, Math.round(((totalLiquid) / (savingsTarget || 1)) * 100))}%`,
+                  backgroundColor: '#F59E0B',
+                }}
+              />
+            </div>
+            <div className="d-flex align-items-center justify-content-between text-[10px]">
+              <span style={{ color: theme.textMuted }}>Funded</span>
+              <span className="font-semibold" style={{ color: '#F59E0B' }}>
+                {Math.min(100, Math.round(((totalLiquid) / (savingsTarget || 1)) * 100))}%
+              </span>
+            </div>
+          </div>
         </div>
       </div>
 
