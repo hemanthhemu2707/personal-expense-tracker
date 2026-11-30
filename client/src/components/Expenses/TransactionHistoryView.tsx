@@ -21,7 +21,7 @@ import {
   Tooltip,
   Legend
 } from 'chart.js';
-import { Bar, Doughnut, Line } from 'react-chartjs-2';
+import { Chart, Bar, Doughnut, Line } from 'react-chartjs-2';
 import {
   Search,
   Filter,
@@ -147,6 +147,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
   const [viewMode, setViewMode] = useState<'hybrid' | 'charts' | 'ledger'>('hybrid');
   const [groupByDate, setGroupByDate] = useState<boolean>(true);
   const [velocityPeriod, setVelocityPeriod] = useState<'daily' | 'weekly'>('daily');
+  const [dailyChartType, setDailyChartType] = useState<'combo' | 'line' | 'bar'>('combo');
 
   // Quick Preset Handlers
   const applyPreset = (preset: 'all' | 'today' | '7days' | 'thisMonth' | 'highTicket') => {
@@ -363,9 +364,61 @@ export const TransactionHistoryView: React.FC<Props> = ({
     return groups;
   }, [filteredExpenses, groupByDate]);
 
+  // Daily velocity analysis: day-over-day changes, increased vs decreased days
+  const dailyVelocityAnalysis = useMemo(() => {
+    const dailyTargetCap = metrics?.dailyTarget || 700;
+    let increasedCount = 0;
+    let decreasedCount = 0;
+    let flatCount = 0;
+    let totalSpend = 0;
+
+    const items = chronologicalDailyData.map((d, idx) => {
+      totalSpend += d.amount;
+      const prev = idx > 0 ? chronologicalDailyData[idx - 1].amount : null;
+      let delta = 0;
+      let percentChange = 0;
+      let trend: 'first' | 'up' | 'down' | 'flat' = 'first';
+
+      if (prev !== null) {
+        delta = d.amount - prev;
+        if (delta > 0) {
+          trend = 'up';
+          increasedCount++;
+        } else if (delta < 0) {
+          trend = 'down';
+          decreasedCount++;
+        } else {
+          trend = 'flat';
+          flatCount++;
+        }
+        percentChange = prev > 0 ? Math.round((Math.abs(delta) / prev) * 100) : 100;
+      }
+
+      return {
+        ...d,
+        prev,
+        delta,
+        percentChange,
+        trend,
+        isOverCap: d.amount > dailyTargetCap
+      };
+    });
+
+    const avgDaily = chronologicalDailyData.length > 0 ? Math.round(totalSpend / chronologicalDailyData.length) : 0;
+
+    return {
+      items,
+      increasedCount,
+      decreasedCount,
+      flatCount,
+      avgDaily,
+      dailyTargetCap
+    };
+  }, [chronologicalDailyData, metrics?.dailyTarget]);
+
   // Chart 1: Daily Velocity Trend Chart Data & Options
-  const trendChartData = {
-    labels: chronologicalDailyData.map(d => {
+  const trendChartData = useMemo(() => {
+    const labels = chronologicalDailyData.map(d => {
       const parts = d.date.split('-');
       if (parts.length === 3) {
         const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -373,35 +426,165 @@ export const TransactionHistoryView: React.FC<Props> = ({
         return `${parseInt(parts[2], 10)} ${monthNames[mIdx] || ''}`;
       }
       return d.date;
-    }),
-    datasets: [
-      {
-        type: 'bar' as const,
-        label: 'Daily Outflow (₹)',
-        data: chronologicalDailyData.map(d => d.amount),
-        backgroundColor: 'rgba(16, 185, 129, 0.75)',
-        hoverBackgroundColor: '#10b981',
-        borderRadius: 6,
-        borderSkipped: false
-      }
-    ]
-  };
+    });
 
-  const trendChartOptions = {
+    const amounts = chronologicalDailyData.map(d => d.amount);
+    const targetLineData = chronologicalDailyData.map(() => dailyVelocityAnalysis.dailyTargetCap);
+
+    const pointColors = dailyVelocityAnalysis.items.map(it => {
+      if (it.trend === 'up') return '#f43f5e'; // Rose - increased
+      if (it.trend === 'down') return '#10b981'; // Emerald - decreased
+      return '#38bdf8'; // Sky - first or flat
+    });
+
+    const barColors = dailyVelocityAnalysis.items.map(it => {
+      if (it.trend === 'up') return 'rgba(244, 63, 94, 0.75)';
+      if (it.trend === 'down') return 'rgba(16, 185, 129, 0.75)';
+      return 'rgba(56, 189, 248, 0.75)';
+    });
+
+    const comboBarColors = dailyVelocityAnalysis.items.map(it => {
+      if (it.trend === 'up') return 'rgba(244, 63, 94, 0.28)';
+      if (it.trend === 'down') return 'rgba(16, 185, 129, 0.28)';
+      return 'rgba(56, 189, 248, 0.28)';
+    });
+
+    const targetDataset = {
+      type: 'line' as const,
+      label: 'Daily Target Cap',
+      data: targetLineData,
+      borderColor: 'rgba(251, 191, 36, 0.85)',
+      borderDash: [5, 5],
+      borderWidth: 1.5,
+      pointRadius: 0,
+      pointHoverRadius: 0,
+      fill: false,
+      order: 3
+    };
+
+    if (dailyChartType === 'line') {
+      return {
+        labels,
+        datasets: [
+          {
+            type: 'line' as const,
+            label: 'Velocity Trend',
+            data: amounts,
+            borderColor: '#38bdf8',
+            backgroundColor: 'rgba(56, 189, 248, 0.12)',
+            fill: true,
+            borderWidth: 2.5,
+            tension: 0.35,
+            pointBackgroundColor: pointColors,
+            pointBorderColor: '#ffffff',
+            pointBorderWidth: 1.5,
+            pointRadius: 5,
+            pointHoverRadius: 7,
+            order: 1
+          },
+          targetDataset
+        ]
+      };
+    }
+
+    if (dailyChartType === 'bar') {
+      return {
+        labels,
+        datasets: [
+          {
+            type: 'bar' as const,
+            label: 'Daily Outflow',
+            data: amounts,
+            backgroundColor: barColors,
+            hoverBackgroundColor: pointColors,
+            borderRadius: 6,
+            borderSkipped: false,
+            order: 1
+          },
+          targetDataset
+        ]
+      };
+    }
+
+    // Default 'combo' (Bar + Line overlay + Target cap)
+    return {
+      labels,
+      datasets: [
+        {
+          type: 'line' as const,
+          label: 'Velocity Trend',
+          data: amounts,
+          borderColor: '#38bdf8',
+          borderWidth: 2.5,
+          tension: 0.35,
+          pointBackgroundColor: pointColors,
+          pointBorderColor: '#ffffff',
+          pointBorderWidth: 1.5,
+          pointRadius: 5,
+          pointHoverRadius: 7,
+          order: 1
+        },
+        {
+          type: 'bar' as const,
+          label: 'Daily Outflow',
+          data: amounts,
+          backgroundColor: comboBarColors,
+          hoverBackgroundColor: barColors,
+          borderRadius: 6,
+          borderSkipped: false,
+          order: 2
+        },
+        targetDataset
+      ]
+    };
+  }, [chronologicalDailyData, dailyVelocityAnalysis, dailyChartType]);
+
+  const trendChartOptions = useMemo(() => ({
     responsive: true,
     maintainAspectRatio: false,
     plugins: {
       legend: { display: false },
       tooltip: {
-        backgroundColor: '#111827',
+        backgroundColor: '#0f172a',
         titleColor: '#f8fafc',
-        bodyColor: '#38bdf8',
-        borderColor: 'rgba(255, 255, 255, 0.1)',
+        bodyColor: '#e2e8f0',
+        borderColor: 'rgba(255, 255, 255, 0.15)',
         borderWidth: 1,
         padding: 10,
         boxPadding: 4,
         callbacks: {
-          label: (ctx: any) => `Spent: ₹${Number(ctx.raw).toLocaleString('en-IN')}`
+          label: (ctx: any) => {
+            const val = Number(ctx.raw);
+            if (ctx.dataset.label === 'Daily Target Cap') {
+              return `Target Cap: ₹${val.toLocaleString('en-IN')}`;
+            }
+            return `Spent: ₹${val.toLocaleString('en-IN')}`;
+          },
+          afterLabel: (ctx: any) => {
+            if (ctx.dataset.label === 'Daily Target Cap') return '';
+            const idx = ctx.dataIndex;
+            const item = dailyVelocityAnalysis.items[idx];
+            if (!item) return '';
+
+            const lines: string[] = [];
+            if (item.trend === 'up') {
+              lines.push(`▲ Increased by +₹${item.delta.toLocaleString('en-IN')} (+${item.percentChange}%) vs prev day`);
+            } else if (item.trend === 'down') {
+              lines.push(`▼ Decreased by -₹${Math.abs(item.delta).toLocaleString('en-IN')} (-${item.percentChange}%) vs prev day`);
+            } else if (item.trend === 'flat') {
+              lines.push(`▶ Same as prev day (₹0 change)`);
+            } else {
+              lines.push(`• First recorded day`);
+            }
+
+            if (item.isOverCap) {
+              lines.push(`⚠ Exceeded daily cap by +₹${(item.amount - dailyVelocityAnalysis.dailyTargetCap).toLocaleString('en-IN')}`);
+            } else {
+              lines.push(`✓ ₹${(dailyVelocityAnalysis.dailyTargetCap - item.amount).toLocaleString('en-IN')} below daily cap`);
+            }
+
+            return lines;
+          }
         }
       }
     },
@@ -419,7 +602,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
         }
       }
     }
-  };
+  }), [dailyVelocityAnalysis]);
 
   // Chart 2: Category Distribution Doughnut Chart Data & Options
   const categoryChartData = {
@@ -1122,7 +1305,53 @@ export const TransactionHistoryView: React.FC<Props> = ({
                   </div>
                 </div>
 
-                <div className="d-flex align-items-center gap-2">
+                <div className="d-flex flex-wrap align-items-center gap-2">
+                  {/* Daily Chart Representation: Combo / Line / Bar */}
+                  {velocityPeriod === 'daily' && (
+                    <div
+                      className="d-inline-flex p-1 rounded-pill"
+                      style={{
+                        backgroundColor: 'rgba(255, 255, 255, 0.06)',
+                        border: '1px solid rgba(255, 255, 255, 0.1)'
+                      }}
+                      title="Switch daily chart format"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setDailyChartType('combo')}
+                        className="btn btn-sm px-2.5 py-0.5 rounded-pill fs-9 fw-bold border-0 transition"
+                        style={{
+                          backgroundColor: dailyChartType === 'combo' ? '#38bdf8' : 'transparent',
+                          color: dailyChartType === 'combo' ? '#0b1120' : 'rgba(255, 255, 255, 0.6)'
+                        }}
+                      >
+                        Combo
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDailyChartType('line')}
+                        className="btn btn-sm px-2.5 py-0.5 rounded-pill fs-9 fw-bold border-0 transition"
+                        style={{
+                          backgroundColor: dailyChartType === 'line' ? '#38bdf8' : 'transparent',
+                          color: dailyChartType === 'line' ? '#0b1120' : 'rgba(255, 255, 255, 0.6)'
+                        }}
+                      >
+                        Line
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDailyChartType('bar')}
+                        className="btn btn-sm px-2.5 py-0.5 rounded-pill fs-9 fw-bold border-0 transition"
+                        style={{
+                          backgroundColor: dailyChartType === 'bar' ? '#38bdf8' : 'transparent',
+                          color: dailyChartType === 'bar' ? '#0b1120' : 'rgba(255, 255, 255, 0.6)'
+                        }}
+                      >
+                        Bar
+                      </button>
+                    </div>
+                  )}
+
                   {/* Segmented Pill Tabs */}
                   <div
                     className="d-inline-flex p-1 rounded-pill"
@@ -1169,9 +1398,53 @@ export const TransactionHistoryView: React.FC<Props> = ({
 
               {velocityPeriod === 'daily' ? (
                 chronologicalDailyData.length > 0 ? (
-                  <div style={{ height: '220px' }}>
-                    <Bar data={trendChartData as any} options={trendChartOptions as any} />
-                  </div>
+                  <>
+                    <div style={{ height: '220px' }}>
+                      <Chart type={dailyChartType === 'line' ? 'line' : 'bar'} data={trendChartData as any} options={trendChartOptions as any} />
+                    </div>
+
+                    {/* Day-over-Day Velocity Legend & Delta Strip */}
+                    <div
+                      className="d-flex flex-wrap align-items-center justify-content-between gap-2 mt-3 pt-2"
+                      style={{ borderTop: '1px solid rgba(255, 255, 255, 0.06)' }}
+                    >
+                      <div className="d-flex flex-wrap align-items-center gap-3 fs-9">
+                        <span className="d-flex align-items-center gap-1 text-dim">
+                          <span
+                            className="rounded-circle d-inline-block"
+                            style={{ width: '8px', height: '8px', backgroundColor: '#10b981', boxShadow: '0 0 6px rgba(16, 185, 129, 0.6)' }}
+                          />
+                          <span>Decreased vs prev</span>
+                          <span className="badge-soft badge-soft-success px-1.5 py-0 rounded-pill mono-font fw-bold">
+                            {dailyVelocityAnalysis.decreasedCount}d
+                          </span>
+                        </span>
+
+                        <span className="d-flex align-items-center gap-1 text-dim">
+                          <span
+                            className="rounded-circle d-inline-block"
+                            style={{ width: '8px', height: '8px', backgroundColor: '#f43f5e', boxShadow: '0 0 6px rgba(244, 63, 94, 0.6)' }}
+                          />
+                          <span>Increased vs prev</span>
+                          <span className="badge-soft badge-soft-danger px-1.5 py-0 rounded-pill mono-font fw-bold">
+                            {dailyVelocityAnalysis.increasedCount}d
+                          </span>
+                        </span>
+
+                        <span className="d-flex align-items-center gap-1 text-dim">
+                          <span
+                            className="d-inline-block"
+                            style={{ width: '12px', height: '0px', borderTop: '2px dashed rgba(251, 191, 36, 0.85)' }}
+                          />
+                          <span>Target Cap (₹{dailyVelocityAnalysis.dailyTargetCap.toLocaleString('en-IN')}/d)</span>
+                        </span>
+                      </div>
+
+                      <div className="d-flex align-items-center gap-2 fs-9 text-dim">
+                        <span>Avg Outflow: <strong className="text-white mono-font">₹{dailyVelocityAnalysis.avgDaily.toLocaleString('en-IN')}/day</strong></span>
+                      </div>
+                    </div>
+                  </>
                 ) : (
                   <div className="d-flex flex-column align-items-center justify-content-center py-5 text-dim fs-8">
                     <BarChart3 size={32} className="mb-2 opacity-50" />
