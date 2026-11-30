@@ -467,12 +467,21 @@ export const LoanListView: React.FC<Props> = ({
                   {formatINR(loan.monthlyEMI)} {isGold ? '/mo interest' : ''}
                 </span>
               </div>
-              <div className="d-flex justify-content-between align-items-center mb-1">
-                <span className="text-dim">Auto-Debit Day:</span>
-                <span className="badge-soft badge-soft-info fs-8 fw-bold">
-                  📅 {getOrdinalSuffix(loan.emiDayOfMonth || 5)} of month
-                </span>
-              </div>
+              {(() => {
+                const today = new Date().getDate();
+                const dueDay = loan.emiDayOfMonth || 5;
+                let daysLeft = dueDay - today;
+                if (daysLeft < 0) daysLeft += 30;
+                const isUrgent = daysLeft <= 3;
+                return (
+                  <div className="d-flex justify-content-between align-items-center mb-1">
+                    <span className="text-dim">Auto-Debit:</span>
+                    <span className={`badge-soft fs-8 fw-bold ${isUrgent ? 'badge-soft-warning' : 'badge-soft-info'}`}>
+                      {daysLeft === 0 ? '⚠️ Due TODAY' : `⏰ in ${daysLeft}d (${getOrdinalSuffix(dueDay)})`}
+                    </span>
+                  </div>
+                );
+              })()}
               {loan.maturityDate && (
                 <div className="d-flex justify-content-between">
                   <span className="text-dim">Target Maturity:</span>

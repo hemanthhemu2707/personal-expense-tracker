@@ -1105,6 +1105,9 @@ export const QuickExpenseModal: React.FC<Props> = ({
                   <button type="button" className="ios-chip py-0.5 px-2 fs-8" onClick={() => { addAmount(500); haptics.light(); }}>
                     +₹500
                   </button>
+                  <button type="button" className="ios-chip py-0.5 px-2 fs-8" onClick={() => { addAmount(1000); haptics.light(); }}>
+                    +₹1,000
+                  </button>
                   {numAmount > 0 && onOpenSplitBill && (
                     <button
                       type="button"

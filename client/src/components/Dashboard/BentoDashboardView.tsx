@@ -613,164 +613,6 @@ export const BentoDashboardView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* 2. HERO NOVEMBER CASH FLOW CARD (Exact Match to Prototype Screenshot) */}
-      <div
-        className="rounded-3xl border transition-all"
-        style={{
-          backgroundColor: theme.surfaceCard,
-          borderColor: theme.borderHairline,
-          boxShadow: theme.cardShadow,
-          padding: '20px 18px',
-          display: 'flex',
-          flexDirection: 'column',
-          gap: '16px',
-        }}
-      >
-        {/* Header row: NOVEMBER CASH FLOW + Date Range Pill */}
-        <div className="d-flex align-items-center justify-content-between">
-          <span
-            style={{
-              fontSize: '11px',
-              fontWeight: 800,
-              letterSpacing: '1px',
-              color: theme.textSecondary,
-              textTransform: 'uppercase',
-            }}
-          >
-            {currentMonthName.toUpperCase()} CASH FLOW
-          </span>
-          <span
-            className="px-2.5 py-0.5 rounded-full font-bold"
-            style={{
-              backgroundColor: 'rgba(16, 185, 129, 0.15)',
-              color: '#10B981',
-              fontSize: '11px',
-              letterSpacing: '0.4px',
-            }}
-          >
-            {cycleDateRangePill}
-          </span>
-        </div>
-
-        {/* Title & Hero Value */}
-        <div>
-          <div
-            style={{
-              fontSize: '17px',
-              fontWeight: 700,
-              color: theme.textPrimary,
-              lineHeight: '22px',
-              marginBottom: '8px',
-            }}
-          >
-            Income, spending and what remains
-          </div>
-
-          <div className="d-flex align-items-baseline gap-2 mb-1">
-            <span
-              style={{
-                fontSize: '34px',
-                fontWeight: 800,
-                letterSpacing: '-1px',
-                color: theme.textPrimary,
-                fontVariantNumeric: 'tabular-nums',
-                lineHeight: '38px',
-              }}
-            >
-              {formatAmount(monthlyBuffer)}
-            </span>
-            <span style={{ fontSize: '13px', fontWeight: 600, color: theme.textSecondary }}>
-              remaining
-            </span>
-          </div>
-
-          <div style={{ fontSize: '12px', color: theme.textMuted }}>
-            From <strong style={{ color: theme.textSecondary }}>{formatAmount(monthlyIncomeVal)}</strong> monthly income
-          </div>
-        </div>
-
-        {/* Two Metric Tiles */}
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-            gap: '10px',
-            width: '100%',
-          }}
-        >
-          {/* Tile 1: Spent, including EMIs */}
-          <div
-            className="rounded-2xl border p-3"
-            style={{
-              backgroundColor: theme.surfaceSubtle,
-              borderColor: theme.borderHairline,
-            }}
-          >
-            <div style={{ fontSize: '11px', fontWeight: 500, color: theme.textMuted, marginBottom: '6px' }}>
-              Spent, including EMIs
-            </div>
-            <div
-              style={{
-                fontSize: '18px',
-                fontWeight: 800,
-                color: theme.textPrimary,
-                fontVariantNumeric: 'tabular-nums',
-              }}
-            >
-              {formatAmount(totalMonthlyOutflow)}
-            </div>
-          </div>
-
-          {/* Tile 2: Monthly EMI commitments */}
-          <div
-            className="rounded-2xl border p-3"
-            style={{
-              backgroundColor: theme.surfaceSubtle,
-              borderColor: theme.borderHairline,
-            }}
-          >
-            <div style={{ fontSize: '11px', fontWeight: 500, color: theme.textMuted, marginBottom: '6px' }}>
-              Monthly EMI commitments
-            </div>
-            <div
-              style={{
-                fontSize: '18px',
-                fontWeight: 800,
-                color: theme.textPrimary,
-                fontVariantNumeric: 'tabular-nums',
-              }}
-            >
-              {formatAmount(totalEmis)}
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom Income Used Progress Bar */}
-        <div>
-          <div className="d-flex align-items-center justify-content-between mb-2">
-            <span style={{ fontSize: '12px', fontWeight: 500, color: theme.textMuted }}>
-              Income used this month
-            </span>
-            <span style={{ fontSize: '12px', fontWeight: 700, color: theme.textPrimary }}>
-              {incomeUsedPercent}%
-            </span>
-          </div>
-
-          <div
-            className="w-full rounded-full overflow-hidden"
-            style={{ height: '8px', backgroundColor: theme.surfaceSubtle }}
-          >
-            <div
-              className="h-full rounded-full transition-all duration-500 ease-out"
-              style={{
-                width: `${Math.min(100, Math.max(3, incomeUsedPercent))}%`,
-                backgroundColor: incomeUsedPercent > 90 ? theme.statusDanger : incomeUsedPercent > 75 ? theme.statusWarning : '#10B981',
-              }}
-            />
-          </div>
-        </div>
-      </div>
-
       {/* Upcoming 7-Day Bills / EMI Alert Strip */}
       {upcomingBills.length > 0 && (
         <div
@@ -1409,7 +1251,7 @@ export const BentoDashboardView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* 4. QUICK ACTIONS & TOOLS HUB (Icons Below Balances as Requested) */}
+      {/* 5. UNIFIED QUICK ACTIONS & TOOLS HUB */}
       <div
         className="border"
         style={{
@@ -1420,18 +1262,19 @@ export const BentoDashboardView: React.FC<Props> = ({
           boxShadow: theme.cardShadow,
         }}
       >
-        <div className="d-flex align-items-center justify-content-between mb-3">
+        <div className="d-flex align-items-center justify-content-between mb-3 px-1">
           <span
             style={{
-              fontSize: '12px',
-              fontWeight: 700,
-              letterSpacing: '0.8px',
+              fontSize: '11px',
+              fontWeight: 800,
+              letterSpacing: '1px',
               color: theme.textSecondary,
               textTransform: 'uppercase',
             }}
           >
-            Transfer Money
+            Quick Actions &amp; Tools
           </span>
+          <span className="text-[10px] font-semibold text-dim">8 Shortcuts</span>
         </div>
         <div
           style={{
@@ -1482,100 +1325,11 @@ export const BentoDashboardView: React.FC<Props> = ({
                 onNavigateToLedger();
               },
             },
-          ].map((act) => {
-            const Icon = act.icon;
-            return (
-              <button
-                key={act.label}
-                type="button"
-                onClick={act.action}
-                className="d-flex flex-column align-items-center justify-content-center text-center border-0 cursor-pointer transition active:scale-95 bg-transparent p-1"
-                style={{
-                  minHeight: '80px',
-                  width: '100%',
-                }}
-              >
-                <div
-                  className="d-flex align-items-center justify-content-center mb-1.5 transition-transform"
-                  style={{
-                    width: '46px',
-                    height: '46px',
-                    borderRadius: '14px',
-                    backgroundColor: `${act.color}15`,
-                    color: act.color,
-                    border: `1px solid ${act.color}35`,
-                  }}
-                >
-                  <Icon size={22} strokeWidth={2.2} />
-                </div>
-                <span
-                  className="w-100 text-truncate px-1"
-                  style={{
-                    fontSize: '12px',
-                    lineHeight: '16px',
-                    fontWeight: 600,
-                    color: theme.textPrimary,
-                    letterSpacing: '-0.2px',
-                  }}
-                >
-                  {act.label}
-                </span>
-                <span
-                  className="w-100 text-truncate px-1"
-                  style={{
-                    fontSize: '11px',
-                    lineHeight: '14px',
-                    fontWeight: 500,
-                    color: theme.textMuted,
-                    marginTop: '1px',
-                  }}
-                >
-                  {act.sub}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* 6. RECHARGE & BILLS HUB (Tools) */}
-      <div
-        className="border"
-        style={{
-          backgroundColor: theme.surfaceCard,
-          borderColor: theme.borderHairline,
-          borderRadius: '20px',
-          padding: '16px',
-          boxShadow: theme.cardShadow,
-        }}
-      >
-        <div className="d-flex align-items-center justify-content-between mb-3">
-          <span
-            style={{
-              fontSize: '12px',
-              fontWeight: 700,
-              letterSpacing: '0.8px',
-              color: theme.textSecondary,
-              textTransform: 'uppercase',
-            }}
-          >
-            Recharge &amp; Pay Bills
-          </span>
-        </div>
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-            gap: '8px',
-            width: '100%',
-          }}
-        >
-          {[
             {
               label: 'Voice AI',
               sub: '1-Sec Log',
               icon: Mic,
-              color: '#6739B7',
+              color: '#A855F7',
               action: () => {
                 haptics.medium();
                 onOpenVoiceLogger();
@@ -1602,8 +1356,8 @@ export const BentoDashboardView: React.FC<Props> = ({
               },
             },
             {
-              label: 'Goals',
-              sub: 'Gullak Pot',
+              label: 'Goals Pot',
+              sub: 'Gullak',
               icon: PiggyBank,
               color: '#F59E0B',
               action: () => {
@@ -1620,28 +1374,28 @@ export const BentoDashboardView: React.FC<Props> = ({
                 onClick={act.action}
                 className="d-flex flex-column align-items-center justify-content-center text-center border-0 cursor-pointer transition active:scale-95 bg-transparent p-1"
                 style={{
-                  minHeight: '80px',
+                  minHeight: '76px',
                   width: '100%',
                 }}
               >
                 <div
                   className="d-flex align-items-center justify-content-center mb-1.5 transition-transform"
                   style={{
-                    width: '46px',
-                    height: '46px',
+                    width: '44px',
+                    height: '44px',
                     borderRadius: '14px',
                     backgroundColor: `${act.color}15`,
                     color: act.color,
                     border: `1px solid ${act.color}35`,
                   }}
                 >
-                  <Icon size={22} strokeWidth={2.2} />
+                  <Icon size={20} strokeWidth={2.2} />
                 </div>
                 <span
                   className="w-100 text-truncate px-1"
                   style={{
-                    fontSize: '12px',
-                    lineHeight: '16px',
+                    fontSize: '11px',
+                    lineHeight: '15px',
                     fontWeight: 600,
                     color: theme.textPrimary,
                     letterSpacing: '-0.2px',
@@ -1652,8 +1406,8 @@ export const BentoDashboardView: React.FC<Props> = ({
                 <span
                   className="w-100 text-truncate px-1"
                   style={{
-                    fontSize: '11px',
-                    lineHeight: '14px',
+                    fontSize: '10px',
+                    lineHeight: '13px',
                     fontWeight: 500,
                     color: theme.textMuted,
                     marginTop: '1px',
@@ -1664,6 +1418,164 @@ export const BentoDashboardView: React.FC<Props> = ({
               </button>
             );
           })}
+        </div>
+      </div>
+
+      {/* 2. HERO NOVEMBER CASH FLOW CARD (Exact Match to Prototype Screenshot) */}
+      <div
+        className="rounded-3xl border transition-all"
+        style={{
+          backgroundColor: theme.surfaceCard,
+          borderColor: theme.borderHairline,
+          boxShadow: theme.cardShadow,
+          padding: '20px 18px',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '16px',
+        }}
+      >
+        {/* Header row: NOVEMBER CASH FLOW + Date Range Pill */}
+        <div className="d-flex align-items-center justify-content-between">
+          <span
+            style={{
+              fontSize: '11px',
+              fontWeight: 800,
+              letterSpacing: '1px',
+              color: theme.textSecondary,
+              textTransform: 'uppercase',
+            }}
+          >
+            {currentMonthName.toUpperCase()} CASH FLOW
+          </span>
+          <span
+            className="px-2.5 py-0.5 rounded-full font-bold"
+            style={{
+              backgroundColor: 'rgba(16, 185, 129, 0.15)',
+              color: '#10B981',
+              fontSize: '11px',
+              letterSpacing: '0.4px',
+            }}
+          >
+            {cycleDateRangePill}
+          </span>
+        </div>
+
+        {/* Title & Hero Value */}
+        <div>
+          <div
+            style={{
+              fontSize: '17px',
+              fontWeight: 700,
+              color: theme.textPrimary,
+              lineHeight: '22px',
+              marginBottom: '8px',
+            }}
+          >
+            Income, spending and what remains
+          </div>
+
+          <div className="d-flex align-items-baseline gap-2 mb-1">
+            <span
+              style={{
+                fontSize: '34px',
+                fontWeight: 800,
+                letterSpacing: '-1px',
+                color: theme.textPrimary,
+                fontVariantNumeric: 'tabular-nums',
+                lineHeight: '38px',
+              }}
+            >
+              {formatAmount(monthlyBuffer)}
+            </span>
+            <span style={{ fontSize: '13px', fontWeight: 600, color: theme.textSecondary }}>
+              remaining
+            </span>
+          </div>
+
+          <div style={{ fontSize: '12px', color: theme.textMuted }}>
+            From <strong style={{ color: theme.textSecondary }}>{formatAmount(monthlyIncomeVal)}</strong> monthly income
+          </div>
+        </div>
+
+        {/* Two Metric Tiles */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+            gap: '10px',
+            width: '100%',
+          }}
+        >
+          {/* Tile 1: Spent, including EMIs */}
+          <div
+            className="rounded-2xl border p-3"
+            style={{
+              backgroundColor: theme.surfaceSubtle,
+              borderColor: theme.borderHairline,
+            }}
+          >
+            <div style={{ fontSize: '11px', fontWeight: 500, color: theme.textMuted, marginBottom: '6px' }}>
+              Spent, including EMIs
+            </div>
+            <div
+              style={{
+                fontSize: '18px',
+                fontWeight: 800,
+                color: theme.textPrimary,
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              {formatAmount(totalMonthlyOutflow)}
+            </div>
+          </div>
+
+          {/* Tile 2: Monthly EMI commitments */}
+          <div
+            className="rounded-2xl border p-3"
+            style={{
+              backgroundColor: theme.surfaceSubtle,
+              borderColor: theme.borderHairline,
+            }}
+          >
+            <div style={{ fontSize: '11px', fontWeight: 500, color: theme.textMuted, marginBottom: '6px' }}>
+              Monthly EMI commitments
+            </div>
+            <div
+              style={{
+                fontSize: '18px',
+                fontWeight: 800,
+                color: theme.textPrimary,
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              {formatAmount(totalEmis)}
+            </div>
+          </div>
+        </div>
+
+        {/* Bottom Income Used Progress Bar */}
+        <div>
+          <div className="d-flex align-items-center justify-content-between mb-2">
+            <span style={{ fontSize: '12px', fontWeight: 500, color: theme.textMuted }}>
+              Income used this month
+            </span>
+            <span style={{ fontSize: '12px', fontWeight: 700, color: theme.textPrimary }}>
+              {incomeUsedPercent}%
+            </span>
+          </div>
+
+          <div
+            className="w-full rounded-full overflow-hidden"
+            style={{ height: '8px', backgroundColor: theme.surfaceSubtle }}
+          >
+            <div
+              className="h-full rounded-full transition-all duration-500 ease-out"
+              style={{
+                width: `${Math.min(100, Math.max(3, incomeUsedPercent))}%`,
+                backgroundColor: incomeUsedPercent > 90 ? theme.statusDanger : incomeUsedPercent > 75 ? theme.statusWarning : '#10B981',
+              }}
+            />
+          </div>
         </div>
       </div>
 
@@ -2105,12 +2017,33 @@ export const BentoDashboardView: React.FC<Props> = ({
                       {avatarText}
                     </div>
                     <div className="truncate">
-                      <div className="text-xs font-semibold truncate" style={{ color: theme.textPrimary }}>
-                        {item.description || item.categoryName}
+                      <div className="d-flex align-items-center gap-1.5">
+                        <span className="text-xs font-semibold truncate" style={{ color: theme.textPrimary }}>
+                          {item.description || item.categoryName}
+                        </span>
+                        {item.bankName && (
+                          <span
+                            className="px-1.5 py-0 rounded text-[9px] font-bold uppercase shrink-0"
+                            style={{
+                              backgroundColor: item.bankName.toLowerCase().includes('hdfc')
+                                ? 'rgba(30, 64, 175, 0.25)'
+                                : item.bankName.toLowerCase().includes('canara')
+                                ? 'rgba(14, 165, 233, 0.25)'
+                                : 'rgba(16, 185, 129, 0.25)',
+                              color: item.bankName.toLowerCase().includes('hdfc')
+                                ? '#93c5fd'
+                                : item.bankName.toLowerCase().includes('canara')
+                                ? '#7dd3fc'
+                                : '#6ee7b7',
+                              border: '1px solid rgba(255, 255, 255, 0.08)'
+                            }}
+                          >
+                            {item.bankName.split(' ')[0]}
+                          </span>
+                        )}
                       </div>
                       <div className="text-[11px] truncate" style={{ color: theme.textMuted }}>
                         {item.categoryName} • {item.paymentMethodName || 'UPI'}
-                        {item.bankName ? ` • ${item.bankName}` : ''}
                       </div>
                     </div>
                   </div>

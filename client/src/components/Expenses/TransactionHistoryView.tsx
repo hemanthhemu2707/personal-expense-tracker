@@ -1,4 +1,5 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
+import { api } from '../../services/api';
 import {
   Expense,
   ExpenseCategory,
@@ -150,9 +151,45 @@ export const TransactionHistoryView: React.FC<Props> = ({
   const [dailyChartType, setDailyChartType] = useState<'combo' | 'line' | 'bar'>('combo');
   const [quickCategoryExpense, setQuickCategoryExpense] = useState<Expense | null>(null);
 
-  // Quick Preset Handlers
-  const applyPreset = (preset: 'all' | 'today' | '7days' | 'thisMonth' | 'highTicket') => {
-    setActivePreset(preset);
+  // 5-Second Undo on Delete state
+  const [deletedExpenseBackup, setDeletedExpenseBackup] = useState<Expense | null>(null);
+  const [undoToastVisible, setUndoToastVisible] = useState(false);
+  const undoTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  const handleDeleteWithUndo = (exp: Expense) => {
+    if (undoTimeoutRef.current) clearTimeout(undoTimeoutRef.current);
+    setDeletedExpenseBackup(exp);
+    setUndoToastVisible(true);
+    onDelete(exp.id);
+
+    undoTimeoutRef.current = setTimeout(() => {
+      setUndoToastVisible(false);
+      setDeletedExpenseBackup(null);
+    }, 5000);
+  };
+
+  const handleRestoreExpense = async () => {
+    if (!deletedExpenseBackup) return;
+    try {
+      await api.createExpense({
+        amount: Number(deletedExpenseBackup.amount),
+        categoryId: deletedExpenseBackup.categoryId,
+        paymentMethodId: deletedExpenseBackup.paymentMethodId,
+        bankAccountId: deletedExpenseBackup.bankAccountId,
+        expenseDate: deletedExpenseBackup.expenseDate,
+        description: deletedExpenseBackup.description
+      });
+      setUndoToastVisible(false);
+      setDeletedExpenseBackup(null);
+      if (onRefresh) onRefresh();
+    } catch (err: any) {
+      console.warn('Could not restore expense:', err.message);
+    }
+  };
+
+  // Quick Preset & Date Jumper Handlers
+  const applyPreset = (preset: 'all' | 'today' | 'yesterday' | 'weekend' | '7days' | 'thisMonth' | 'salaryCycle' | 'highTicket') => {
+    setActivePreset(preset as any);
     const today = new Date();
     const pad = (n: number) => n.toString().padStart(2, '0');
     const todayStr = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
@@ -169,6 +206,22 @@ export const TransactionHistoryView: React.FC<Props> = ({
       setStartDate(todayStr);
       setEndDate(todayStr);
       setMinAmount(0);
+    } else if (preset === 'yesterday') {
+      const yest = new Date();
+      yest.setDate(yest.getDate() - 1);
+      const yestStr = `${yest.getFullYear()}-${pad(yest.getMonth() + 1)}-${pad(yest.getDate())}`;
+      setStartDate(yestStr);
+      setEndDate(yestStr);
+      setMinAmount(0);
+    } else if (preset === 'weekend') {
+      const now = new Date();
+      const day = now.getDay();
+      const diffToSat = (day === 0 ? -1 : 6 - day) - 7 * (day < 6 ? 1 : 0);
+      const sat = new Date(now); sat.setDate(now.getDate() + diffToSat);
+      const sun = new Date(sat); sun.setDate(sat.getDate() + 1);
+      setStartDate(`${sat.getFullYear()}-${pad(sat.getMonth() + 1)}-${pad(sat.getDate())}`);
+      setEndDate(`${sun.getFullYear()}-${pad(sun.getMonth() + 1)}-${pad(sun.getDate())}`);
+      setMinAmount(0);
     } else if (preset === '7days') {
       const d7 = new Date();
       d7.setDate(d7.getDate() - 7);
@@ -179,6 +232,12 @@ export const TransactionHistoryView: React.FC<Props> = ({
     } else if (preset === 'thisMonth') {
       const mStart = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-01`;
       setStartDate(mStart);
+      setEndDate(todayStr);
+      setMinAmount(0);
+    } else if (preset === 'salaryCycle') {
+      const sDay = metrics?.salaryDay || 1;
+      const cycleStart = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(sDay)}`;
+      setStartDate(cycleStart);
       setEndDate(todayStr);
       setMinAmount(0);
     } else if (preset === 'highTicket') {
@@ -1141,10 +1200,31 @@ export const TransactionHistoryView: React.FC<Props> = ({
           </button>
           <button
             type="button"
+            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap flex-shrink-0 ${activePreset === 'yesterday' ? 'active' : ''}`}
+            onClick={() => applyPreset('yesterday')}
+          >
+            Yesterday
+          </button>
+          <button
+            type="button"
+            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap flex-shrink-0 ${activePreset === 'weekend' ? 'active' : ''}`}
+            onClick={() => applyPreset('weekend')}
+          >
+            Weekend
+          </button>
+          <button
+            type="button"
             className={`ios-chip py-1 px-2.5 fs-8 text-nowrap flex-shrink-0 ${activePreset === '7days' ? 'active' : ''}`}
             onClick={() => applyPreset('7days')}
           >
             Last 7 Days
+          </button>
+          <button
+            type="button"
+            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap flex-shrink-0 ${activePreset === 'salaryCycle' ? 'active' : ''}`}
+            onClick={() => applyPreset('salaryCycle')}
+          >
+            Salary Cycle
           </button>
           <button
             type="button"
@@ -1897,7 +1977,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
                                 className="btn btn-sm btn-link text-dim text-hover-danger p-0 border-0"
                                 onClick={(e) => {
                                   e.stopPropagation();
-                                  onDelete(exp.id);
+                                  handleDeleteWithUndo(exp);
                                 }}
                                 title="Delete expense"
                               >
@@ -1976,7 +2056,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
                           className="btn btn-sm btn-link text-dim text-hover-danger p-0 border-0"
                           onClick={(e) => {
                             e.stopPropagation();
-                            onDelete(exp.id);
+                            handleDeleteWithUndo(exp);
                           }}
                           title="Delete expense"
                         >
@@ -2099,7 +2179,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
                                 <button
                                   type="button"
                                   className="btn btn-sm btn-link text-dim text-hover-danger p-1"
-                                  onClick={() => onDelete(exp.id)}
+                                  onClick={() => handleDeleteWithUndo(exp)}
                                   title="Delete expense"
                                 >
                                   <Trash2 size={15} />
@@ -2151,7 +2231,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
                             <button
                               type="button"
                               className="btn btn-sm btn-link text-dim text-hover-danger p-1"
-                              onClick={() => onDelete(exp.id)}
+                              onClick={() => handleDeleteWithUndo(exp)}
                               title="Delete expense"
                             >
                               <Trash2 size={15} />
@@ -2239,6 +2319,36 @@ export const TransactionHistoryView: React.FC<Props> = ({
               ))}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* 5-Second Undo on Delete Floating Snackbar */}
+      {undoToastVisible && deletedExpenseBackup && (
+        <div
+          className="position-fixed start-50 translate-middle-x d-flex align-items-center justify-content-between gap-3 p-3 rounded-4 shadow-lg border"
+          style={{
+            bottom: '80px',
+            backgroundColor: '#0f172a',
+            borderColor: 'rgba(244, 63, 94, 0.4)',
+            zIndex: 1080,
+            minWidth: '320px',
+            maxWidth: '92vw',
+            boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.6)'
+          }}
+        >
+          <div className="d-flex align-items-center gap-2 overflow-hidden">
+            <Trash2 size={16} className="text-danger flex-shrink-0" />
+            <span className="text-white fs-8 text-truncate">
+              Deleted <strong>{deletedExpenseBackup.description || deletedExpenseBackup.categoryName}</strong> (₹{deletedExpenseBackup.amount})
+            </span>
+          </div>
+          <button
+            type="button"
+            className="btn btn-sm btn-primary rounded-pill px-3 py-1 fs-8 fw-bold flex-shrink-0"
+            onClick={handleRestoreExpense}
+          >
+            Undo
+          </button>
         </div>
       )}
     </div>
