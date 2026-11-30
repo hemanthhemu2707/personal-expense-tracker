@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { getPool, isDbActive, fallbackStore, sql } from '../config/db';
+import { invalidateReferenceCache } from './dashboardController';
 
 export async function getCategories(req: Request, res: Response) {
   if (isDbActive()) {
@@ -9,7 +10,9 @@ export async function getCategories(req: Request, res: Response) {
         const result = await pool.request().query('SELECT Id AS id, Name AS name, Icon AS icon, Type AS type, IsActive AS isActive FROM ExpenseCategories WHERE IsActive = 1 ORDER BY Id ASC');
         return res.json(result.recordset);
       }
-    } catch (e) {}
+    } catch (e: any) {
+      console.error('getCategories error:', e.message);
+    }
   }
   return res.json(fallbackStore.categories.filter(c => c.isActive !== false));
 }
@@ -22,45 +25,53 @@ export async function getPaymentMethods(req: Request, res: Response) {
         const result = await pool.request().query('SELECT Id AS id, Name AS name FROM PaymentMethods ORDER BY Id ASC');
         return res.json(result.recordset);
       }
-    } catch (e) {}
+    } catch (e: any) {
+      console.error('getPaymentMethods error:', e.message);
+    }
   }
   return res.json(fallbackStore.paymentMethods);
 }
 
 export async function createCategory(req: Request, res: Response) {
   const { name, icon, type = 'Expense' } = req.body;
-  if (!name || !icon) {
-    return res.status(400).json({ error: 'Name and icon are required' });
+  if (!name || !name.trim()) {
+    return res.status(400).json({ error: 'Name is required' });
   }
+
+  const cleanName = name.trim();
+  const cleanIcon = (icon && icon.trim()) ? icon.trim() : '📦';
 
   if (isDbActive()) {
     try {
       const pool = getPool();
       if (pool) {
         const result = await pool.request()
-          .input('Name', sql.NVarChar(50), name.trim())
-          .input('Icon', sql.NVarChar(50), icon.trim())
-          .input('Type', sql.NVarChar(20), type)
+          .input('Name', sql.NVarChar(50), cleanName)
+          .input('Icon', sql.NVarChar(50), cleanIcon)
+          .input('Type', sql.NVarChar(20), type || 'Expense')
           .query(`
             INSERT INTO ExpenseCategories (Name, Icon, Type, IsActive)
             OUTPUT INSERTED.Id AS id, INSERTED.Name AS name, INSERTED.Icon AS icon, INSERTED.Type AS type, INSERTED.IsActive AS isActive
             VALUES (@Name, @Icon, @Type, 1)
           `);
+        invalidateReferenceCache();
         return res.status(201).json(result.recordset[0]);
       }
     } catch (e: any) {
       console.error('createCategory error:', e.message);
+      return res.status(500).json({ error: e.message || 'Database error creating category' });
     }
   }
 
   const newCat = {
     id: fallbackStore.categories.length + 1,
-    name: name.trim(),
-    icon: icon.trim(),
+    name: cleanName,
+    icon: cleanIcon,
     type: type as any,
     isActive: true
   };
   fallbackStore.categories.push(newCat);
+  invalidateReferenceCache();
   return res.status(201).json(newCat);
 }
 
@@ -68,15 +79,23 @@ export async function updateCategory(req: Request, res: Response) {
   const id = parseInt(req.params.id, 10);
   const { name, icon, type } = req.body;
 
+  if (isNaN(id) || id <= 0) {
+    return res.status(400).json({ error: 'Valid category ID is required' });
+  }
+
+  const cleanName = name ? name.trim() : null;
+  const cleanIcon = icon ? icon.trim() : null;
+  const cleanType = type || null;
+
   if (isDbActive()) {
     try {
       const pool = getPool();
       if (pool) {
         await pool.request()
           .input('Id', sql.Int, id)
-          .input('Name', sql.NVarChar(50), name ? name.trim() : null)
-          .input('Icon', sql.NVarChar(50), icon ? icon.trim() : null)
-          .input('Type', sql.NVarChar(20), type || null)
+          .input('Name', sql.NVarChar(50), cleanName)
+          .input('Icon', sql.NVarChar(50), cleanIcon)
+          .input('Type', sql.NVarChar(20), cleanType)
           .query(`
             UPDATE ExpenseCategories 
             SET Name = ISNULL(@Name, Name),
@@ -84,24 +103,37 @@ export async function updateCategory(req: Request, res: Response) {
                 Type = ISNULL(@Type, Type)
             WHERE Id = @Id
           `);
-        return res.json({ success: true, id });
+        invalidateReferenceCache();
+
+        const getRes = await pool.request()
+          .input('Id', sql.Int, id)
+          .query('SELECT Id AS id, Name AS name, Icon AS icon, Type AS type, IsActive AS isActive FROM ExpenseCategories WHERE Id = @Id');
+
+        const updatedCategory = getRes.recordset?.[0] || { id, name: cleanName, icon: cleanIcon, type: cleanType, isActive: true };
+        return res.json({ success: true, id, category: updatedCategory });
       }
     } catch (e: any) {
       console.error('updateCategory error:', e.message);
+      return res.status(500).json({ error: e.message || 'Database error updating category' });
     }
   }
 
   const cat = fallbackStore.categories.find(c => c.id === id);
   if (cat) {
-    if (name) cat.name = name.trim();
-    if (icon) cat.icon = icon.trim();
-    if (type) cat.type = type as any;
+    if (cleanName) cat.name = cleanName;
+    if (cleanIcon) cat.icon = cleanIcon;
+    if (cleanType) cat.type = cleanType as any;
   }
-  return res.json({ success: true, id });
+  invalidateReferenceCache();
+  return res.json({ success: true, id, category: cat });
 }
 
 export async function deleteCategory(req: Request, res: Response) {
   const id = parseInt(req.params.id, 10);
+
+  if (isNaN(id) || id <= 0) {
+    return res.status(400).json({ error: 'Valid category ID is required' });
+  }
 
   if (isDbActive()) {
     try {
@@ -110,10 +142,12 @@ export async function deleteCategory(req: Request, res: Response) {
         await pool.request()
           .input('Id', sql.Int, id)
           .query('UPDATE ExpenseCategories SET IsActive = 0 WHERE Id = @Id');
-        return res.json({ success: true, message: 'Category removed' });
+        invalidateReferenceCache();
+        return res.json({ success: true, message: 'Category removed', id });
       }
     } catch (e: any) {
       console.error('deleteCategory error:', e.message);
+      return res.status(500).json({ error: e.message || 'Database error deleting category' });
     }
   }
 
@@ -121,7 +155,8 @@ export async function deleteCategory(req: Request, res: Response) {
   if (cat) {
     cat.isActive = false;
   }
-  return res.json({ success: true, message: 'Category removed' });
+  invalidateReferenceCache();
+  return res.json({ success: true, message: 'Category removed', id });
 }
 
 // ---------------- LOAN CATEGORIES ---------------- //
@@ -159,33 +194,40 @@ export async function createLoanCategory(req: Request, res: Response) {
     return res.status(400).json({ error: 'Loan category name is required' });
   }
 
+  const cleanName = name.trim();
+  const cleanIcon = icon ? icon.trim() : '🏦';
+  const cleanDir = direction || 'BORROWED';
+
   if (isDbActive()) {
     try {
       const pool = getPool();
       if (pool) {
         const result = await pool.request()
-          .input('Name', sql.NVarChar(100), name.trim())
-          .input('Icon', sql.NVarChar(50), icon ? icon.trim() : '🏦')
-          .input('Direction', sql.NVarChar(20), direction)
+          .input('Name', sql.NVarChar(100), cleanName)
+          .input('Icon', sql.NVarChar(50), cleanIcon)
+          .input('Direction', sql.NVarChar(20), cleanDir)
           .query(`
             INSERT INTO LoanCategories (UserId, Name, Icon, Direction, IsActive)
             OUTPUT INSERTED.Id AS id, INSERTED.Name AS name, INSERTED.Icon AS icon, INSERTED.Direction AS direction, INSERTED.IsActive AS isActive
             VALUES (1, @Name, @Icon, @Direction, 1)
           `);
+        invalidateReferenceCache();
         return res.status(201).json(result.recordset[0]);
       }
     } catch (e: any) {
       console.error('createLoanCategory error:', e.message);
+      return res.status(500).json({ error: e.message || 'Database error creating loan category' });
     }
   }
 
   const newCat = {
     id: Date.now(),
-    name: name.trim(),
-    icon: icon.trim(),
-    direction,
+    name: cleanName,
+    icon: cleanIcon,
+    direction: cleanDir,
     isActive: true
   };
+  invalidateReferenceCache();
   return res.status(201).json(newCat);
 }
 
@@ -193,15 +235,23 @@ export async function updateLoanCategory(req: Request, res: Response) {
   const id = parseInt(req.params.id, 10);
   const { name, icon, direction } = req.body;
 
+  if (isNaN(id) || id <= 0) {
+    return res.status(400).json({ error: 'Valid loan category ID is required' });
+  }
+
+  const cleanName = name ? name.trim() : null;
+  const cleanIcon = icon ? icon.trim() : null;
+  const cleanDir = direction || null;
+
   if (isDbActive()) {
     try {
       const pool = getPool();
       if (pool) {
         await pool.request()
           .input('Id', sql.Int, id)
-          .input('Name', sql.NVarChar(100), name ? name.trim() : null)
-          .input('Icon', sql.NVarChar(50), icon ? icon.trim() : null)
-          .input('Direction', sql.NVarChar(20), direction || null)
+          .input('Name', sql.NVarChar(100), cleanName)
+          .input('Icon', sql.NVarChar(50), cleanIcon)
+          .input('Direction', sql.NVarChar(20), cleanDir)
           .query(`
             UPDATE LoanCategories 
             SET Name = ISNULL(@Name, Name),
@@ -209,18 +259,31 @@ export async function updateLoanCategory(req: Request, res: Response) {
                 Direction = ISNULL(@Direction, Direction)
             WHERE Id = @Id
           `);
-        return res.json({ success: true, id });
+        invalidateReferenceCache();
+
+        const getRes = await pool.request()
+          .input('Id', sql.Int, id)
+          .query('SELECT Id AS id, Name AS name, Icon AS icon, Direction AS direction, IsActive AS isActive FROM LoanCategories WHERE Id = @Id');
+
+        const updated = getRes.recordset?.[0] || { id, name: cleanName, icon: cleanIcon, direction: cleanDir, isActive: true };
+        return res.json({ success: true, id, category: updated });
       }
     } catch (e: any) {
       console.error('updateLoanCategory error:', e.message);
+      return res.status(500).json({ error: e.message || 'Database error updating loan category' });
     }
   }
 
-  return res.json({ success: true, id });
+  invalidateReferenceCache();
+  return res.json({ success: true, id, category: { id, name: cleanName, icon: cleanIcon, direction: cleanDir, isActive: true } });
 }
 
 export async function deleteLoanCategory(req: Request, res: Response) {
   const id = parseInt(req.params.id, 10);
+
+  if (isNaN(id) || id <= 0) {
+    return res.status(400).json({ error: 'Valid loan category ID is required' });
+  }
 
   if (isDbActive()) {
     try {
@@ -229,12 +292,15 @@ export async function deleteLoanCategory(req: Request, res: Response) {
         await pool.request()
           .input('Id', sql.Int, id)
           .query('UPDATE LoanCategories SET IsActive = 0 WHERE Id = @Id');
-        return res.json({ success: true, message: 'Loan category removed' });
+        invalidateReferenceCache();
+        return res.json({ success: true, message: 'Loan category removed', id });
       }
     } catch (e: any) {
       console.error('deleteLoanCategory error:', e.message);
+      return res.status(500).json({ error: e.message || 'Database error deleting loan category' });
     }
   }
 
-  return res.json({ success: true, message: 'Loan category removed' });
+  invalidateReferenceCache();
+  return res.json({ success: true, message: 'Loan category removed', id });
 }

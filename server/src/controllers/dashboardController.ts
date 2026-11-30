@@ -23,6 +23,10 @@ interface RefDataCache {
 let refCache: RefDataCache | null = null;
 const REF_CACHE_TTL = 5 * 60 * 1000;
 
+export function invalidateReferenceCache() {
+  refCache = null;
+}
+
 async function getReferenceData(pool: any): Promise<{ categories: ExpenseCategory[]; loanCategories: any[]; paymentMethods: PaymentMethod[] }> {
   if (refCache && (Date.now() - refCache.timestamp < REF_CACHE_TTL) && refCache.categories.length > 0) {
     return refCache;
