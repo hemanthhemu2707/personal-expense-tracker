@@ -35,20 +35,47 @@ export async function getPaymentMethods(req: Request, res: Response) {
 export async function createCategory(req: Request, res: Response) {
   const { name, icon, type = 'Expense' } = req.body;
   if (!name || !name.trim()) {
-    return res.status(400).json({ error: 'Name is required' });
+    return res.status(400).json({ error: 'Category name is required' });
   }
 
   const cleanName = name.trim();
   const cleanIcon = (icon && icon.trim()) ? icon.trim() : '📦';
+  const cleanType = type || 'Expense';
 
   if (isDbActive()) {
     try {
       const pool = getPool();
       if (pool) {
+        // Check if category with this name already exists
+        const checkRes = await pool.request()
+          .input('Name', sql.NVarChar(50), cleanName)
+          .query('SELECT Id AS id, Name AS name, Icon AS icon, Type AS type, IsActive AS isActive FROM ExpenseCategories WHERE LOWER(Name) = LOWER(@Name)');
+
+        if (checkRes.recordset && checkRes.recordset.length > 0) {
+          const existing = checkRes.recordset[0];
+          if (existing.isActive) {
+            return res.status(400).json({ error: `Category "${cleanName}" already exists.` });
+          } else {
+            // Reactivate inactive category
+            await pool.request()
+              .input('Id', sql.Int, existing.id)
+              .input('Icon', sql.NVarChar(50), cleanIcon)
+              .input('Type', sql.NVarChar(20), cleanType)
+              .input('Name', sql.NVarChar(50), cleanName)
+              .query(`
+                UPDATE ExpenseCategories 
+                SET IsActive = 1, Icon = @Icon, Type = @Type, Name = @Name 
+                WHERE Id = @Id
+              `);
+            invalidateReferenceCache();
+            return res.status(201).json({ id: existing.id, name: cleanName, icon: cleanIcon, type: cleanType, isActive: 1 });
+          }
+        }
+
         const result = await pool.request()
           .input('Name', sql.NVarChar(50), cleanName)
           .input('Icon', sql.NVarChar(50), cleanIcon)
-          .input('Type', sql.NVarChar(20), type || 'Expense')
+          .input('Type', sql.NVarChar(20), cleanType)
           .query(`
             INSERT INTO ExpenseCategories (Name, Icon, Type, IsActive)
             OUTPUT INSERTED.Id AS id, INSERTED.Name AS name, INSERTED.Icon AS icon, INSERTED.Type AS type, INSERTED.IsActive AS isActive
@@ -63,11 +90,23 @@ export async function createCategory(req: Request, res: Response) {
     }
   }
 
+  const existingFallback = fallbackStore.categories.find(c => c.name.toLowerCase() === cleanName.toLowerCase());
+  if (existingFallback) {
+    if (existingFallback.isActive) {
+      return res.status(400).json({ error: `Category "${cleanName}" already exists.` });
+    }
+    existingFallback.isActive = true;
+    existingFallback.icon = cleanIcon;
+    existingFallback.type = cleanType as any;
+    invalidateReferenceCache();
+    return res.status(201).json(existingFallback);
+  }
+
   const newCat = {
     id: fallbackStore.categories.length + 1,
     name: cleanName,
     icon: cleanIcon,
-    type: type as any,
+    type: cleanType as any,
     isActive: true
   };
   fallbackStore.categories.push(newCat);
@@ -91,6 +130,23 @@ export async function updateCategory(req: Request, res: Response) {
     try {
       const pool = getPool();
       if (pool) {
+        // If renaming, check for conflict with other active categories
+        if (cleanName) {
+          const conflictRes = await pool.request()
+            .input('Id', sql.Int, id)
+            .input('Name', sql.NVarChar(50), cleanName)
+            .query('SELECT Id AS id FROM ExpenseCategories WHERE LOWER(Name) = LOWER(@Name) AND Id != @Id AND IsActive = 1');
+          if (conflictRes.recordset && conflictRes.recordset.length > 0) {
+            return res.status(400).json({ error: `Another category with name "${cleanName}" already exists.` });
+          }
+
+          // If there is an inactive category with that name, remove it to avoid conflict
+          await pool.request()
+            .input('Id', sql.Int, id)
+            .input('Name', sql.NVarChar(50), cleanName)
+            .query('DELETE FROM ExpenseCategories WHERE LOWER(Name) = LOWER(@Name) AND Id != @Id AND IsActive = 0');
+        }
+
         await pool.request()
           .input('Id', sql.Int, id)
           .input('Name', sql.NVarChar(50), cleanName)
@@ -139,9 +195,21 @@ export async function deleteCategory(req: Request, res: Response) {
     try {
       const pool = getPool();
       if (pool) {
-        await pool.request()
+        // Check if any expenses are using this category
+        const expCheck = await pool.request()
           .input('Id', sql.Int, id)
-          .query('UPDATE ExpenseCategories SET IsActive = 0 WHERE Id = @Id');
+          .query('SELECT COUNT(*) AS cnt FROM Expenses WHERE CategoryId = @Id');
+        const count = expCheck.recordset?.[0]?.cnt || 0;
+
+        if (Number(count) === 0) {
+          await pool.request()
+            .input('Id', sql.Int, id)
+            .query('DELETE FROM ExpenseCategories WHERE Id = @Id');
+        } else {
+          await pool.request()
+            .input('Id', sql.Int, id)
+            .query('UPDATE ExpenseCategories SET IsActive = 0 WHERE Id = @Id');
+        }
         invalidateReferenceCache();
         return res.json({ success: true, message: 'Category removed', id });
       }
