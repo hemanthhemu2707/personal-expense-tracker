@@ -31,7 +31,8 @@ import {
   Share2,
   Award,
   Calendar,
-  Clock
+  Clock,
+  AlertTriangle
 } from 'lucide-react';
 import { formatINR, formatDateIndian, User, TargetMetrics, BankAccount, Expense, Loan, DailySpendingPoint } from '@expense-tracker/shared';
 import { SemanticTheme } from '../../theme/tokens';
@@ -243,6 +244,21 @@ export const BentoDashboardView: React.FC<Props> = ({
 
   // Privacy Mode Formatting Helper (Apple Wallet / Revolut style)
   const formatAmount = (val: number | string) => (isPrivacyMode ? '₹••••••' : formatINR(val));
+
+  // Upcoming 7-Day Bills & EMI Commitments
+  const upcomingBills = React.useMemo(() => {
+    const today = new Date().getDate();
+    return (loans || [])
+      .filter(l => l.isActive && Number(l.monthlyEMI) > 0 && l.emiDayOfMonth)
+      .map(l => {
+        const dueDay = Number(l.emiDayOfMonth);
+        let daysLeft = dueDay - today;
+        if (daysLeft < 0) daysLeft += 30; // wraps into next month
+        return { ...l, daysLeft };
+      })
+      .filter(l => l.daysLeft >= 0 && l.daysLeft <= 7)
+      .sort((a, b) => a.daysLeft - b.daysLeft);
+  }, [loans]);
 
   // Daily target progress & pacing
   const dailyPercentage = Math.round((spentToday / (dailyTarget || 1)) * 100);
@@ -755,6 +771,44 @@ export const BentoDashboardView: React.FC<Props> = ({
         </div>
       </div>
 
+      {/* Upcoming 7-Day Bills / EMI Alert Strip */}
+      {upcomingBills.length > 0 && (
+        <div
+          className="rounded-2xl p-2.5 px-3 border d-flex align-items-center justify-content-between gap-2 transition-all active:scale-[0.99] cursor-pointer"
+          onClick={() => {
+            haptics.light();
+            if (onNavigateToDebts) onNavigateToDebts();
+            else onOpenBillRadar();
+          }}
+          style={{
+            backgroundColor: 'rgba(251, 191, 36, 0.08)',
+            borderColor: 'rgba(251, 191, 36, 0.3)',
+            boxShadow: '0 4px 12px rgba(0, 0, 0, 0.2)'
+          }}
+        >
+          <div className="d-flex align-items-center gap-2 overflow-hidden">
+            <AlertTriangle size={15} className="text-amber-400 shrink-0" />
+            <span className="text-[11px] text-white font-medium truncate">
+              <strong>{upcomingBills[0].loanName}</strong>: {formatAmount(upcomingBills[0].monthlyEMI)} due in{' '}
+              <span className="text-amber-400 font-bold">
+                {upcomingBills[0].daysLeft === 0 ? 'TODAY' : `${upcomingBills[0].daysLeft}d`}
+              </span>
+              {upcomingBills.length > 1 && (
+                <span className="text-gray-400 ml-1">
+                  (+{upcomingBills.length - 1} more due soon)
+                </span>
+              )}
+            </span>
+          </div>
+          <span
+            className="px-2 py-0.5 rounded-full font-bold text-[10px] text-nowrap shrink-0"
+            style={{ backgroundColor: 'rgba(251, 191, 36, 0.2)', color: '#fbbf24' }}
+          >
+            Review ➔
+          </span>
+        </div>
+      )}
+
       {/* 3. TODAY'S BUDGET & SALARY RUNWAY WITH TARGET STICKER LINE */}
       <div
         className="rounded-3xl border transition-all active:scale-[0.99] cursor-pointer"
@@ -850,6 +904,25 @@ export const BentoDashboardView: React.FC<Props> = ({
                 {formatAmount(totalLiquid)}
               </span>
             </div>
+          </div>
+
+          {/* Adaptive Runway Guidance Strip */}
+          <div
+            className="d-flex align-items-center justify-content-between gap-2 mt-2 pt-2 border-top"
+            style={{ borderColor: 'rgba(56, 189, 248, 0.15)' }}
+          >
+            <span className="text-[10px] line-clamp-1" style={{ color: '#bae6fd' }}>
+              💡 {spentToday <= dailyTarget
+                ? `Stay within ${formatAmount(dailyTarget)} today → expands tomorrow's safe spend to ${formatAmount(Math.max(0, Math.round((totalLiquid - spentToday) / Math.max(1, remainingDays - 1))))}/day`
+                : `Over daily cap by ${formatAmount(spentToday - dailyTarget)} • Future daily runway adjusted`
+              }
+            </span>
+            <span
+              className="text-[9px] px-1.5 py-0.2 rounded font-bold uppercase shrink-0"
+              style={{ backgroundColor: 'rgba(56, 189, 248, 0.15)', color: '#38bdf8' }}
+            >
+              {new Date().getDay() === 0 || new Date().getDay() === 6 ? 'Weekend' : 'Weekday'}
+            </span>
           </div>
         </div>
 

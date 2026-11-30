@@ -50,7 +50,8 @@ import {
   subscribePushHandler,
   unsubscribePushHandler,
   testPushHandler,
-  cronPushHandler
+  cronPushHandler,
+  cronDailyEmailHandler
 } from '../controllers/notificationController';
 import {
   getDocuments,
@@ -146,6 +147,7 @@ router.post('/notifications/push-subscribe', authMiddleware, subscribePushHandle
 router.post('/notifications/push-unsubscribe', authMiddleware, unsubscribePushHandler);
 router.post('/notifications/push-test', authMiddleware, testPushHandler);
 router.all('/notifications/push-cron', cronPushHandler);
+router.all('/notifications/daily-cron', cronDailyEmailHandler);
 
 // My Documents & File Vault
 router.get('/documents', authMiddleware, getDocuments);

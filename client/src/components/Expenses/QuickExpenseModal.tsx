@@ -255,13 +255,28 @@ export const QuickExpenseModal: React.FC<Props> = ({
     }
   };
 
-  // Quick presets (only for fresh Add mode)
-  const presets = [
+  // Quick presets & user-remembered recent chips
+  const [frequentChips, setFrequentChips] = useState<Array<{ label: string; amount: number; cat?: string; catId?: number; desc: string }>>([
     { label: '☕ Chai ₹40', amount: 40, cat: 'Tea/Coffee', desc: 'Chai & snacks' },
     { label: '⛽ Petrol ₹300', amount: 300, cat: 'Petrol', desc: 'Bike petrol' },
-    { label: '🍔 Lunch ₹120', amount: 120, cat: 'Food', desc: 'Lunch meal' },
-    { label: '🏠 Grocery ₹500', amount: 500, cat: 'Home Expenses', desc: 'Grocery essentials' }
-  ];
+    { label: '🍔 Lunch ₹150', amount: 150, cat: 'Food', desc: 'Lunch meal' },
+    { label: '🛒 Grocery ₹500', amount: 500, cat: 'Home Expenses', desc: 'Grocery essentials' },
+    { label: '🥛 Milk ₹60', amount: 60, cat: 'Home Expenses', desc: 'Milk & dairy' }
+  ]);
+
+  // Load stored chips on open
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('fintracker_recent_chips');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          // Merge recent chips with default essentials
+          setFrequentChips(parsed);
+        }
+      }
+    } catch {}
+  }, [isOpen]);
 
   const wasOpenRef = useRef(false);
   const prevExpenseIdRef = useRef<number | undefined>(undefined);
@@ -285,11 +300,27 @@ export const QuickExpenseModal: React.FC<Props> = ({
         setExpenseDate(new Date().toISOString().split('T')[0]);
         if (activeCategories.length > 0) setSelectedCategoryId(activeCategories[0].id);
 
-        // Auto-select primary salary account
-        const primaryAcc = bankAccounts.find(b => b.isPrimarySalary) || bankAccounts[0];
-        if (primaryAcc) setSelectedBankId(primaryAcc.id);
-        const upiPm = paymentMethods.find(p => p.name?.toLowerCase() === 'upi') || paymentMethods[0];
-        if (upiPm) setSelectedPaymentMethodId(upiPm.id);
+        // Auto-select last used bank & payment method from memory, or primary salary
+        try {
+          const savedBankId = localStorage.getItem('fintracker_last_bank_id');
+          const savedPmId = localStorage.getItem('fintracker_last_pm_id');
+
+          const bankToSelect = savedBankId && bankAccounts.some(b => b.id === Number(savedBankId))
+            ? Number(savedBankId)
+            : (bankAccounts.find(b => b.isPrimarySalary) || bankAccounts[0])?.id;
+
+          const pmToSelect = savedPmId && paymentMethods.some(p => p.id === Number(savedPmId))
+            ? Number(savedPmId)
+            : (paymentMethods.find(p => p.name?.toLowerCase() === 'upi') || paymentMethods[0])?.id;
+
+          if (bankToSelect) setSelectedBankId(bankToSelect);
+          if (pmToSelect) setSelectedPaymentMethodId(pmToSelect);
+        } catch {
+          const primaryAcc = bankAccounts.find(b => b.isPrimarySalary) || bankAccounts[0];
+          if (primaryAcc) setSelectedBankId(primaryAcc.id);
+          const upiPm = paymentMethods.find(p => p.name?.toLowerCase() === 'upi') || paymentMethods[0];
+          if (upiPm) setSelectedPaymentMethodId(upiPm.id);
+        }
       }
 
       setTimeout(() => {
@@ -333,11 +364,15 @@ export const QuickExpenseModal: React.FC<Props> = ({
     }
   };
 
-  const handlePreset = (presetAmount: number, catName: string, desc: string) => {
-    setAmount(presetAmount.toString());
-    const matchedCat = activeCategories.find(c => c.name.toLowerCase().includes(catName.toLowerCase()));
-    if (matchedCat) setSelectedCategoryId(matchedCat.id);
-    setDescription(desc);
+  const handlePreset = (preset: { amount: number; cat?: string; catId?: number; desc: string }) => {
+    setAmount(preset.amount.toString());
+    if (preset.catId && activeCategories.some(c => c.id === preset.catId)) {
+      setSelectedCategoryId(preset.catId);
+    } else if (preset.cat) {
+      const matchedCat = activeCategories.find(c => c.name.toLowerCase().includes((preset.cat || '').toLowerCase()));
+      if (matchedCat) setSelectedCategoryId(matchedCat.id);
+    }
+    setDescription(preset.desc || '');
   };
 
   const addAmount = (delta: number) => {
@@ -448,6 +483,34 @@ export const QuickExpenseModal: React.FC<Props> = ({
           });
         } catch (err) {}
       }
+
+      // Remember last used bank & payment method for faster 1-tap logging next time
+      if (selectedBankId) {
+        try { localStorage.setItem('fintracker_last_bank_id', String(selectedBankId)); } catch {}
+      }
+      if (selectedPaymentMethodId) {
+        try { localStorage.setItem('fintracker_last_pm_id', String(selectedPaymentMethodId)); } catch {}
+      }
+
+      // Save to recent frequent chips
+      try {
+        const chipLabel = description.trim()
+          ? `${description.trim().substring(0, 12)} ₹${numAmount}`
+          : `${selectedCategory.name} ₹${numAmount}`;
+        const newChip = {
+          label: chipLabel,
+          amount: numAmount,
+          cat: selectedCategory.name,
+          catId: selectedCategoryId,
+          desc: description.trim() || selectedCategory.name
+        };
+        const rawSaved = localStorage.getItem('fintracker_recent_chips');
+        const existing: any[] = rawSaved ? JSON.parse(rawSaved) : [];
+        const filtered = [newChip, ...existing.filter(c => c.label !== newChip.label)].slice(0, 5);
+        localStorage.setItem('fintracker_recent_chips', JSON.stringify(filtered));
+        setFrequentChips(filtered);
+      } catch {}
+
       setAmount('');
       setDescription('');
       setReceiptPreview(null);
@@ -957,15 +1020,21 @@ export const QuickExpenseModal: React.FC<Props> = ({
                 </div>
               </div>
 
-              {/* Quick Presets (Only in Add mode when empty) */}
-              {!isEditMode && !amount && (
+              {/* Quick Presets & Frequent Expense Chips (Add mode) */}
+              {!isEditMode && (
                 <div className="d-flex align-items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 mb-2">
-                  {presets.map(p => (
+                  <span className="text-dim fs-9 flex-shrink-0 fw-semibold">Quick Tap:</span>
+                  {frequentChips.map((p, idx) => (
                     <button
-                      key={p.label}
+                      key={idx}
                       type="button"
-                      className="ios-chip text-nowrap flex-shrink-0 py-0.5 px-2 fs-8"
-                      onClick={() => { handlePreset(p.amount, p.cat, p.desc); haptics.light(); }}
+                      className="ios-chip text-nowrap flex-shrink-0 py-0.5 px-2.5 fs-8 fw-semibold"
+                      style={{
+                        background: 'rgba(255, 255, 255, 0.05)',
+                        border: '1px solid rgba(255, 255, 255, 0.1)',
+                        color: '#f8fafc'
+                      }}
+                      onClick={() => { handlePreset(p); haptics.light(); }}
                     >
                       {p.label}
                     </button>

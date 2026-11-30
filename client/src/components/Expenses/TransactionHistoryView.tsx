@@ -148,6 +148,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
   const [groupByDate, setGroupByDate] = useState<boolean>(true);
   const [velocityPeriod, setVelocityPeriod] = useState<'daily' | 'weekly'>('daily');
   const [dailyChartType, setDailyChartType] = useState<'combo' | 'line' | 'bar'>('combo');
+  const [quickCategoryExpense, setQuickCategoryExpense] = useState<Expense | null>(null);
 
   // Quick Preset Handlers
   const applyPreset = (preset: 'all' | 'today' | '7days' | 'thisMonth' | 'highTicket') => {
@@ -207,11 +208,23 @@ export const TransactionHistoryView: React.FC<Props> = ({
         if (endDate && e.expenseDate > endDate) return false;
         if (minAmount > 0 && Number(e.amount) < minAmount) return false;
         if (search) {
-          const s = search.toLowerCase();
+          const s = search.toLowerCase().trim();
+          let amountMatched = false;
+          if (s.startsWith('>')) {
+            const min = parseFloat(s.slice(1).trim());
+            if (!isNaN(min)) amountMatched = Number(e.amount) >= min;
+          } else if (s.startsWith('<')) {
+            const max = parseFloat(s.slice(1).trim());
+            if (!isNaN(max)) amountMatched = Number(e.amount) <= max;
+          } else if (s.includes('-') && /^\d+\s*-\s*\d+$/.test(s)) {
+            const [min, max] = s.split('-').map(x => parseFloat(x.trim()));
+            if (!isNaN(min) && !isNaN(max)) amountMatched = Number(e.amount) >= min && Number(e.amount) <= max;
+          }
+
           const descMatch = (e.description || '').toLowerCase().includes(s);
           const catMatch = (e.categoryName || '').toLowerCase().includes(s);
           const bankMatch = (e.bankName || '').toLowerCase().includes(s);
-          if (!descMatch && !catMatch && !bankMatch) return false;
+          if (!descMatch && !catMatch && !bankMatch && !amountMatched) return false;
         }
         return true;
       })
@@ -241,6 +254,46 @@ export const TransactionHistoryView: React.FC<Props> = ({
   const totalFilteredAmount = useMemo(() => {
     return filteredExpenses.reduce((sum, e) => sum + Number(e.amount), 0);
   }, [filteredExpenses]);
+
+  // Duplicate Transaction Detector: same date, same amount, same description or bank
+  const duplicateExpenseIds = useMemo(() => {
+    const duplicates = new Set<number>();
+    const seen = new Map<string, number>();
+
+    expenses.filter(e => e.isActive).forEach(e => {
+      const key = `${e.expenseDate}_${Number(e.amount)}_${e.bankAccountId || 'nobank'}_${(e.description || '').trim().toLowerCase()}`;
+      if (seen.has(key)) {
+        duplicates.add(e.id);
+        duplicates.add(seen.get(key)!);
+      } else {
+        seen.set(key, e.id);
+      }
+    });
+    return duplicates;
+  }, [expenses]);
+
+  // Week-over-Week Pace: compare last 7 days vs previous 7 days outflow
+  const wowPace = useMemo(() => {
+    const now = new Date();
+    const nowTime = now.getTime();
+    const dayMs = 86400000;
+    let last7Days = 0;
+    let prev7Days = 0;
+
+    expenses.filter(e => e.isActive).forEach(e => {
+      const dTime = new Date(e.expenseDate).getTime();
+      const diffDays = Math.floor((nowTime - dTime) / dayMs);
+      if (diffDays >= 0 && diffDays < 7) {
+        last7Days += Number(e.amount);
+      } else if (diffDays >= 7 && diffDays < 14) {
+        prev7Days += Number(e.amount);
+      }
+    });
+
+    const diff = last7Days - prev7Days;
+    const pct = prev7Days > 0 ? Math.round((Math.abs(diff) / prev7Days) * 100) : 0;
+    return { last7Days, prev7Days, diff, pct, isLower: diff <= 0 };
+  }, [expenses]);
 
   const txCount = filteredExpenses.length;
   const avgTicket = txCount > 0 ? Math.round(totalFilteredAmount / txCount) : 0;
@@ -1393,6 +1446,17 @@ export const TransactionHistoryView: React.FC<Props> = ({
                       ? `${chronologicalDailyData.length} Days`
                       : `${weeklyBuckets.length} Weeks`}
                   </span>
+
+                  {velocityPeriod === 'daily' && wowPace.prev7Days > 0 && (
+                    <span
+                      className={`badge-soft fs-9 mono-font fw-bold ${
+                        wowPace.isLower ? 'badge-soft-success' : 'badge-soft-danger'
+                      }`}
+                      title={`Last 7d (₹${wowPace.last7Days.toLocaleString('en-IN')}) vs Prev 7d (₹${wowPace.prev7Days.toLocaleString('en-IN')})`}
+                    >
+                      {wowPace.isLower ? `📉 -${wowPace.pct}% vs last wk` : `📈 +${wowPace.pct}% vs last wk`}
+                    </span>
+                  )}
                 </div>
               </div>
 
@@ -1782,19 +1846,34 @@ export const TransactionHistoryView: React.FC<Props> = ({
                           >
                             <div className="d-flex align-items-center gap-2.5 min-w-0">
                               <div
-                                className="rounded-full d-flex align-items-center justify-content-center fs-8 fw-bold flex-shrink-0"
+                                className="rounded-full d-flex align-items-center justify-content-center fs-8 fw-bold flex-shrink-0 cursor-pointer"
                                 style={{
                                   width: '36px',
                                   height: '36px',
                                   backgroundColor: 'var(--ios-accent-soft, rgba(99,102,241,0.16))',
                                   color: 'var(--ios-accent-primary, #6366F1)'
                                 }}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setQuickCategoryExpense(exp);
+                                }}
+                                title="Click to quickly change category"
                               >
                                 {avatarText}
                               </div>
                               <div className="min-w-0">
-                                <div className="fs-8 fw-bold text-truncate" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>
-                                  {exp.description || exp.categoryName}
+                                <div className="d-flex align-items-center gap-1.5">
+                                  <span className="fs-8 fw-bold text-truncate" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>
+                                    {exp.description || exp.categoryName}
+                                  </span>
+                                  {duplicateExpenseIds.has(exp.id) && (
+                                    <span
+                                      className="badge-soft badge-soft-danger px-1.5 py-0 fs-9 rounded-pill fw-bold text-nowrap"
+                                      title="Potential duplicate entry"
+                                    >
+                                      ⚠️ Duplicate
+                                    </span>
+                                  )}
                                 </div>
                                 <div className="fs-9 text-dim text-truncate">
                                   {exp.categoryName} • {exp.paymentMethodName || 'UPI'}
@@ -1846,19 +1925,34 @@ export const TransactionHistoryView: React.FC<Props> = ({
                     >
                       <div className="d-flex align-items-center gap-2.5 min-w-0">
                         <div
-                          className="rounded-full d-flex align-items-center justify-content-center fs-8 fw-bold flex-shrink-0"
+                          className="rounded-full d-flex align-items-center justify-content-center fs-8 fw-bold flex-shrink-0 cursor-pointer"
                           style={{
                             width: '36px',
                             height: '36px',
                             backgroundColor: 'var(--ios-accent-soft, rgba(99,102,241,0.16))',
                             color: 'var(--ios-accent-primary, #6366F1)'
                           }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setQuickCategoryExpense(exp);
+                          }}
+                          title="Click to quickly change category"
                         >
                           {avatarText}
                         </div>
                         <div className="min-w-0">
-                          <div className="fs-8 fw-bold text-truncate" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>
-                            {exp.description || exp.categoryName}
+                          <div className="d-flex align-items-center gap-1.5">
+                            <span className="fs-8 fw-bold text-truncate" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>
+                              {exp.description || exp.categoryName}
+                            </span>
+                            {duplicateExpenseIds.has(exp.id) && (
+                              <span
+                                className="badge-soft badge-soft-danger px-1.5 py-0 fs-9 rounded-pill fw-bold text-nowrap"
+                                title="Potential duplicate entry"
+                              >
+                                ⚠️ Duplicate
+                              </span>
+                            )}
                           </div>
                           <div className="fs-9 text-dim text-truncate">
                             {exp.categoryName} • {exp.paymentMethodName || 'UPI'}
@@ -2076,6 +2170,74 @@ export const TransactionHistoryView: React.FC<Props> = ({
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* 1-Tap Inline Category Switch Modal */}
+      {quickCategoryExpense && (
+        <div
+          className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3"
+          style={{
+            backgroundColor: 'rgba(0, 0, 0, 0.75)',
+            backdropFilter: 'blur(8px)',
+            zIndex: 1060
+          }}
+          onClick={() => setQuickCategoryExpense(null)}
+        >
+          <div
+            className="glass-card p-3 rounded-4 w-100"
+            style={{
+              maxWidth: '380px',
+              backgroundColor: '#0f172a',
+              border: '1px solid rgba(255, 255, 255, 0.15)'
+            }}
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="d-flex align-items-center justify-content-between mb-2 pb-2 border-bottom border-white border-opacity-10">
+              <div>
+                <h6 className="text-white fw-bold mb-0 fs-8">1-Tap Category Switch</h6>
+                <span className="text-dim fs-9">
+                  {quickCategoryExpense.description || 'Expense'} • ₹{quickCategoryExpense.amount}
+                </span>
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm btn-link text-dim p-0 border-0"
+                onClick={() => setQuickCategoryExpense(null)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="d-flex flex-wrap gap-1.5 overflow-y-auto no-scrollbar py-1" style={{ maxHeight: '240px' }}>
+              {categories.filter(c => c.isActive !== false).map(cat => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => {
+                    if (onEdit) {
+                      onEdit({
+                        ...quickCategoryExpense,
+                        categoryId: cat.id,
+                        categoryName: cat.name,
+                        categoryIcon: cat.icon
+                      });
+                    }
+                    setQuickCategoryExpense(null);
+                  }}
+                  className={`btn btn-sm d-flex align-items-center gap-1.5 px-2.5 py-1.5 rounded-3 fs-9 border-0 transition ${
+                    quickCategoryExpense.categoryId === cat.id ? 'bg-primary text-white fw-bold' : 'text-light'
+                  }`}
+                  style={{
+                    backgroundColor: quickCategoryExpense.categoryId === cat.id ? '#3b82f6' : 'rgba(255, 255, 255, 0.06)'
+                  }}
+                >
+                  <span>{cat.icon || '🏷️'}</span>
+                  <span>{cat.name}</span>
+                </button>
+              ))}
+            </div>
           </div>
         </div>
       )}

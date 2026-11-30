@@ -2,6 +2,7 @@ import app from './app';
 import { ENV } from './config/env';
 import { initializeDatabase } from './config/db';
 import { startPushCronRunner } from './services/pushNotificationService';
+import { startEmailCronRunner } from './services/emailService';
 
 async function startServer() {
   console.log('🚀 Starting Personal Daily Expense Manager & Debt Tracker API Server...');
@@ -11,6 +12,9 @@ async function startServer() {
 
   // Start background push notification scheduler
   startPushCronRunner();
+
+  // Start background email notification scheduler (Daily Digest & EMI Reminders)
+  startEmailCronRunner();
 
   app.listen(ENV.PORT, () => {
     console.log(`\n============================================================`);

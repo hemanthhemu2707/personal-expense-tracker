@@ -479,6 +479,20 @@ export const LoanListView: React.FC<Props> = ({
                   <span className="mono-font text-light">{loan.maturityDate}</span>
                 </div>
               )}
+              {/* Debt-Free Runway Milestone */}
+              {loan.currentOutstanding > 0 && loan.monthlyEMI > 0 && (
+                <div className="d-flex justify-content-between align-items-center mt-1 pt-1 border-top border-white border-opacity-10">
+                  <span className="text-dim">Debt-Free Runway:</span>
+                  <span className="badge-soft badge-soft-success fs-9 fw-bold">
+                    🏁 {(() => {
+                      const months = Math.ceil(Number(loan.currentOutstanding) / Number(loan.monthlyEMI));
+                      const d = new Date();
+                      d.setMonth(d.getMonth() + months);
+                      return `${d.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })} (${months}m)`;
+                    })()}
+                  </span>
+                </div>
+              )}
             </div>
           </div>
 
@@ -1066,6 +1080,25 @@ export const LoanListView: React.FC<Props> = ({
                     ? `${((totalMonthlyCommitment / monthlyIncome) * 100).toFixed(1)}% of ${formatINR(monthlyIncome)} monthly income`
                     : 'Active monthly debt obligations'}
                 </span>
+                {monthlyIncome > 0 && (
+                  <div className="mt-1">
+                    <span
+                      className={`badge-soft fs-9 px-2 py-0.5 rounded-pill font-bold ${
+                        (totalMonthlyCommitment / monthlyIncome) <= 0.35
+                          ? 'badge-soft-success'
+                          : (totalMonthlyCommitment / monthlyIncome) <= 0.5
+                          ? 'badge-soft-warning'
+                          : 'badge-soft-danger'
+                      }`}
+                    >
+                      {(totalMonthlyCommitment / monthlyIncome) <= 0.35
+                        ? '✓ Healthy (<35% DTI)'
+                        : (totalMonthlyCommitment / monthlyIncome) <= 0.5
+                        ? '⚠️ Moderate Burden (35-50% DTI)'
+                        : '🚨 High Debt Burden (>50% DTI)'}
+                    </span>
+                  </div>
+                )}
               </div>
 
               <div className="col-12 col-md-4 border-start-md border-white border-opacity-10">

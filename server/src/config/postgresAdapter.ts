@@ -88,7 +88,14 @@ const COLUMN_MAP: Record<string, string> = {
   'SmtpPort': 'smtp_port',
   'SmtpUser': 'smtp_user',
   'SmtpPassword': 'smtp_password',
-  'SenderName': 'sender_name'
+  'SenderName': 'sender_name',
+  'TriggerType': 'trigger_type',
+  'SentAt': 'sent_at',
+  'PreviewHtml': 'preview_html',
+  'ErrorMessage': 'error_message',
+  'Status': 'status',
+  'Recipient': 'recipient',
+  'Subject': 'subject'
 };
 
 export function translateQuery(query: string, params: Record<string, any> = {}): { sql: string; values: any[] } {

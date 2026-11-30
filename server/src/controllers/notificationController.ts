@@ -11,7 +11,8 @@ import {
   triggerTestEmail,
   getEmailLogs,
   getTemplatePreview,
-  triggerDailyDigest
+  triggerDailyDigest,
+  checkAndDispatchDueEmails
 } from '../services/emailService';
 import {
   getVapidPublicKey,
@@ -99,7 +100,7 @@ export async function testPushHandler(req: AuthenticatedRequest, res: Response) 
 }
 
 /**
- * POST /api/notifications/push-cron
+ * POST or GET /api/notifications/push-cron
  * Cron runner endpoint to check and send due push reminders
  */
 export async function cronPushHandler(req: any, res: Response) {
@@ -109,6 +110,20 @@ export async function cronPushHandler(req: any, res: Response) {
   } catch (err: any) {
     console.error('cronPushHandler error:', err.message);
     return res.status(500).json({ error: 'Failed to process push notifications cron' });
+  }
+}
+
+/**
+ * POST or GET /api/notifications/daily-cron
+ * Cron runner endpoint to evaluate and dispatch due daily digest and EMI emails
+ */
+export async function cronDailyEmailHandler(req: any, res: Response) {
+  try {
+    const result = await checkAndDispatchDueEmails();
+    return res.json({ success: true, ...result });
+  } catch (err: any) {
+    console.error('cronDailyEmailHandler error:', err.message);
+    return res.status(500).json({ error: 'Failed to process daily email cron' });
   }
 }
 

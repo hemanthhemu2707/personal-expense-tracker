@@ -1,6 +1,7 @@
 import app from '../server/src/app';
 import { initializeDatabase, isDbActive } from '../server/src/config/db';
 import { checkAndDispatchDuePushNotifications } from '../server/src/services/pushNotificationService';
+import { checkAndDispatchDueEmails } from '../server/src/services/emailService';
 
 let isDbInitialized = false;
 let initPromise: Promise<boolean> | null = null;
@@ -22,9 +23,10 @@ export default async function handler(req: any, res: any) {
       }
     }
 
-    // Trigger non-blocking check for due background push notifications
+    // Trigger non-blocking check for due background push & email notifications
     try {
       checkAndDispatchDuePushNotifications().catch(() => {});
+      checkAndDispatchDueEmails().catch(() => {});
     } catch {}
 
     return app(req, res);

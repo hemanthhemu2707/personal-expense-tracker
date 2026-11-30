@@ -42,54 +42,37 @@ async function ensureEmailTables(pool: any) {
   if (emailTablesEnsured || !pool) return;
   try {
     await pool.request().query(`
-      IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'EmailNotificationConfigs')
-      BEGIN
-          CREATE TABLE EmailNotificationConfigs (
-              Id INT IDENTITY(1,1) PRIMARY KEY,
-              UserId INT NOT NULL UNIQUE,
-              Enabled BIT NOT NULL DEFAULT 1,
-              RecipientEmail NVARCHAR(150) NOT NULL,
-              DailyDigestEnabled BIT NOT NULL DEFAULT 1,
-              DailyDigestTime NVARCHAR(10) NOT NULL DEFAULT '21:00',
-              BudgetBreachAlert BIT NOT NULL DEFAULT 1,
-              EmiReminders BIT NOT NULL DEFAULT 1,
-              EmiDaysBefore INT NOT NULL DEFAULT 2,
-              LentDueReminders BIT NOT NULL DEFAULT 1,
-              PaymentAcknowledgements BIT NOT NULL DEFAULT 1,
-              SmtpHost NVARCHAR(150) NULL,
-              SmtpPort INT NULL DEFAULT 587,
-              SmtpUser NVARCHAR(150) NULL,
-              SmtpPassword NVARCHAR(255) NULL,
-              SenderName NVARCHAR(100) NULL DEFAULT 'FinTracker Alerts',
-              UpdatedAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME()
-          );
-      END;
+      CREATE TABLE IF NOT EXISTS email_notification_configs (
+          id SERIAL PRIMARY KEY,
+          user_id INT NOT NULL UNIQUE,
+          enabled BOOLEAN NOT NULL DEFAULT TRUE,
+          recipient_email VARCHAR(150) NOT NULL,
+          daily_digest_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+          daily_digest_time VARCHAR(10) NOT NULL DEFAULT '21:00',
+          budget_breach_alert BOOLEAN NOT NULL DEFAULT TRUE,
+          emi_reminders BOOLEAN NOT NULL DEFAULT TRUE,
+          emi_days_before INT NOT NULL DEFAULT 2,
+          lent_due_reminders BOOLEAN NOT NULL DEFAULT TRUE,
+          payment_acknowledgements BOOLEAN NOT NULL DEFAULT TRUE,
+          smtp_host VARCHAR(150) NULL,
+          smtp_port INT NULL DEFAULT 587,
+          smtp_user VARCHAR(150) NULL,
+          smtp_password VARCHAR(255) NULL,
+          sender_name VARCHAR(100) NULL DEFAULT 'FinTracker Alerts',
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      );
 
-      IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('EmailNotificationConfigs') AND name = 'SmtpHost')
-          ALTER TABLE EmailNotificationConfigs ADD SmtpHost NVARCHAR(150) NULL;
-      IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('EmailNotificationConfigs') AND name = 'SmtpPort')
-          ALTER TABLE EmailNotificationConfigs ADD SmtpPort INT NULL DEFAULT 587;
-      IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('EmailNotificationConfigs') AND name = 'SmtpUser')
-          ALTER TABLE EmailNotificationConfigs ADD SmtpUser NVARCHAR(150) NULL;
-      IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('EmailNotificationConfigs') AND name = 'SmtpPassword')
-          ALTER TABLE EmailNotificationConfigs ADD SmtpPassword NVARCHAR(255) NULL;
-      IF NOT EXISTS (SELECT * FROM sys.columns WHERE object_id = OBJECT_ID('EmailNotificationConfigs') AND name = 'SenderName')
-          ALTER TABLE EmailNotificationConfigs ADD SenderName NVARCHAR(100) NULL DEFAULT 'FinTracker Alerts';
-
-      IF NOT EXISTS (SELECT * FROM sys.tables WHERE name = 'EmailNotificationLogs')
-      BEGIN
-          CREATE TABLE EmailNotificationLogs (
-              Id NVARCHAR(60) PRIMARY KEY,
-              UserId INT NOT NULL,
-              TriggerType NVARCHAR(50) NOT NULL,
-              Recipient NVARCHAR(150) NOT NULL,
-              Subject NVARCHAR(255) NOT NULL,
-              SentAt DATETIME2 NOT NULL DEFAULT SYSUTCDATETIME(),
-              Status NVARCHAR(20) NOT NULL,
-              PreviewHtml NVARCHAR(MAX) NULL,
-              ErrorMessage NVARCHAR(MAX) NULL
-          );
-      END;
+      CREATE TABLE IF NOT EXISTS email_notification_logs (
+          id VARCHAR(60) PRIMARY KEY,
+          user_id INT NOT NULL,
+          trigger_type VARCHAR(50) NOT NULL,
+          recipient VARCHAR(150) NOT NULL,
+          subject VARCHAR(255) NOT NULL,
+          sent_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+          status VARCHAR(20) NOT NULL,
+          preview_html TEXT NULL,
+          error_message TEXT NULL
+      );
     `);
     emailTablesEnsured = true;
   } catch (err: any) {
@@ -754,4 +737,150 @@ export async function getEmailLogs(userId: number = 1): Promise<EmailLogEntry[]>
     fallbackStore.emailLogs = [];
   }
   return fallbackStore.emailLogs.filter(log => log.userId === userId);
+}
+
+/**
+ * 8. Automated Background Checker for Scheduled Emails (Daily Digest & EMI Reminders)
+ * Runs periodically to evaluate due daily digest and upcoming EMI alerts.
+ */
+export async function checkAndDispatchDueEmails(): Promise<{ checked: number; sent: number }> {
+  let checked = 0;
+  let sent = 0;
+
+  try {
+    const pool = getPool();
+    if (!pool || !isDbActive()) return { checked: 0, sent: 0 };
+
+    await ensureEmailTables(pool);
+
+    // Get all users with email notifications enabled
+    const configsRes = await pool.request().query(`
+      SELECT 
+        user_id,
+        enabled,
+        recipient_email,
+        daily_digest_enabled,
+        daily_digest_time,
+        emi_reminders,
+        emi_days_before
+      FROM email_notification_configs
+      WHERE enabled = true
+    `);
+
+    const configs = configsRes.recordset || [];
+    checked = configs.length;
+
+    // Current IST Time calculation
+    const now = new Date();
+    // e.g. "2026-11-30" in Asia/Kolkata
+    const istDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(now);
+    // e.g. "21:05" in Asia/Kolkata
+    const istTimeStr = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    }).format(now);
+
+    const [currentHour, currentMinute] = istTimeStr.split(':').map(Number);
+    const currentTotalMinutes = (currentHour || 0) * 60 + (currentMinute || 0);
+
+    for (const cfg of configs) {
+      const uId = Number(cfg.user_id || cfg.UserId);
+      if (!uId) continue;
+
+      // 1. Daily Digest Email Check
+      if (cfg.daily_digest_enabled || cfg.DailyDigestEnabled) {
+        const targetTime = (cfg.daily_digest_time || cfg.DailyDigestTime || '21:00').trim();
+        const [targetHour, targetMinute] = targetTime.split(':').map(Number);
+        const targetTotalMinutes = (targetHour || 21) * 60 + (targetMinute || 0);
+
+        // If current IST time has reached or passed the target scheduled time
+        if (currentTotalMinutes >= targetTotalMinutes) {
+          // Check if already dispatched for today in IST
+          const startOfTodayIso = `${istDate}T00:00:00+05:30`;
+          const logCheck = await pool.request()
+            .input('UserId', sql.Int, uId)
+            .input('StartOfToday', sql.NVarChar(40), startOfTodayIso)
+            .query(`
+              SELECT id FROM email_notification_logs
+              WHERE user_id = @UserId
+                AND trigger_type = 'DAILY_DIGEST'
+                AND sent_at >= @StartOfToday
+              LIMIT 1
+            `);
+
+          if (!logCheck.recordset || logCheck.recordset.length === 0) {
+            console.log(`⏰ [Email Cron] Triggering Daily Digest for user ${uId} (Scheduled: ${targetTime}, Current IST: ${istTimeStr})`);
+            const log = await triggerDailyDigest(uId);
+            if (log && log.status === 'SENT') {
+              sent++;
+            }
+          }
+        }
+      }
+
+      // 2. Upcoming EMI Due Date Reminders
+      if (cfg.emi_reminders || cfg.EmiReminders) {
+        const daysBefore = Number(cfg.emi_days_before || cfg.EmiDaysBefore || 2);
+        const { loans } = await getUserMetrics(uId);
+        const istDayOfMonth = parseInt(istDate.split('-')[2], 10);
+
+        for (const loan of loans) {
+          if (!loan.isActive || !loan.monthlyEMI || !loan.emiDayOfMonth) continue;
+          const dueDay = loan.emiDayOfMonth;
+          const diffDays = dueDay - istDayOfMonth;
+
+          // If within warning window (e.g., 0 to daysBefore days left)
+          if (diffDays >= 0 && diffDays <= daysBefore) {
+            // Check if reminder was already sent this month for this loan
+            const startOfMonthIso = `${istDate.substring(0, 7)}-01T00:00:00+05:30`;
+            const emiLogCheck = await pool.request()
+              .input('UserId', sql.Int, uId)
+              .input('LoanSubjectPattern', sql.NVarChar(100), `%${loan.loanName}%`)
+              .input('StartOfMonth', sql.NVarChar(40), startOfMonthIso)
+              .query(`
+                SELECT id FROM email_notification_logs
+                WHERE user_id = @UserId
+                  AND trigger_type = 'EMI_REMINDER'
+                  AND subject LIKE @LoanSubjectPattern
+                  AND sent_at >= @StartOfMonth
+                LIMIT 1
+              `);
+
+            if (!emiLogCheck.recordset || emiLogCheck.recordset.length === 0) {
+              console.log(`📅 [Email Cron] Triggering EMI reminder for ${loan.loanName} (Due in ${diffDays} days)`);
+              const emiLog = await triggerEmiReminder(uId, loan.id, diffDays);
+              if (emiLog && emiLog.status === 'SENT') {
+                sent++;
+              }
+            }
+          }
+        }
+      }
+    }
+  } catch (err: any) {
+    console.warn('[Email Cron Runner Error]:', err.message);
+  }
+
+  return { checked, sent };
+}
+
+// Background Cron Runner for local / long-running server
+let emailCronInterval: NodeJS.Timeout | null = null;
+export function startEmailCronRunner() {
+  if (emailCronInterval) return;
+  // Run once immediately on startup
+  setTimeout(() => {
+    checkAndDispatchDueEmails().catch(e => console.warn('Initial email check error:', e));
+  }, 5000);
+
+  // Then check every 60 seconds
+  emailCronInterval = setInterval(async () => {
+    try {
+      await checkAndDispatchDueEmails();
+    } catch (e: any) {
+      console.warn('Error in email cron runner:', e.message);
+    }
+  }, 60 * 1000);
 }
