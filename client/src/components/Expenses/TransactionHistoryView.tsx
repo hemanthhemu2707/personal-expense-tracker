@@ -53,6 +53,7 @@ import {
   SlidersHorizontal,
   RotateCcw,
   Compass,
+  Check,
   X
 } from 'lucide-react';
 import { SemanticTheme } from '../../theme/tokens';
@@ -152,6 +153,19 @@ export const TransactionHistoryView: React.FC<Props> = ({
   const [velocityPeriod, setVelocityPeriod] = useState<'daily' | 'weekly'>('daily');
   const [dailyChartType, setDailyChartType] = useState<'combo' | 'line' | 'bar'>('combo');
   const [quickCategoryExpense, setQuickCategoryExpense] = useState<Expense | null>(null);
+
+  // Mobile Filter Bottom Sheet Drawer & Draft Filter States
+  const [isFilterMenuOpen, setIsFilterMenuOpen] = useState(false);
+  const [draftCat, setDraftCat] = useState<string>('all');
+  const [draftPaymentMethod, setDraftPaymentMethod] = useState<string>('all');
+  const [draftBank, setDraftBank] = useState<string>('all');
+  const [draftStartDate, setDraftStartDate] = useState<string>('');
+  const [draftEndDate, setDraftEndDate] = useState<string>('');
+  const [draftMinAmount, setDraftMinAmount] = useState<number>(0);
+  const [draftSortBy, setDraftSortBy] = useState<'date' | 'amount'>('date');
+  const [draftSortOrder, setDraftSortOrder] = useState<'desc' | 'asc'>('desc');
+  const [draftPreset, setDraftPreset] = useState<string>('all');
+  const [draftRecordNature, setDraftRecordNature] = useState<'all' | 'daily' | 'debt'>('all');
 
   // 5-Second Undo on Delete state
   const [deletedExpenseBackup, setDeletedExpenseBackup] = useState<Expense | null>(null);
@@ -255,6 +269,129 @@ export const TransactionHistoryView: React.FC<Props> = ({
     applyPreset('all');
   };
 
+  // Compute preset dates for draft menu
+  const applyDraftPreset = (preset: 'all' | 'today' | 'yesterday' | 'weekend' | '7days' | 'thisMonth' | 'salaryCycle' | 'highTicket') => {
+    setDraftPreset(preset);
+    const today = new Date();
+    const pad = (n: number) => n.toString().padStart(2, '0');
+    const todayStr = `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}`;
+
+    if (preset === 'all') {
+      setDraftStartDate('');
+      setDraftEndDate('');
+      setDraftCat('all');
+      setDraftPaymentMethod('all');
+      setDraftBank('all');
+      setDraftMinAmount(0);
+      setDraftRecordNature('all');
+    } else if (preset === 'today') {
+      setDraftStartDate(todayStr);
+      setDraftEndDate(todayStr);
+      setDraftMinAmount(0);
+    } else if (preset === 'yesterday') {
+      const yest = new Date();
+      yest.setDate(yest.getDate() - 1);
+      const yestStr = `${yest.getFullYear()}-${pad(yest.getMonth() + 1)}-${pad(yest.getDate())}`;
+      setDraftStartDate(yestStr);
+      setDraftEndDate(yestStr);
+      setDraftMinAmount(0);
+    } else if (preset === 'weekend') {
+      const now = new Date();
+      const day = now.getDay();
+      const diffToSat = (day === 0 ? -1 : 6 - day) - 7 * (day < 6 ? 1 : 0);
+      const sat = new Date(now); sat.setDate(now.getDate() + diffToSat);
+      const sun = new Date(sat); sun.setDate(sat.getDate() + 1);
+      setDraftStartDate(`${sat.getFullYear()}-${pad(sat.getMonth() + 1)}-${pad(sat.getDate())}`);
+      setDraftEndDate(`${sun.getFullYear()}-${pad(sun.getMonth() + 1)}-${pad(sun.getDate())}`);
+      setDraftMinAmount(0);
+    } else if (preset === '7days') {
+      const d7 = new Date();
+      d7.setDate(d7.getDate() - 7);
+      setDraftStartDate(`${d7.getFullYear()}-${pad(d7.getMonth() + 1)}-${pad(d7.getDate())}`);
+      setDraftEndDate(todayStr);
+      setDraftMinAmount(0);
+    } else if (preset === 'thisMonth') {
+      setDraftStartDate(`${today.getFullYear()}-${pad(today.getMonth() + 1)}-01`);
+      setDraftEndDate(todayStr);
+      setDraftMinAmount(0);
+    } else if (preset === 'salaryCycle') {
+      const sDay = metrics?.salaryDay || 1;
+      setDraftStartDate(`${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(sDay)}`);
+      setDraftEndDate(todayStr);
+      setDraftMinAmount(0);
+    } else if (preset === 'highTicket') {
+      setDraftStartDate('');
+      setDraftEndDate('');
+      setDraftMinAmount(500);
+    }
+  };
+
+  const openFilterMenu = () => {
+    setDraftCat(selectedCat);
+    setDraftPaymentMethod(selectedPaymentMethod);
+    setDraftBank(selectedBank);
+    setDraftStartDate(startDate);
+    setDraftEndDate(endDate);
+    setDraftMinAmount(minAmount);
+    setDraftSortBy(sortBy);
+    setDraftSortOrder(sortOrder);
+    setDraftPreset(activePreset);
+    setDraftRecordNature(recordNatureFilter);
+    setIsFilterMenuOpen(true);
+  };
+
+  const handleApplyFilterMenu = () => {
+    setSelectedCat(draftCat);
+    setSelectedPaymentMethod(draftPaymentMethod);
+    setSelectedBank(draftBank);
+    setStartDate(draftStartDate);
+    setEndDate(draftEndDate);
+    setMinAmount(draftMinAmount);
+    setSortBy(draftSortBy);
+    setSortOrder(draftSortOrder);
+    setActivePreset(draftPreset);
+    setRecordNatureFilter(draftRecordNature);
+    setIsFilterMenuOpen(false);
+  };
+
+  const handleClearDraftFilters = () => {
+    setDraftCat('all');
+    setDraftPaymentMethod('all');
+    setDraftBank('all');
+    setDraftStartDate('');
+    setDraftEndDate('');
+    setDraftMinAmount(0);
+    setDraftSortBy('date');
+    setDraftSortOrder('desc');
+    setDraftPreset('all');
+    setDraftRecordNature('all');
+    // Also clear active filters immediately for crisp mobile UX
+    setSelectedCat('all');
+    setSelectedPaymentMethod('all');
+    setSelectedBank('all');
+    setStartDate('');
+    setEndDate('');
+    setMinAmount(0);
+    setSortBy('date');
+    setSortOrder('desc');
+    setActivePreset('all');
+    setRecordNatureFilter('all');
+    setSearch('');
+  };
+
+  // Count active non-default filters (excluding search bar)
+  const activeFilterCount = useMemo(() => {
+    let count = 0;
+    if (recordNatureFilter !== 'all') count++;
+    if (selectedCat !== 'all') count++;
+    if (selectedPaymentMethod !== 'all') count++;
+    if (selectedBank !== 'all') count++;
+    if (startDate || endDate) count++;
+    if (minAmount > 0) count++;
+    if (sortBy !== 'date' || sortOrder !== 'desc') count++;
+    return count;
+  }, [recordNatureFilter, selectedCat, selectedPaymentMethod, selectedBank, startDate, endDate, minAmount, sortBy, sortOrder]);
+
   // Category Lookup so debt-repayment toggles update ledger classification immediately
   const categoryLookupMap = useMemo(() => {
     const map = new Map<number, ExpenseCategory>();
@@ -329,6 +466,41 @@ export const TransactionHistoryView: React.FC<Props> = ({
     recordNatureFilter,
     categoryLookupMap
   ]);
+
+  // Live match count inside draft filter sheet before tapping Apply
+  const draftMatchingCount = useMemo(() => {
+    return expenses.filter(e => {
+      if (!e.isActive) return false;
+      const expIsDebt = isDebtRecord(e);
+      if (draftRecordNature === 'daily' && expIsDebt) return false;
+      if (draftRecordNature === 'debt' && !expIsDebt) return false;
+      if (draftCat !== 'all' && e.categoryId !== parseInt(draftCat, 10)) return false;
+      if (draftPaymentMethod !== 'all' && e.paymentMethodId !== parseInt(draftPaymentMethod, 10)) return false;
+      if (draftBank !== 'all' && (e.bankName || '').toLowerCase() !== draftBank.toLowerCase()) return false;
+      if (draftStartDate && e.expenseDate < draftStartDate) return false;
+      if (draftEndDate && e.expenseDate > draftEndDate) return false;
+      if (draftMinAmount > 0 && Number(e.amount) < draftMinAmount) return false;
+      if (search) {
+        const s = search.toLowerCase().trim();
+        let amountMatched = false;
+        if (s.startsWith('>')) {
+          const min = parseFloat(s.slice(1).trim());
+          if (!isNaN(min)) amountMatched = Number(e.amount) >= min;
+        } else if (s.startsWith('<')) {
+          const max = parseFloat(s.slice(1).trim());
+          if (!isNaN(max)) amountMatched = Number(e.amount) <= max;
+        } else if (s.includes('-') && /^\d+\s*-\s*\d+$/.test(s)) {
+          const [min, max] = s.split('-').map(x => parseFloat(x.trim()));
+          if (!isNaN(min) && !isNaN(max)) amountMatched = Number(e.amount) >= min && Number(e.amount) <= max;
+        }
+        const descMatch = (e.description || '').toLowerCase().includes(s);
+        const catMatch = (e.categoryName || '').toLowerCase().includes(s);
+        const bankMatch = (e.bankName || '').toLowerCase().includes(s);
+        if (!descMatch && !catMatch && !bankMatch && !amountMatched) return false;
+      }
+      return true;
+    }).length;
+  }, [expenses, draftRecordNature, draftCat, draftPaymentMethod, draftBank, draftStartDate, draftEndDate, draftMinAmount, search, categoryLookupMap]);
 
   // Split filtered records into Variable Daily Spends vs Loan / Debt Repayments
   const dailyFilteredExpenses = useMemo(
@@ -1255,265 +1427,142 @@ export const TransactionHistoryView: React.FC<Props> = ({
         </div>
       )}
 
-      {/* 4. QUICK ANALYTICS PRESETS & FILTER BAR */}
-      <div
-        className="glass-card p-3 rounded-4"
-        style={{
-          background: 'var(--ios-surface-card, #111827)',
-          border: '1px solid var(--ios-border-hairline, #1F2937)'
-        }}
-      >
-        {/* Preset Chips */}
-        <div className="d-flex align-items-center gap-1.5 overflow-x-auto pb-2 mb-3 scrollbar-none flex-nowrap pe-3">
-          <span className="text-dim fs-8 fw-semibold me-1 d-flex align-items-center gap-1 text-nowrap flex-shrink-0">
-            <ListFilter size={13} /> Quick Filter:
-          </span>
-          <button
-            type="button"
-            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap flex-shrink-0 ${activePreset === 'all' ? 'active' : ''}`}
-            onClick={() => applyPreset('all')}
+      {/* 4. MOBILE-NATIVE SEARCH & FILTER TRIGGER BAR */}
+      <div className="d-flex flex-column gap-2">
+        <div className="d-flex align-items-center gap-2">
+          {/* Search Input */}
+          <div
+            className="ios-input-group d-flex align-items-center gap-2 flex-grow-1"
+            style={{
+              minHeight: '46px',
+              borderRadius: '14px',
+              padding: '0 12px',
+              background: 'var(--ios-surface-card, #111827)',
+              border: '1px solid var(--ios-border-hairline, #1F2937)'
+            }}
           >
-            All Records ({expenses.length})
-          </button>
-          <button
-            type="button"
-            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap flex-shrink-0 ${activePreset === 'today' ? 'active' : ''}`}
-            onClick={() => applyPreset('today')}
-          >
-            Today
-          </button>
-          <button
-            type="button"
-            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap flex-shrink-0 ${activePreset === 'yesterday' ? 'active' : ''}`}
-            onClick={() => applyPreset('yesterday')}
-          >
-            Yesterday
-          </button>
-          <button
-            type="button"
-            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap flex-shrink-0 ${activePreset === 'weekend' ? 'active' : ''}`}
-            onClick={() => applyPreset('weekend')}
-          >
-            Weekend
-          </button>
-          <button
-            type="button"
-            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap flex-shrink-0 ${activePreset === '7days' ? 'active' : ''}`}
-            onClick={() => applyPreset('7days')}
-          >
-            Last 7 Days
-          </button>
-          <button
-            type="button"
-            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap flex-shrink-0 ${activePreset === 'salaryCycle' ? 'active' : ''}`}
-            onClick={() => applyPreset('salaryCycle')}
-          >
-            Salary Cycle
-          </button>
-          <button
-            type="button"
-            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap flex-shrink-0 ${activePreset === 'thisMonth' ? 'active' : ''}`}
-            onClick={() => applyPreset('thisMonth')}
-          >
-            This Month
-          </button>
-          <button
-            type="button"
-            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap flex-shrink-0 ${activePreset === 'highTicket' ? 'active' : ''}`}
-            onClick={() => applyPreset('highTicket')}
-          >
-            💎 High Ticket (≥₹500)
-          </button>
+            <Search size={17} className="text-dim flex-shrink-0" />
+            <input
+              type="text"
+              className="ios-input flex-grow-1 bg-transparent border-0"
+              placeholder="Search notes, bank, >500..."
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              style={{ fontSize: '15px', outline: 'none', boxShadow: 'none', color: 'var(--ios-text-primary, #F8FAFC)' }}
+            />
+            {search && (
+              <button
+                type="button"
+                className="btn btn-sm btn-link text-dim p-0 text-decoration-none border-0 d-flex align-items-center justify-content-center"
+                onClick={() => setSearch('')}
+                title="Clear search"
+                style={{ width: '26px', height: '26px' }}
+              >
+                <X size={15} />
+              </button>
+            )}
+          </div>
 
-          {(search || selectedCat !== 'all' || selectedPaymentMethod !== 'all' || selectedBank !== 'all' || startDate || endDate || minAmount > 0 || recordNatureFilter !== 'all') && (
+          {/* Mobile App Filter Drawer Trigger Button */}
+          <button
+            type="button"
+            onClick={openFilterMenu}
+            className="d-flex align-items-center justify-content-center gap-1.5 px-3 rounded-2xl border cursor-pointer transition active:scale-95 flex-shrink-0"
+            style={{
+              minHeight: '46px',
+              backgroundColor: activeFilterCount > 0 ? 'rgba(16, 185, 129, 0.16)' : 'var(--ios-surface-card, #111827)',
+              borderColor: activeFilterCount > 0 ? 'rgba(16, 185, 129, 0.5)' : 'var(--ios-border-hairline, #1F2937)',
+              color: activeFilterCount > 0 ? '#10B981' : 'var(--ios-text-primary, #F8FAFC)'
+            }}
+          >
+            <SlidersHorizontal size={16} />
+            <span className="fs-8 fw-bold">Filter</span>
+            {activeFilterCount > 0 && (
+              <span
+                className="rounded-pill px-1.5 py-0 fw-bold text-white"
+                style={{ fontSize: '10px', backgroundColor: '#10B981', minWidth: '18px', textAlign: 'center' }}
+              >
+                {activeFilterCount}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {/* Active Filter Summary Chips (Only shown when filters are applied) */}
+        {(activeFilterCount > 0 || search) && (
+          <div className="d-flex align-items-center gap-1.5 overflow-x-auto scrollbar-none flex-nowrap pb-0.5">
+            {recordNatureFilter !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setRecordNatureFilter('all')}
+                className="ios-chip active py-0.5 px-2.5 fs-9 d-inline-flex align-items-center gap-1 text-nowrap flex-shrink-0"
+              >
+                <span>{recordNatureFilter === 'daily' ? '🛒 Daily Spends' : '🏦 Loan & Debt'}</span>
+                <X size={11} />
+              </button>
+            )}
+            {(startDate || endDate) && (
+              <button
+                type="button"
+                onClick={() => { setStartDate(''); setEndDate(''); setActivePreset('all'); }}
+                className="ios-chip active py-0.5 px-2.5 fs-9 d-inline-flex align-items-center gap-1 text-nowrap flex-shrink-0"
+              >
+                <span>📅 {activePreset !== 'all' && activePreset !== 'custom' ? activePreset : `${startDate || '...'} → ${endDate || '...'}`}</span>
+                <X size={11} />
+              </button>
+            )}
+            {selectedCat !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setSelectedCat('all')}
+                className="ios-chip active py-0.5 px-2.5 fs-9 d-inline-flex align-items-center gap-1 text-nowrap flex-shrink-0"
+              >
+                <span>
+                  {categories.find(c => c.id === parseInt(selectedCat, 10))?.icon}{' '}
+                  {categories.find(c => c.id === parseInt(selectedCat, 10))?.name || 'Category'}
+                </span>
+                <X size={11} />
+              </button>
+            )}
+            {selectedPaymentMethod !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setSelectedPaymentMethod('all')}
+                className="ios-chip active py-0.5 px-2.5 fs-9 d-inline-flex align-items-center gap-1 text-nowrap flex-shrink-0"
+              >
+                <span>💳 {paymentMethods.find(p => p.id === parseInt(selectedPaymentMethod, 10))?.name || 'Mode'}</span>
+                <X size={11} />
+              </button>
+            )}
+            {selectedBank !== 'all' && (
+              <button
+                type="button"
+                onClick={() => setSelectedBank('all')}
+                className="ios-chip active py-0.5 px-2.5 fs-9 d-inline-flex align-items-center gap-1 text-nowrap flex-shrink-0"
+              >
+                <span>🏛️ {selectedBank}</span>
+                <X size={11} />
+              </button>
+            )}
+            {minAmount > 0 && (
+              <button
+                type="button"
+                onClick={() => { setMinAmount(0); setActivePreset('all'); }}
+                className="ios-chip active py-0.5 px-2.5 fs-9 d-inline-flex align-items-center gap-1 text-nowrap flex-shrink-0"
+              >
+                <span>💎 ≥ ₹{minAmount}</span>
+                <X size={11} />
+              </button>
+            )}
             <button
               type="button"
-              className="btn btn-sm btn-link text-dim text-hover-danger p-0 ms-auto fs-8 text-nowrap d-flex align-items-center gap-1 flex-shrink-0"
               onClick={resetFilters}
+              className="btn btn-sm btn-link text-danger p-0 ms-1 fs-9 fw-bold text-decoration-none text-nowrap flex-shrink-0 d-inline-flex align-items-center gap-1"
             >
-              <RotateCcw size={12} /> Reset Filters
+              <RotateCcw size={11} /> Clear All
             </button>
-          )}
-        </div>
-
-        {/* Daily Spend vs Loan & Debt Repayment Split Pills */}
-        <div className="d-flex align-items-center gap-1.5 pb-2 mb-3 overflow-x-auto scrollbar-none flex-nowrap">
-          <span className="text-dim fs-9 fw-bold text-uppercase me-1 flex-shrink-0">Type:</span>
-          <button
-            type="button"
-            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap flex-shrink-0 ${recordNatureFilter === 'all' ? 'active' : ''}`}
-            onClick={() => setRecordNatureFilter('all')}
-          >
-            All Outflows
-          </button>
-          <button
-            type="button"
-            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap flex-shrink-0 ${recordNatureFilter === 'daily' ? 'active' : ''}`}
-            onClick={() => setRecordNatureFilter('daily')}
-          >
-            🛒 Daily Spends ({expenses.filter(e => e.isActive && !isDebtRecord(e)).length})
-          </button>
-          <button
-            type="button"
-            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap flex-shrink-0 ${recordNatureFilter === 'debt' ? 'active' : ''}`}
-            style={
-              recordNatureFilter === 'debt'
-                ? { backgroundColor: 'rgba(139, 92, 246, 0.25)', borderColor: '#8B5CF6', color: '#DDD6FE' }
-                : undefined
-            }
-            onClick={() => setRecordNatureFilter('debt')}
-          >
-            🏦 Loan &amp; Debt ({expenses.filter(e => e.isActive && isDebtRecord(e)).length})
-          </button>
-        </div>
-
-        {/* Detailed Filter Inputs (PhonePe & iOS Standard 44px Touch Targets) */}
-        <div className="row g-2">
-          {/* 1. Search Box with Integrated Icon & Clear Trigger */}
-          <div className="col-12 col-md-6">
-            <div className="ios-input-group d-flex align-items-center gap-2 w-100" style={{ minHeight: '48px', borderRadius: '12px' }}>
-              <Search size={18} className="text-dim flex-shrink-0" />
-              <input
-                type="text"
-                className="ios-input flex-grow-1"
-                placeholder="Search notes, category, bank..."
-                value={search}
-                onChange={e => setSearch(e.target.value)}
-                style={{ fontSize: '16px' }}
-              />
-              {search && (
-                <button
-                  type="button"
-                  className="btn btn-sm btn-link text-dim p-0 text-decoration-none border-0 d-flex align-items-center justify-content-center"
-                  onClick={() => setSearch('')}
-                  title="Clear search query"
-                  style={{ width: '28px', height: '28px' }}
-                >
-                  <X size={16} />
-                </button>
-              )}
-            </div>
           </div>
-
-          {/* 2. Unified Date Range Picker Field */}
-          <div className="col-12 col-md-6">
-            <div className="datepicker-range-group d-flex align-items-center gap-2 px-3 py-1 w-100" style={{ minHeight: '48px', borderRadius: '12px' }}>
-              <Calendar size={18} className="text-dim flex-shrink-0" />
-              <div className="d-flex align-items-center flex-grow-1 gap-1">
-                <input
-                  type="date"
-                  className="ios-input text-center"
-                  style={{
-                    padding: '4px 2px',
-                    fontSize: '14px',
-                    fontWeight: 600,
-                    colorScheme: themeMode === 'light' ? 'light' : 'dark',
-                  }}
-                  value={startDate}
-                  onChange={e => {
-                    setStartDate(e.target.value);
-                    setActivePreset('custom');
-                  }}
-                  title="Start Date"
-                  aria-label="Start Date"
-                />
-                <span className="text-dim fs-9 fw-bold px-1 flex-shrink-0">to</span>
-                <input
-                  type="date"
-                  className="ios-input text-center"
-                  style={{
-                    padding: '4px 2px',
-                    fontSize: '14px',
-                    fontWeight: 600,
-                    colorScheme: themeMode === 'light' ? 'light' : 'dark',
-                  }}
-                  value={endDate}
-                  onChange={e => {
-                    setEndDate(e.target.value);
-                    setActivePreset('custom');
-                  }}
-                  title="End Date"
-                  aria-label="End Date"
-                />
-              </div>
-              {(startDate || endDate) && (
-                <button
-                  type="button"
-                  className="btn btn-sm btn-link text-dim p-0 text-decoration-none border-0 d-flex align-items-center justify-content-center"
-                  onClick={() => {
-                    setStartDate('');
-                    setEndDate('');
-                    setActivePreset('all');
-                  }}
-                  title="Clear date filter"
-                  style={{ width: '28px', height: '28px' }}
-                >
-                  <X size={16} />
-                </button>
-              )}
-            </div>
-          </div>
-
-          {/* 3. Category Dropdown */}
-          <div className="col-4">
-            <select
-              className="form-select form-select-sm form-control-custom w-100"
-              style={{ minHeight: '48px', fontSize: '14px', borderRadius: '12px' }}
-              value={selectedCat}
-              onChange={e => {
-                setSelectedCat(e.target.value);
-                setActivePreset('custom');
-              }}
-            >
-              <option value="all">All Categories</option>
-              {categories.map(c => (
-                <option key={c.id} value={c.id}>
-                  {c.icon} {c.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* 4. Payment Method Dropdown */}
-          <div className="col-4">
-            <select
-              className="form-select form-select-sm form-control-custom w-100"
-              style={{ minHeight: '48px', fontSize: '14px', borderRadius: '12px' }}
-              value={selectedPaymentMethod}
-              onChange={e => {
-                setSelectedPaymentMethod(e.target.value);
-                setActivePreset('custom');
-              }}
-            >
-              <option value="all">All Modes</option>
-              {paymentMethods.map(p => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          {/* 5. Bank Account Filter */}
-          <div className="col-4">
-            <select
-              className="form-select form-select-sm form-control-custom w-100"
-              style={{ minHeight: '48px', fontSize: '14px', borderRadius: '12px' }}
-              value={selectedBank}
-              onChange={e => {
-                setSelectedBank(e.target.value);
-                setActivePreset('custom');
-              }}
-            >
-              <option value="all">All Accounts</option>
-              {bankAccounts.map(b => (
-                <option key={b.id} value={b.bankName}>
-                  {b.bankName}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
+        )}
       </div>
 
       {/* 4. VISUAL CHARTING SUITE (Rendered in Hybrid and Charts Focus modes) */}
@@ -2671,6 +2720,250 @@ export const TransactionHistoryView: React.FC<Props> = ({
                   <span>{cat.name}</span>
                 </button>
               ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Native Mobile Bottom-Sheet Filter Menu */}
+      {isFilterMenuOpen && (
+        <div className="ios-modal-backdrop" style={{ zIndex: 1070 }} onClick={() => setIsFilterMenuOpen(false)}>
+          <div
+            className="ios-modal-sheet d-flex flex-column animate-slideUpSpring"
+            style={{
+              maxWidth: '520px',
+              maxHeight: 'min(90vh, 720px)',
+              height: 'auto',
+              borderColor: 'var(--ios-border-highlight, rgba(255, 255, 255, 0.1))',
+              padding: '12px 16px max(18px, env(safe-area-inset-bottom, 18px))'
+            }}
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="ios-grab-handle flex-shrink-0" />
+
+            {/* Sheet Header */}
+            <div className="d-flex justify-content-between align-items-center pb-2.5 mb-3 border-bottom border-white border-opacity-10 flex-shrink-0">
+              <div className="d-flex align-items-center gap-2.5">
+                <div
+                  className="d-flex align-items-center justify-content-center rounded-3 text-white"
+                  style={{ width: '36px', height: '36px', background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)' }}
+                >
+                  <SlidersHorizontal size={18} />
+                </div>
+                <div>
+                  <h6 className="fw-bold text-white mb-0" style={{ fontSize: '16px' }}>Filter &amp; Sort</h6>
+                  <span className="text-dim fs-9">Select options and tap Apply</span>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="d-flex align-items-center justify-content-center rounded-full border-0 text-dim cursor-pointer"
+                style={{ width: '36px', height: '36px', backgroundColor: 'rgba(255,255,255,0.08)' }}
+                onClick={() => setIsFilterMenuOpen(false)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {/* Scrollable Filter Controls */}
+            <div className="overflow-y-auto flex-grow-1 pe-1 d-flex flex-column gap-3.5" style={{ minHeight: 0, paddingBottom: '12px' }}>
+              {/* 1. Transaction Type */}
+              <div>
+                <div className="text-dim fs-9 fw-bold text-uppercase mb-2">Transaction Type</div>
+                <div className="d-flex flex-wrap gap-2">
+                  {[
+                    { id: 'all', label: 'All Outflows' },
+                    { id: 'daily', label: `🛒 Daily Spends (${expenses.filter(e => e.isActive && !isDebtRecord(e)).length})` },
+                    { id: 'debt', label: `🏦 Loan & Debt (${expenses.filter(e => e.isActive && isDebtRecord(e)).length})` }
+                  ].map(item => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setDraftRecordNature(item.id as any)}
+                      className={`ios-chip py-1.5 px-3 fs-8 fw-semibold ${draftRecordNature === item.id ? 'active' : ''}`}
+                      style={
+                        draftRecordNature === item.id && item.id === 'debt'
+                          ? { backgroundColor: 'rgba(139, 92, 246, 0.25)', borderColor: '#8B5CF6', color: '#DDD6FE' }
+                          : undefined
+                      }
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* 2. Time Period Presets */}
+              <div>
+                <div className="text-dim fs-9 fw-bold text-uppercase mb-2">Time Period &amp; Quick Presets</div>
+                <div className="d-flex flex-wrap gap-2 mb-2.5">
+                  {[
+                    { id: 'all', label: 'All Time' },
+                    { id: 'today', label: 'Today' },
+                    { id: 'yesterday', label: 'Yesterday' },
+                    { id: 'weekend', label: 'Weekend' },
+                    { id: '7days', label: 'Last 7 Days' },
+                    { id: 'salaryCycle', label: 'Salary Cycle' },
+                    { id: 'thisMonth', label: 'This Month' },
+                    { id: 'highTicket', label: '💎 ≥ ₹500' }
+                  ].map(p => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => applyDraftPreset(p.id as any)}
+                      className={`ios-chip py-1.5 px-3 fs-8 ${draftPreset === p.id ? 'active' : ''}`}
+                    >
+                      {p.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Custom Date Range */}
+                <div className="datepicker-range-group d-flex align-items-center gap-2 px-3 py-1.5 rounded-2xl" style={{ minHeight: '44px' }}>
+                  <Calendar size={16} className="text-dim flex-shrink-0" />
+                  <input
+                    type="date"
+                    className="ios-input text-center flex-grow-1"
+                    style={{ fontSize: '13px', fontWeight: 600, colorScheme: themeMode === 'light' ? 'light' : 'dark' }}
+                    value={draftStartDate}
+                    onChange={e => { setDraftStartDate(e.target.value); setDraftPreset('custom'); }}
+                    aria-label="Start Date"
+                  />
+                  <span className="text-dim fs-9 fw-bold">to</span>
+                  <input
+                    type="date"
+                    className="ios-input text-center flex-grow-1"
+                    style={{ fontSize: '13px', fontWeight: 600, colorScheme: themeMode === 'light' ? 'light' : 'dark' }}
+                    value={draftEndDate}
+                    onChange={e => { setDraftEndDate(e.target.value); setDraftPreset('custom'); }}
+                    aria-label="End Date"
+                  />
+                </div>
+              </div>
+
+              {/* 3. Category Pills */}
+              <div>
+                <div className="text-dim fs-9 fw-bold text-uppercase mb-2">Category</div>
+                <div className="d-flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setDraftCat('all')}
+                    className={`ios-chip py-1 px-2.5 fs-8 ${draftCat === 'all' ? 'active' : ''}`}
+                  >
+                    All Categories
+                  </button>
+                  {categories.map(c => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setDraftCat(String(c.id))}
+                      className={`ios-chip py-1 px-2.5 fs-8 ${draftCat === String(c.id) ? 'active' : ''}`}
+                    >
+                      {c.icon} {c.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* 4. Payment Mode */}
+              <div>
+                <div className="text-dim fs-9 fw-bold text-uppercase mb-2">Payment Mode</div>
+                <div className="d-flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setDraftPaymentMethod('all')}
+                    className={`ios-chip py-1 px-2.5 fs-8 ${draftPaymentMethod === 'all' ? 'active' : ''}`}
+                  >
+                    All Modes
+                  </button>
+                  {paymentMethods.map(p => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => setDraftPaymentMethod(String(p.id))}
+                      className={`ios-chip py-1 px-2.5 fs-8 ${draftPaymentMethod === String(p.id) ? 'active' : ''}`}
+                    >
+                      {p.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* 5. Bank Account */}
+              <div>
+                <div className="text-dim fs-9 fw-bold text-uppercase mb-2">Bank / Wallet Account</div>
+                <div className="d-flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setDraftBank('all')}
+                    className={`ios-chip py-1 px-2.5 fs-8 ${draftBank === 'all' ? 'active' : ''}`}
+                  >
+                    All Accounts
+                  </button>
+                  {bankAccounts.map(b => (
+                    <button
+                      key={b.id}
+                      type="button"
+                      onClick={() => setDraftBank(b.bankName)}
+                      className={`ios-chip py-1 px-2.5 fs-8 ${draftBank.toLowerCase() === b.bankName.toLowerCase() ? 'active' : ''}`}
+                    >
+                      🏛️ {b.bankName}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* 6. Sort Order */}
+              <div>
+                <div className="text-dim fs-9 fw-bold text-uppercase mb-2">Sort Order</div>
+                <div className="d-flex flex-wrap gap-1.5">
+                  {[
+                    { by: 'date', order: 'desc', label: 'Newest First' },
+                    { by: 'date', order: 'asc', label: 'Oldest First' },
+                    { by: 'amount', order: 'desc', label: 'Highest Amount' },
+                    { by: 'amount', order: 'asc', label: 'Lowest Amount' }
+                  ].map(s => {
+                    const isSelected = draftSortBy === s.by && draftSortOrder === s.order;
+                    return (
+                      <button
+                        key={s.label}
+                        type="button"
+                        onClick={() => { setDraftSortBy(s.by as any); setDraftSortOrder(s.order as any); }}
+                        className={`ios-chip py-1 px-2.5 fs-8 ${isSelected ? 'active' : ''}`}
+                      >
+                        {s.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Sticky Bottom Footer: Clear & Apply Buttons */}
+            <div className="d-flex align-items-center gap-2.5 pt-3 mt-2 border-top border-white border-opacity-10 flex-shrink-0">
+              <button
+                type="button"
+                onClick={handleClearDraftFilters}
+                className="btn btn-outline-secondary fw-bold rounded-2xl d-flex align-items-center justify-content-center gap-1.5"
+                style={{ height: '48px', flex: '0 0 36%', fontSize: '14px' }}
+              >
+                <RotateCcw size={15} />
+                <span>Clear</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleApplyFilterMenu}
+                className="btn btn-success fw-bold text-white border-0 rounded-2xl d-flex align-items-center justify-content-center gap-1.5 shadow-lg flex-grow-1"
+                style={{
+                  height: '48px',
+                  fontSize: '15px',
+                  background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)',
+                  boxShadow: '0 4px 16px rgba(16, 185, 129, 0.35)'
+                }}
+              >
+                <Check size={17} />
+                <span>Apply ({draftMatchingCount})</span>
+              </button>
             </div>
           </div>
         </div>
