@@ -36,6 +36,7 @@ import {
 import { api } from '../../services/api';
 import confetti from 'canvas-confetti';
 import { haptics } from '../../utils/haptics';
+import { useSheetDismiss } from '../../hooks/useSheetDismiss';
 import {
   predictCategory,
   parseBulkExpenseText,
@@ -112,6 +113,8 @@ export const QuickExpenseModal: React.FC<Props> = ({
   const recognitionRef = useRef<any>(null);
 
   const amountInputRef = useRef<HTMLInputElement>(null);
+  const descInputRef = useRef<HTMLInputElement>(null);
+  const { dragY, isDragging, handleTouchProps } = useSheetDismiss(isOpen, onClose);
 
   // Active categories only
   const activeCategories = categories.filter(c => c.isActive !== false);
@@ -593,21 +596,20 @@ export const QuickExpenseModal: React.FC<Props> = ({
   return (
     <div className="ios-modal-backdrop" onClick={onClose}>
       <div
-        className="ios-modal-sheet d-flex flex-column animate-slideUpSpring"
+        className="ios-modal-sheet d-flex flex-column"
         onClick={e => e.stopPropagation()}
         style={{
-          maxWidth: '460px',
-          maxHeight: 'min(94vh, 700px)',
           height: 'auto',
-          display: 'flex',
-          flexDirection: 'column',
-          padding: '12px 14px max(16px, env(safe-area-inset-bottom, 16px))'
+          transform: dragY > 0 ? `translateY(${dragY}px)` : undefined,
+          transition: isDragging ? 'none' : undefined
         }}
       >
-        <div className="ios-grab-handle flex-shrink-0" />
+        {/* Drag Handle + Header (Swipe down to close) */}
+        <div {...handleTouchProps} className="flex-shrink-0">
+          <div className="ios-grab-handle" />
 
-        {/* Modal Header */}
-        <div className="d-flex justify-content-between align-items-center mb-2 flex-shrink-0">
+          {/* Modal Header */}
+          <div className="d-flex justify-content-between align-items-center mb-2">
           <div className="d-flex align-items-center gap-2">
             <div
               className="d-flex align-items-center justify-content-center text-white fw-bold rounded-3 shadow-sm"
@@ -646,6 +648,7 @@ export const QuickExpenseModal: React.FC<Props> = ({
           >
             <X size={20} />
           </button>
+          </div>
         </div>
 
         {/* Segmented Mode Tabs: Single Expense vs Bulk Paste */}
@@ -1070,6 +1073,7 @@ export const QuickExpenseModal: React.FC<Props> = ({
                     ref={amountInputRef}
                     type="text"
                     inputMode="decimal"
+                    enterKeyHint="next"
                     pattern="[0-9]*\.?[0-9]*"
                     autoComplete="off"
                     className="mono-font fw-bold bg-transparent border-0 p-0 text-start"
@@ -1090,6 +1094,12 @@ export const QuickExpenseModal: React.FC<Props> = ({
                       const val = e.target.value;
                       if (val === '' || /^\d*\.?\d*$/.test(val)) {
                         setAmount(val);
+                      }
+                    }}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        descInputRef.current?.focus();
                       }
                     }}
                     required
@@ -1142,11 +1152,20 @@ export const QuickExpenseModal: React.FC<Props> = ({
                 </div>
                 <div className="d-flex align-items-center gap-1.5">
                   <input
+                    ref={descInputRef}
                     type="text"
-                    className="form-control form-control-sm form-control-custom fs-8 py-1 flex-grow-1"
+                    enterKeyHint="done"
+                    className="form-control form-control-sm form-control-custom fs-8 py-1.5 flex-grow-1"
+                    style={{ fontSize: '16px', minHeight: '42px' }}
                     placeholder="Description (e.g. Swiggy, tea, petrol, curd)"
                     value={description}
                     onChange={e => handleDescriptionChange(e.target.value)}
+                    onKeyDown={e => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        descInputRef.current?.blur();
+                      }
+                    }}
                   />
                   <button
                     type="button"
@@ -1220,12 +1239,26 @@ export const QuickExpenseModal: React.FC<Props> = ({
                       <Search size={14} className="text-emerald flex-shrink-0" />
                       <input
                         ref={catSearchInputRef}
-                        type="text"
+                        type="search"
+                        inputMode="search"
+                        enterKeyHint="search"
                         className="border-0 bg-transparent fs-8 w-100"
-                        style={{ outline: 'none', boxShadow: 'none', color: 'var(--ios-text-primary, #F8FAFC)' }}
+                        style={{ outline: 'none', boxShadow: 'none', fontSize: '16px', color: 'var(--ios-text-primary, #F8FAFC)' }}
                         placeholder="Type to filter categories (e.g. food, tea, fuel)..."
                         value={catSearch}
                         onChange={e => setCatSearch(e.target.value)}
+                        onKeyDown={e => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            if (filteredCategories.length > 0) {
+                              setSelectedCategoryId(filteredCategories[0].id);
+                              setIsCatDropdownOpen(false);
+                              setCatSearch('');
+                              setAutoDetectedCat(null);
+                            }
+                            catSearchInputRef.current?.blur();
+                          }
+                        }}
                         autoFocus
                       />
                       {catSearch && (

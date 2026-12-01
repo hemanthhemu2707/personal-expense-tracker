@@ -58,6 +58,7 @@ import {
 } from 'lucide-react';
 import { SemanticTheme } from '../../theme/tokens';
 import { exportToCSV, exportToExcel, exportToPDF } from '../../services/exportService';
+import { useSheetDismiss } from '../../hooks/useSheetDismiss';
 
 ChartJS.register(
   CategoryScale,
@@ -156,6 +157,9 @@ export const TransactionHistoryView: React.FC<Props> = ({
 
   // Mobile Filter Bottom Sheet Drawer & Draft Filter States
   const [isFilterMenuOpen, setIsFilterMenuOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const filterSheetDismiss = useSheetDismiss(isFilterMenuOpen, () => setIsFilterMenuOpen(false));
+  const quickCatSheetDismiss = useSheetDismiss(Boolean(quickCategoryExpense), () => setQuickCategoryExpense(null));
   const [draftCat, setDraftCat] = useState<string>('all');
   const [draftPaymentMethod, setDraftPaymentMethod] = useState<string>('all');
   const [draftBank, setDraftBank] = useState<string>('all');
@@ -1443,12 +1447,21 @@ export const TransactionHistoryView: React.FC<Props> = ({
           >
             <Search size={17} className="text-dim flex-shrink-0" />
             <input
-              type="text"
+              ref={searchInputRef}
+              type="search"
+              inputMode="search"
+              enterKeyHint="search"
               className="ios-input flex-grow-1 bg-transparent border-0"
               placeholder="Search notes, bank, >500..."
               value={search}
               onChange={e => setSearch(e.target.value)}
-              style={{ fontSize: '15px', outline: 'none', boxShadow: 'none', color: 'var(--ios-text-primary, #F8FAFC)' }}
+              onKeyDown={e => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  searchInputRef.current?.blur();
+                }
+              }}
+              style={{ fontSize: '16px', outline: 'none', boxShadow: 'none', color: 'var(--ios-text-primary, #F8FAFC)' }}
             />
             {search && (
               <button
@@ -2657,27 +2670,25 @@ export const TransactionHistoryView: React.FC<Props> = ({
         </div>
       )}
 
-      {/* 1-Tap Inline Category Switch Modal */}
+      {/* 1-Tap Inline Category Switch Bottom Sheet */}
       {quickCategoryExpense && (
         <div
-          className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center p-3"
-          style={{
-            backgroundColor: 'rgba(0, 0, 0, 0.75)',
-            backdropFilter: 'blur(8px)',
-            zIndex: 1060
-          }}
+          className="ios-modal-backdrop"
+          style={{ zIndex: 1060 }}
           onClick={() => setQuickCategoryExpense(null)}
         >
           <div
-            className="glass-card p-3 rounded-4 w-100"
+            className="ios-modal-sheet d-flex flex-column"
             style={{
-              maxWidth: '380px',
-              backgroundColor: '#0f172a',
-              border: '1px solid rgba(255, 255, 255, 0.15)'
+              height: 'auto',
+              transform: quickCatSheetDismiss.dragY > 0 ? `translateY(${quickCatSheetDismiss.dragY}px)` : undefined,
+              transition: quickCatSheetDismiss.isDragging ? 'none' : undefined
             }}
             onClick={e => e.stopPropagation()}
           >
-            <div className="d-flex align-items-center justify-content-between mb-2 pb-2 border-bottom border-white border-opacity-10">
+            <div {...quickCatSheetDismiss.handleTouchProps} className="flex-shrink-0">
+              <div className="ios-grab-handle" />
+              <div className="d-flex align-items-center justify-content-between mb-2 pb-2 border-bottom border-white border-opacity-10">
               <div>
                 <h6 className="text-white fw-bold mb-0 fs-8">1-Tap Category Switch</h6>
                 <span className="text-dim fs-9">
@@ -2686,11 +2697,13 @@ export const TransactionHistoryView: React.FC<Props> = ({
               </div>
               <button
                 type="button"
-                className="btn btn-sm btn-link text-dim p-0 border-0"
+                className="d-flex align-items-center justify-content-center rounded-full border-0 text-dim cursor-pointer"
+                style={{ width: '36px', height: '36px', backgroundColor: 'rgba(255,255,255,0.08)' }}
                 onClick={() => setQuickCategoryExpense(null)}
               >
                 <X size={18} />
               </button>
+              </div>
             </div>
 
             <div className="d-flex flex-wrap gap-1.5 overflow-y-auto no-scrollbar py-1" style={{ maxHeight: '240px' }}>
@@ -2729,20 +2742,20 @@ export const TransactionHistoryView: React.FC<Props> = ({
       {isFilterMenuOpen && (
         <div className="ios-modal-backdrop" style={{ zIndex: 1070 }} onClick={() => setIsFilterMenuOpen(false)}>
           <div
-            className="ios-modal-sheet d-flex flex-column animate-slideUpSpring"
+            className="ios-modal-sheet d-flex flex-column"
             style={{
-              maxWidth: '520px',
-              maxHeight: 'min(90vh, 720px)',
               height: 'auto',
               borderColor: 'var(--ios-border-highlight, rgba(255, 255, 255, 0.1))',
-              padding: '12px 16px max(18px, env(safe-area-inset-bottom, 18px))'
+              transform: filterSheetDismiss.dragY > 0 ? `translateY(${filterSheetDismiss.dragY}px)` : undefined,
+              transition: filterSheetDismiss.isDragging ? 'none' : undefined
             }}
             onClick={e => e.stopPropagation()}
           >
-            <div className="ios-grab-handle flex-shrink-0" />
+            {/* Swipe-down Handle + Header */}
+            <div {...filterSheetDismiss.handleTouchProps} className="flex-shrink-0">
+              <div className="ios-grab-handle" />
 
-            {/* Sheet Header */}
-            <div className="d-flex justify-content-between align-items-center pb-2.5 mb-3 border-bottom border-white border-opacity-10 flex-shrink-0">
+              <div className="d-flex justify-content-between align-items-center pb-2.5 mb-3 border-bottom border-white border-opacity-10">
               <div className="d-flex align-items-center gap-2.5">
                 <div
                   className="d-flex align-items-center justify-content-center rounded-3 text-white"
@@ -2758,11 +2771,13 @@ export const TransactionHistoryView: React.FC<Props> = ({
               <button
                 type="button"
                 className="d-flex align-items-center justify-content-center rounded-full border-0 text-dim cursor-pointer"
-                style={{ width: '36px', height: '36px', backgroundColor: 'rgba(255,255,255,0.08)' }}
+                style={{ width: '40px', height: '40px', backgroundColor: 'rgba(255,255,255,0.08)' }}
                 onClick={() => setIsFilterMenuOpen(false)}
+                aria-label="Close Filter Menu"
               >
                 <X size={18} />
               </button>
+              </div>
             </div>
 
             {/* Scrollable Filter Controls */}

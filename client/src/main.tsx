@@ -3,9 +3,11 @@ import ReactDOM from 'react-dom/client';
 import { App } from './App';
 import './index.css';
 import { applyTheme, getSavedTheme } from './services/theme';
+import { initMobileViewportBridge } from './utils/mobileViewport';
 
-// Initialize persisted user theme
+// Initialize persisted user theme & native mobile keyboard/viewport bridge
 applyTheme(getSavedTheme());
+initMobileViewportBridge();
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
