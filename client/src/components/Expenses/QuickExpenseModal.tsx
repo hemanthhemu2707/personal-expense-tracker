@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Expense,
   ExpenseCategory,
@@ -114,6 +115,7 @@ export const QuickExpenseModal: React.FC<Props> = ({
 
   const amountInputRef = useRef<HTMLInputElement>(null);
   const descInputRef = useRef<HTMLInputElement>(null);
+  const [focusedField, setFocusedField] = useState<'amount' | 'desc' | null>(null);
   const { dragY, isDragging, handleTouchProps } = useSheetDismiss(isOpen, onClose);
 
   // Active categories only
@@ -593,13 +595,14 @@ export const QuickExpenseModal: React.FC<Props> = ({
     haptics.light();
   };
 
-  return (
-    <div className="ios-modal-backdrop" onClick={onClose}>
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
+    <div className="ios-modal-backdrop" style={{ zIndex: 9999 }} onClick={onClose}>
       <div
         className="ios-modal-sheet d-flex flex-column"
         onClick={e => e.stopPropagation()}
         style={{
-          height: 'auto',
           transform: dragY > 0 ? `translateY(${dragY}px)` : undefined,
           transition: isDragging ? 'none' : undefined
         }}
@@ -993,18 +996,28 @@ export const QuickExpenseModal: React.FC<Props> = ({
           /* SINGLE EXPENSE FORM */
           <form onSubmit={handleSubmit} className="d-flex flex-column flex-grow-1 overflow-hidden" style={{ minHeight: 0 }}>
             <div className="overflow-y-auto pe-1 flex-grow-1 no-scrollbar" style={{ minHeight: 0 }}>
-              {/* 1. Date Bar at Top (Mobile First) */}
+              {/* 1. Date Bar at Top (Mobile First - Crisp iOS Date Display) */}
               <div className="glass-card p-2 mb-2 d-flex align-items-center justify-content-between gap-2">
-                <div className="d-flex align-items-center gap-1.5 flex-grow-1">
-                  <Calendar size={14} className="text-emerald flex-shrink-0" />
+                <div className="position-relative d-flex align-items-center gap-2 flex-grow-1 px-1 py-1 rounded-2" style={{ minWidth: 0 }}>
+                  <Calendar size={15} className="text-emerald flex-shrink-0" />
+                  <span className="mono-font fs-8 fw-semibold text-truncate" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>
+                    {formatDateIndian(expenseDate)}
+                  </span>
                   <input
                     type="date"
-                    className="form-control form-control-sm form-control-custom mono-font fs-8 py-0.5 border-0 bg-transparent"
-                    style={{ minWidth: '125px', outline: 'none', boxShadow: 'none', color: 'var(--ios-text-primary, #F8FAFC)' }}
                     value={expenseDate}
                     onChange={e => setExpenseDate(e.target.value)}
                     max={new Date().toISOString().split('T')[0]}
+                    aria-label="Expense Date"
                     required
+                    style={{
+                      position: 'absolute',
+                      inset: 0,
+                      width: '100%',
+                      height: '100%',
+                      opacity: 0,
+                      cursor: 'pointer'
+                    }}
                   />
                 </div>
                 <div className="d-flex gap-1 flex-shrink-0">
@@ -1051,15 +1064,31 @@ export const QuickExpenseModal: React.FC<Props> = ({
               <div className="glass-card p-2 mb-2 text-center position-relative">
                 <div className="d-flex justify-content-between align-items-center mb-0.5">
                   <span className="text-dim fs-8 fw-bold text-uppercase">Amount (₹)</span>
-                  {amount && (
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-link text-dim p-0 text-decoration-none fs-8 fw-semibold"
-                      onClick={() => { setAmount(''); haptics.light(); }}
-                    >
-                      Clear
-                    </button>
-                  )}
+                  <div className="d-flex align-items-center gap-2">
+                    {amount && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-link text-dim p-0 text-decoration-none fs-8 fw-semibold"
+                        onClick={() => { setAmount(''); haptics.light(); }}
+                      >
+                        Clear
+                      </button>
+                    )}
+                    {focusedField === 'amount' && (
+                      <button
+                        type="button"
+                        className="px-2 py-0.5 rounded-pill border-0 fs-9 fw-bold text-white"
+                        style={{ backgroundColor: '#10B981' }}
+                        onMouseDown={e => e.preventDefault()}
+                        onClick={() => {
+                          descInputRef.current?.focus();
+                          haptics.light();
+                        }}
+                      >
+                        Next →
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <div className="d-flex align-items-center justify-content-center py-0.5">
@@ -1090,6 +1119,8 @@ export const QuickExpenseModal: React.FC<Props> = ({
                     }}
                     placeholder="0"
                     value={amount}
+                    onFocus={() => setFocusedField('amount')}
+                    onBlur={() => setFocusedField(prev => (prev === 'amount' ? null : prev))}
                     onChange={e => {
                       const val = e.target.value;
                       if (val === '' || /^\d*\.?\d*$/.test(val)) {
@@ -1159,6 +1190,8 @@ export const QuickExpenseModal: React.FC<Props> = ({
                     style={{ fontSize: '16px', minHeight: '42px' }}
                     placeholder="Description (e.g. Swiggy, tea, petrol, curd)"
                     value={description}
+                    onFocus={() => setFocusedField('desc')}
+                    onBlur={() => setFocusedField(prev => (prev === 'desc' ? null : prev))}
                     onChange={e => handleDescriptionChange(e.target.value)}
                     onKeyDown={e => {
                       if (e.key === 'Enter') {
@@ -1167,6 +1200,20 @@ export const QuickExpenseModal: React.FC<Props> = ({
                       }
                     }}
                   />
+                  {focusedField === 'desc' && (
+                    <button
+                      type="button"
+                      className="btn btn-sm rounded-3 py-1 px-2.5 fw-bold text-white border-0 flex-shrink-0"
+                      style={{ minHeight: '38px', backgroundColor: '#10B981', fontSize: '12px' }}
+                      onMouseDown={e => e.preventDefault()}
+                      onClick={() => {
+                        descInputRef.current?.blur();
+                        haptics.light();
+                      }}
+                    >
+                      Done ✓
+                    </button>
+                  )}
                   <button
                     type="button"
                     className={`btn btn-sm rounded-3 py-1 px-2 d-flex align-items-center gap-1 ${
@@ -1559,6 +1606,7 @@ export const QuickExpenseModal: React.FC<Props> = ({
           </form>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

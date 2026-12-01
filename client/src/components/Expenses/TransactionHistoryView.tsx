@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { api } from '../../services/api';
 import {
   Expense,
@@ -2670,17 +2671,16 @@ export const TransactionHistoryView: React.FC<Props> = ({
         </div>
       )}
 
-      {/* 1-Tap Inline Category Switch Bottom Sheet */}
-      {quickCategoryExpense && (
+      {/* 1-Tap Inline Category Switch Bottom Sheet (Rendered via Portal above Header & Dock) */}
+      {quickCategoryExpense && typeof document !== 'undefined' && createPortal(
         <div
           className="ios-modal-backdrop"
-          style={{ zIndex: 1060 }}
+          style={{ zIndex: 9999 }}
           onClick={() => setQuickCategoryExpense(null)}
         >
           <div
             className="ios-modal-sheet d-flex flex-column"
             style={{
-              height: 'auto',
               transform: quickCatSheetDismiss.dragY > 0 ? `translateY(${quickCatSheetDismiss.dragY}px)` : undefined,
               transition: quickCatSheetDismiss.isDragging ? 'none' : undefined
             }}
@@ -2689,24 +2689,25 @@ export const TransactionHistoryView: React.FC<Props> = ({
             <div {...quickCatSheetDismiss.handleTouchProps} className="flex-shrink-0">
               <div className="ios-grab-handle" />
               <div className="d-flex align-items-center justify-content-between mb-2 pb-2 border-bottom border-white border-opacity-10">
-              <div>
-                <h6 className="text-white fw-bold mb-0 fs-8">1-Tap Category Switch</h6>
-                <span className="text-dim fs-9">
-                  {quickCategoryExpense.description || 'Expense'} • ₹{quickCategoryExpense.amount}
-                </span>
-              </div>
-              <button
-                type="button"
-                className="d-flex align-items-center justify-content-center rounded-full border-0 text-dim cursor-pointer"
-                style={{ width: '36px', height: '36px', backgroundColor: 'rgba(255,255,255,0.08)' }}
-                onClick={() => setQuickCategoryExpense(null)}
-              >
-                <X size={18} />
-              </button>
+                <div>
+                  <h6 className="text-white fw-bold mb-0 fs-8">1-Tap Category Switch</h6>
+                  <span className="text-dim fs-9">
+                    {quickCategoryExpense.description || 'Expense'} • ₹{quickCategoryExpense.amount}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="d-flex align-items-center justify-content-center rounded-full border-0 text-dim cursor-pointer"
+                  style={{ width: '38px', height: '38px', backgroundColor: 'rgba(255,255,255,0.08)' }}
+                  onClick={() => setQuickCategoryExpense(null)}
+                  aria-label="Close"
+                >
+                  <X size={18} />
+                </button>
               </div>
             </div>
 
-            <div className="d-flex flex-wrap gap-1.5 overflow-y-auto no-scrollbar py-1" style={{ maxHeight: '240px' }}>
+            <div className="d-flex flex-wrap gap-1.5 overflow-y-auto no-scrollbar py-2" style={{ maxHeight: '55vh' }}>
               {categories.filter(c => c.isActive !== false).map(cat => (
                 <button
                   key={cat.id}
@@ -2722,11 +2723,11 @@ export const TransactionHistoryView: React.FC<Props> = ({
                     }
                     setQuickCategoryExpense(null);
                   }}
-                  className={`btn btn-sm d-flex align-items-center gap-1.5 px-2.5 py-1.5 rounded-3 fs-9 border-0 transition ${
+                  className={`btn btn-sm d-flex align-items-center gap-1.5 px-2.5 py-2 rounded-3 fs-8 border-0 transition ${
                     quickCategoryExpense.categoryId === cat.id ? 'bg-primary text-white fw-bold' : 'text-light'
                   }`}
                   style={{
-                    backgroundColor: quickCategoryExpense.categoryId === cat.id ? '#3b82f6' : 'rgba(255, 255, 255, 0.06)'
+                    backgroundColor: quickCategoryExpense.categoryId === cat.id ? '#3b82f6' : 'rgba(255, 255, 255, 0.07)'
                   }}
                 >
                   <span>{cat.icon || '🏷️'}</span>
@@ -2735,16 +2736,16 @@ export const TransactionHistoryView: React.FC<Props> = ({
               ))}
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
-      {/* Native Mobile Bottom-Sheet Filter Menu */}
-      {isFilterMenuOpen && (
-        <div className="ios-modal-backdrop" style={{ zIndex: 1070 }} onClick={() => setIsFilterMenuOpen(false)}>
+      {/* Native Mobile Bottom-Sheet Filter Menu (Rendered via Portal above Header & Dock) */}
+      {isFilterMenuOpen && typeof document !== 'undefined' && createPortal(
+        <div className="ios-modal-backdrop" style={{ zIndex: 9999 }} onClick={() => setIsFilterMenuOpen(false)}>
           <div
             className="ios-modal-sheet d-flex flex-column"
             style={{
-              height: 'auto',
               borderColor: 'var(--ios-border-highlight, rgba(255, 255, 255, 0.1))',
               transform: filterSheetDismiss.dragY > 0 ? `translateY(${filterSheetDismiss.dragY}px)` : undefined,
               transition: filterSheetDismiss.isDragging ? 'none' : undefined
@@ -2755,33 +2756,36 @@ export const TransactionHistoryView: React.FC<Props> = ({
             <div {...filterSheetDismiss.handleTouchProps} className="flex-shrink-0">
               <div className="ios-grab-handle" />
 
-              <div className="d-flex justify-content-between align-items-center pb-2.5 mb-3 border-bottom border-white border-opacity-10">
-              <div className="d-flex align-items-center gap-2.5">
-                <div
-                  className="d-flex align-items-center justify-content-center rounded-3 text-white"
-                  style={{ width: '36px', height: '36px', background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)' }}
+              <div className="d-flex justify-content-between align-items-center pb-2.5 mb-2 border-bottom border-white border-opacity-10">
+                <div className="d-flex align-items-center gap-2.5">
+                  <div
+                    className="d-flex align-items-center justify-content-center rounded-3 text-white"
+                    style={{ width: '36px', height: '36px', background: 'linear-gradient(135deg, #10B981 0%, #059669 100%)' }}
+                  >
+                    <SlidersHorizontal size={18} />
+                  </div>
+                  <div>
+                    <h6 className="fw-bold text-white mb-0" style={{ fontSize: '16px' }}>Filter &amp; Sort</h6>
+                    <span className="text-dim fs-9">Select options and tap Apply</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="d-flex align-items-center justify-content-center rounded-full border-0 text-dim cursor-pointer"
+                  style={{ width: '40px', height: '40px', backgroundColor: 'rgba(255,255,255,0.08)' }}
+                  onClick={() => setIsFilterMenuOpen(false)}
+                  aria-label="Close Filter Menu"
                 >
-                  <SlidersHorizontal size={18} />
-                </div>
-                <div>
-                  <h6 className="fw-bold text-white mb-0" style={{ fontSize: '16px' }}>Filter &amp; Sort</h6>
-                  <span className="text-dim fs-9">Select options and tap Apply</span>
-                </div>
-              </div>
-              <button
-                type="button"
-                className="d-flex align-items-center justify-content-center rounded-full border-0 text-dim cursor-pointer"
-                style={{ width: '40px', height: '40px', backgroundColor: 'rgba(255,255,255,0.08)' }}
-                onClick={() => setIsFilterMenuOpen(false)}
-                aria-label="Close Filter Menu"
-              >
-                <X size={18} />
-              </button>
+                  <X size={18} />
+                </button>
               </div>
             </div>
 
             {/* Scrollable Filter Controls */}
-            <div className="overflow-y-auto flex-grow-1 pe-1 d-flex flex-column gap-3.5" style={{ minHeight: 0, paddingBottom: '12px' }}>
+            <div
+              className="overflow-y-auto flex-grow-1 pe-1 d-flex flex-column gap-3.5 no-scrollbar"
+              style={{ minHeight: 0, flex: '1 1 auto', paddingTop: '6px', paddingBottom: '12px', WebkitOverflowScrolling: 'touch' }}
+            >
               {/* 1. Transaction Type */}
               <div>
                 <div className="text-dim fs-9 fw-bold text-uppercase mb-2">Transaction Type</div>
@@ -2833,26 +2837,86 @@ export const TransactionHistoryView: React.FC<Props> = ({
                   ))}
                 </div>
 
-                {/* Custom Date Range */}
-                <div className="datepicker-range-group d-flex align-items-center gap-2 px-3 py-1.5 rounded-2xl" style={{ minHeight: '44px' }}>
-                  <Calendar size={16} className="text-dim flex-shrink-0" />
-                  <input
-                    type="date"
-                    className="ios-input text-center flex-grow-1"
-                    style={{ fontSize: '13px', fontWeight: 600, colorScheme: themeMode === 'light' ? 'light' : 'dark' }}
-                    value={draftStartDate}
-                    onChange={e => { setDraftStartDate(e.target.value); setDraftPreset('custom'); }}
-                    aria-label="Start Date"
-                  />
-                  <span className="text-dim fs-9 fw-bold">to</span>
-                  <input
-                    type="date"
-                    className="ios-input text-center flex-grow-1"
-                    style={{ fontSize: '13px', fontWeight: 600, colorScheme: themeMode === 'light' ? 'light' : 'dark' }}
-                    value={draftEndDate}
-                    onChange={e => { setDraftEndDate(e.target.value); setDraftPreset('custom'); }}
-                    aria-label="End Date"
-                  />
+                {/* Custom Date Range: 2-Column Clean Mobile Grid (Always Visible on iPhone/Android) */}
+                <div
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                    gap: '10px',
+                    width: '100%'
+                  }}
+                >
+                  <div>
+                    <div className="text-dim mb-1" style={{ fontSize: '10px', fontWeight: 700, textTransform: 'uppercase' }}>
+                      From Date
+                    </div>
+                    <div
+                      className="position-relative d-flex align-items-center gap-2 px-2.5 rounded-2xl border"
+                      style={{
+                        minHeight: '44px',
+                        backgroundColor: 'var(--ios-surface-subtle, #1E293B)',
+                        borderColor: draftStartDate ? 'rgba(99, 102, 241, 0.6)' : 'var(--ios-border-hairline, #1F2937)'
+                      }}
+                    >
+                      <Calendar size={14} className="text-emerald flex-shrink-0" />
+                      <span
+                        className="fs-8 fw-semibold text-truncate"
+                        style={{ color: draftStartDate ? 'var(--ios-text-primary, #F8FAFC)' : 'var(--ios-text-muted, #94A3B8)' }}
+                      >
+                        {draftStartDate ? formatDateIndian(draftStartDate) : 'Select date'}
+                      </span>
+                      <input
+                        type="date"
+                        value={draftStartDate}
+                        onChange={e => { setDraftStartDate(e.target.value); setDraftPreset('custom'); }}
+                        aria-label="Start Date"
+                        style={{
+                          position: 'absolute',
+                          inset: 0,
+                          width: '100%',
+                          height: '100%',
+                          opacity: 0,
+                          cursor: 'pointer'
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="text-dim mb-1" style={{ fontSize: '10px', fontWeight: 700, textTransform: 'uppercase' }}>
+                      To Date
+                    </div>
+                    <div
+                      className="position-relative d-flex align-items-center gap-2 px-2.5 rounded-2xl border"
+                      style={{
+                        minHeight: '44px',
+                        backgroundColor: 'var(--ios-surface-subtle, #1E293B)',
+                        borderColor: draftEndDate ? 'rgba(99, 102, 241, 0.6)' : 'var(--ios-border-hairline, #1F2937)'
+                      }}
+                    >
+                      <Calendar size={14} className="text-emerald flex-shrink-0" />
+                      <span
+                        className="fs-8 fw-semibold text-truncate"
+                        style={{ color: draftEndDate ? 'var(--ios-text-primary, #F8FAFC)' : 'var(--ios-text-muted, #94A3B8)' }}
+                      >
+                        {draftEndDate ? formatDateIndian(draftEndDate) : 'Select date'}
+                      </span>
+                      <input
+                        type="date"
+                        value={draftEndDate}
+                        onChange={e => { setDraftEndDate(e.target.value); setDraftPreset('custom'); }}
+                        aria-label="End Date"
+                        style={{
+                          position: 'absolute',
+                          inset: 0,
+                          width: '100%',
+                          height: '100%',
+                          opacity: 0,
+                          cursor: 'pointer'
+                        }}
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
 
@@ -2981,7 +3045,8 @@ export const TransactionHistoryView: React.FC<Props> = ({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* 5-Second Undo on Delete Floating Snackbar */}
