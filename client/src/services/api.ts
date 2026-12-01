@@ -210,13 +210,13 @@ export const api = {
   // Categories
   getCategories: () => request<ExpenseCategory[]>('/categories'),
 
-  createCategory: (dto: { name: string; icon: string; type?: string }) =>
+  createCategory: (dto: { name: string; icon: string; type?: string; isDebtRepayment?: boolean }) =>
     request<ExpenseCategory>('/categories', {
       method: 'POST',
       body: JSON.stringify(dto)
     }),
 
-  updateCategory: (id: number, dto: { name?: string; icon?: string; type?: string }) =>
+  updateCategory: (id: number, dto: { name?: string; icon?: string; type?: string; isDebtRepayment?: boolean }) =>
     request<{ success: boolean; id: number }>(`/categories/${id}`, {
       method: 'PUT',
       body: JSON.stringify(dto)

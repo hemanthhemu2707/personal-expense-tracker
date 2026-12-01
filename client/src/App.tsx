@@ -1321,6 +1321,7 @@ export const App: React.FC = () => {
                             bankAccounts={data.bankAccounts}
                             dailySpendingHistory={data.dailySpendingHistory || []}
                             categoryDistribution={data.categoryDistribution || []}
+                            debtRepaymentDistribution={data.debtRepaymentDistribution || []}
                             allExpenses={data.allExpenses || data.recentExpenses || []}
                             user={data.user}
                           />

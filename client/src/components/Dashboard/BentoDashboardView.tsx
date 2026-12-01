@@ -34,7 +34,7 @@ import {
   Clock,
   AlertTriangle
 } from 'lucide-react';
-import { formatINR, formatDateIndian, User, TargetMetrics, BankAccount, Expense, Loan, DailySpendingPoint } from '@expense-tracker/shared';
+import { formatINR, formatDateIndian, isDebtRepaymentExpense, User, TargetMetrics, BankAccount, Expense, Loan, DailySpendingPoint } from '@expense-tracker/shared';
 import { SemanticTheme } from '../../theme/tokens';
 import { haptics } from '../../utils/haptics';
 import { AppBrandingConfig } from '../../services/brandingService';
@@ -780,6 +780,20 @@ export const BentoDashboardView: React.FC<Props> = ({
             <div className="text-[11px] font-medium mt-0.5" style={{ color: theme.textMuted }}>
               spent today of <strong style={{ color: theme.textSecondary }}>{formatAmount(dailyTarget)}</strong> ceiling
             </div>
+            {(metrics?.debtRepaymentToday || 0) > 0 && (
+              <div
+                className="d-inline-flex align-items-center gap-1 mt-1 px-2 py-0.5 rounded-full font-semibold"
+                style={{
+                  fontSize: '10px',
+                  backgroundColor: 'rgba(139, 92, 246, 0.16)',
+                  color: '#DDD6FE',
+                  border: '1px solid rgba(139, 92, 246, 0.3)'
+                }}
+              >
+                <span>🏦</span>
+                <span>+{formatAmount(metrics.debtRepaymentToday || 0)} Debt/EMI excluded from daily split</span>
+              </div>
+            )}
           </div>
 
           <div className="text-right">
@@ -2021,6 +2035,18 @@ export const BentoDashboardView: React.FC<Props> = ({
                         <span className="text-xs font-semibold truncate" style={{ color: theme.textPrimary }}>
                           {item.description || item.categoryName}
                         </span>
+                        {isDebtRepaymentExpense(item) && (
+                          <span
+                            className="px-1.5 py-0 rounded text-[9px] font-bold shrink-0"
+                            style={{
+                              backgroundColor: 'rgba(139, 92, 246, 0.25)',
+                              color: '#DDD6FE',
+                              border: '1px solid rgba(139, 92, 246, 0.4)'
+                            }}
+                          >
+                            🏦 Debt
+                          </span>
+                        )}
                         {item.bankName && (
                           <span
                             className="px-1.5 py-0 rounded text-[9px] font-bold uppercase shrink-0"

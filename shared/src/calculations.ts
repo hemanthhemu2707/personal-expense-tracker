@@ -20,6 +20,32 @@ import {
 import { formatINR } from './currency';
 
 /**
+ * Determines whether an expense (or category) belongs to a Loan / Debt Repayment classification.
+ * Debt repayments deduct from bank accounts and appear in Debt/Summary graphs,
+ * but are strictly excluded from Daily Spend Split & Variable Burn velocity.
+ */
+export function isDebtRepaymentExpense(item: {
+  isDebtRepayment?: boolean | number | null;
+  categoryType?: string | null;
+  type?: string | null;
+  categoryName?: string | null;
+  name?: string | null;
+}): boolean {
+  if (item.isDebtRepayment !== undefined && item.isDebtRepayment !== null) {
+    return Boolean(item.isDebtRepayment);
+  }
+  const cType = (item.categoryType || item.type || '').toLowerCase();
+  if (cType === 'debt') return true;
+  const cName = (item.categoryName || item.name || '').toLowerCase();
+  return (
+    cName.includes('credit card repayment') ||
+    cName.includes('loan emi') ||
+    cName.includes('gold loan interest') ||
+    cName.includes('personal debt repayment')
+  );
+}
+
+/**
  * Calculates Current Salary Cycle & Remaining Days to Next Salary
  */
 export function getSalaryCycle(currentDate: Date = new Date(), salaryDay: number = 1): SalaryCycleInfo {
@@ -322,12 +348,17 @@ export function calculateTargetEngine(
   weekStart.setDate(currentDate.getDate() - dayOfWeek);
   const weekStartStr = weekStart.toISOString().split('T')[0];
 
-  // Exclude debt transfers or credit card bill payment from variable daily expenses!
-  const variableExpenses = expenses.filter(e => {
-    if (!e.isActive) return false;
-    const cat = (e.categoryName || '').toLowerCase();
-    return !cat.includes('credit card repayment') && !cat.includes('loan emi') && !cat.includes('personal debt repayment');
-  });
+  // Exclude Loan / Debt Repayments & Credit Card Repayments from variable daily expenses & daily split!
+  const variableExpenses = expenses.filter(e => e.isActive && !isDebtRepaymentExpense(e));
+  const debtRepaymentExpenses = expenses.filter(e => e.isActive && isDebtRepaymentExpense(e));
+
+  const debtRepaymentThisMonth = debtRepaymentExpenses
+    .filter(e => e.expenseDate >= salaryCycle.cycleStartStr && e.expenseDate <= salaryCycle.cycleEndStr)
+    .reduce((sum, e) => sum + Number(e.amount), 0);
+
+  const debtRepaymentToday = debtRepaymentExpenses
+    .filter(e => e.expenseDate === currentDayStr)
+    .reduce((sum, e) => sum + Number(e.amount), 0);
 
   // Calculate Spends in current salary cycle!
   const spentThisMonth = variableExpenses
@@ -404,6 +435,8 @@ export function calculateTargetEngine(
     spentToday,
     spentThisWeek,
     spentThisMonth,
+    debtRepaymentToday: Math.round(debtRepaymentToday * 100) / 100,
+    debtRepaymentThisMonth: Math.round(debtRepaymentThisMonth * 100) / 100,
     remainingToday,
     remainingThisWeek,
     remainingThisMonth,
@@ -502,11 +535,7 @@ export function generateDailySpendingPoints(
     const displayDate = d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
 
     const totalForDay = expenses
-      .filter(e => {
-        if (!e.isActive || e.expenseDate !== dateStr) return false;
-        const cat = (e.categoryName || '').toLowerCase();
-        return !cat.includes('credit card repayment') && !cat.includes('loan emi');
-      })
+      .filter(e => e.isActive && e.expenseDate === dateStr && !isDebtRepaymentExpense(e))
       .reduce((sum, e) => sum + Number(e.amount), 0);
 
     points.push({
@@ -530,9 +559,8 @@ export function calculateCategoryDistribution(expenses: Expense[]): CategoryDist
 
   for (const exp of expenses) {
     if (!exp.isActive) continue;
+    if (isDebtRepaymentExpense(exp)) continue;
     const catName = exp.categoryName || 'Other';
-    // ignore internal loan or card repayments in expense pie
-    if (catName.toLowerCase().includes('repayment')) continue;
 
     const current = catMap.get(exp.categoryId) || {
       name: catName,
@@ -560,6 +588,50 @@ export function calculateCategoryDistribution(expenses: Expense[]): CategoryDist
       totalAmount: Math.round(val.total * 100) / 100,
       percentage: grandTotal > 0 ? Math.round((val.total / grandTotal) * 1000) / 10 : 0,
       color: vibrantColors[colorIdx % vibrantColors.length]
+    });
+    colorIdx++;
+  }
+
+  return result.sort((a, b) => b.totalAmount - a.totalAmount);
+}
+
+/**
+ * Loan / Debt Repayment Category-wise Distribution
+ */
+export function calculateDebtRepaymentDistribution(expenses: Expense[]): CategoryDistribution[] {
+  const catMap = new Map<number, { name: string; icon: string; total: number }>();
+  let grandTotal = 0;
+
+  for (const exp of expenses) {
+    if (!exp.isActive || !isDebtRepaymentExpense(exp)) continue;
+    const catName = exp.categoryName || 'Debt Repayment';
+
+    const current = catMap.get(exp.categoryId) || {
+      name: catName,
+      icon: exp.categoryIcon || '💳',
+      total: 0
+    };
+    current.total += Number(exp.amount);
+    grandTotal += Number(exp.amount);
+    catMap.set(exp.categoryId, current);
+  }
+
+  const debtColors = [
+    '#8b5cf6', '#f59e0b', '#ef4444', '#ec4899', '#0ea5e9',
+    '#6366f1', '#f97316', '#14b8a6'
+  ];
+
+  let colorIdx = 0;
+  const result: CategoryDistribution[] = [];
+
+  for (const [id, val] of catMap.entries()) {
+    result.push({
+      categoryId: id,
+      categoryName: val.name,
+      categoryIcon: val.icon,
+      totalAmount: Math.round(val.total * 100) / 100,
+      percentage: grandTotal > 0 ? Math.round((val.total / grandTotal) * 1000) / 10 : 0,
+      color: debtColors[colorIdx % debtColors.length]
     });
     colorIdx++;
   }

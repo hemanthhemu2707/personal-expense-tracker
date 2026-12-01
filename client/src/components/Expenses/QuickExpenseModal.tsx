@@ -6,7 +6,8 @@ import {
   BankAccount,
   CreateExpenseDTO,
   formatINR,
-  formatDateIndian
+  formatDateIndian,
+  isDebtRepaymentExpense
 } from '@expense-tracker/shared';
 import {
   X,
@@ -395,6 +396,7 @@ export const QuickExpenseModal: React.FC<Props> = ({
 
   const numAmount = parseFloat(amount) || 0;
   const selectedCategory = activeCategories.find(c => c.id === selectedCategoryId) || activeCategories[0];
+  const isDebtRepaymentCat = selectedCategory ? isDebtRepaymentExpense(selectedCategory) : false;
   const selectedPaymentMethod = paymentMethods.find(p => p.id === selectedPaymentMethodId);
   const pmName = selectedPaymentMethod?.name || 'UPI';
   const isCreditCard = pmName.toLowerCase().includes('credit');
@@ -474,7 +476,7 @@ export const QuickExpenseModal: React.FC<Props> = ({
         }
       }
 
-      if (!isEditMode && dailyTarget > 0 && spentToday + numAmount <= dailyTarget) {
+      if (!isEditMode && (isDebtRepaymentCat || (dailyTarget > 0 && spentToday + numAmount <= dailyTarget))) {
         try {
           confetti({
             particleCount: 35,
@@ -1277,9 +1279,22 @@ export const QuickExpenseModal: React.FC<Props> = ({
                                 haptics.light();
                               }}
                             >
-                              <div className="d-flex align-items-center gap-2">
+                              <div className="d-flex align-items-center gap-2 min-w-0">
                                 <span className="fs-6">{cat.icon}</span>
-                                <span>{cat.name}</span>
+                                <span className="text-truncate">{cat.name}</span>
+                                {isDebtRepaymentExpense(cat) && (
+                                  <span
+                                    className="px-1.5 py-0 rounded-pill fw-bold flex-shrink-0"
+                                    style={{
+                                      fontSize: '9px',
+                                      backgroundColor: 'rgba(139, 92, 246, 0.25)',
+                                      color: '#C4B5FD',
+                                      border: '1px solid rgba(139, 92, 246, 0.35)'
+                                    }}
+                                  >
+                                    Debt
+                                  </span>
+                                )}
                               </div>
                               {isSelected && <Check size={14} className="text-emerald flex-shrink-0" />}
                             </div>
@@ -1287,6 +1302,23 @@ export const QuickExpenseModal: React.FC<Props> = ({
                         })
                       )}
                     </div>
+                  </div>
+                )}
+
+                {isDebtRepaymentCat && (
+                  <div
+                    className="mt-2 px-2.5 py-1.5 rounded-3 d-flex align-items-center gap-2"
+                    style={{
+                      backgroundColor: 'rgba(139, 92, 246, 0.14)',
+                      border: '1px solid rgba(139, 92, 246, 0.35)',
+                      fontSize: '11px',
+                      color: '#DDD6FE'
+                    }}
+                  >
+                    <span>🏦</span>
+                    <span>
+                      <strong>Loan / Debt Repayment:</strong> Debits bank account &amp; tracks in Debt graphs. Excluded from Daily Spend Split.
+                    </span>
                   </div>
                 )}
               </div>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Expense, CategoryDistribution, formatINR } from '@expense-tracker/shared';
+import { Expense, CategoryDistribution, formatINR, isDebtRepaymentExpense } from '@expense-tracker/shared';
 import { TrendingUp, TrendingDown, ArrowUpRight, ArrowDownRight, Sparkles, CheckCircle2 } from 'lucide-react';
 
 interface Props {
@@ -25,7 +25,7 @@ export const MonthOverMonthVarianceCard: React.FC<Props> = ({ expenses = [], cat
   let prevTotal = 0;
 
   for (const exp of expenses) {
-    if (!exp.expenseDate) continue;
+    if (!exp.expenseDate || isDebtRepaymentExpense(exp)) continue;
     const datePrefix = exp.expenseDate.slice(0, 7);
     const catName = exp.categoryName || 'Other';
     const amount = Number(exp.amount || 0);

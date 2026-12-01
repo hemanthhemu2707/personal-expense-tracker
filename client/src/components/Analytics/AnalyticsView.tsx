@@ -72,6 +72,7 @@ interface Props {
   bankAccounts?: BankAccount[];
   dailySpendingHistory: DailySpendingPoint[];
   categoryDistribution: CategoryDistribution[];
+  debtRepaymentDistribution?: CategoryDistribution[];
   allExpenses?: Expense[];
   user?: User;
 }
@@ -82,6 +83,7 @@ export const AnalyticsView: React.FC<Props> = ({
   bankAccounts,
   dailySpendingHistory,
   categoryDistribution,
+  debtRepaymentDistribution = [],
   allExpenses,
   user
 }) => {
@@ -996,6 +998,7 @@ export const AnalyticsView: React.FC<Props> = ({
       <SpendingCharts
         dailySpendingHistory={dailySpendingHistory}
         categoryDistribution={categoryDistribution}
+        debtRepaymentDistribution={debtRepaymentDistribution}
         dailyTarget={dailyCap}
       />
     </div>

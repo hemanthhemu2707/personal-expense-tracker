@@ -7,7 +7,7 @@ export async function getCategories(req: Request, res: Response) {
     try {
       const pool = getPool();
       if (pool) {
-        const result = await pool.request().query('SELECT Id AS id, Name AS name, Icon AS icon, Type AS type, IsActive AS isActive FROM ExpenseCategories WHERE IsActive = 1 ORDER BY Id ASC');
+        const result = await pool.request().query('SELECT Id AS id, Name AS name, Icon AS icon, Type AS type, COALESCE(IsDebtRepayment, FALSE) AS isDebtRepayment, IsActive AS isActive FROM ExpenseCategories WHERE IsActive = 1 ORDER BY Id ASC');
         return res.json(result.recordset);
       }
     } catch (e: any) {
@@ -33,14 +33,15 @@ export async function getPaymentMethods(req: Request, res: Response) {
 }
 
 export async function createCategory(req: Request, res: Response) {
-  const { name, icon, type = 'Expense' } = req.body;
+  const { name, icon, type = 'Expense', isDebtRepayment } = req.body;
   if (!name || !name.trim()) {
     return res.status(400).json({ error: 'Category name is required' });
   }
 
   const cleanName = name.trim();
   const cleanIcon = (icon && icon.trim()) ? icon.trim() : '📦';
-  const cleanType = type || 'Expense';
+  const cleanIsDebt = isDebtRepayment !== undefined ? Boolean(isDebtRepayment) : type === 'Debt';
+  const cleanType = cleanIsDebt ? (type === 'Transfer' ? 'Transfer' : 'Debt') : (type === 'Debt' ? 'Expense' : (type || 'Expense'));
 
   if (isDbActive()) {
     try {
@@ -49,7 +50,7 @@ export async function createCategory(req: Request, res: Response) {
         // Check if category with this name already exists
         const checkRes = await pool.request()
           .input('Name', sql.NVarChar(50), cleanName)
-          .query('SELECT Id AS id, Name AS name, Icon AS icon, Type AS type, IsActive AS isActive FROM ExpenseCategories WHERE LOWER(Name) = LOWER(@Name)');
+          .query('SELECT Id AS id, Name AS name, Icon AS icon, Type AS type, COALESCE(IsDebtRepayment, FALSE) AS isDebtRepayment, IsActive AS isActive FROM ExpenseCategories WHERE LOWER(Name) = LOWER(@Name)');
 
         if (checkRes.recordset && checkRes.recordset.length > 0) {
           const existing = checkRes.recordset[0];
@@ -61,14 +62,15 @@ export async function createCategory(req: Request, res: Response) {
               .input('Id', sql.Int, existing.id)
               .input('Icon', sql.NVarChar(50), cleanIcon)
               .input('Type', sql.NVarChar(20), cleanType)
+              .input('IsDebtRepayment', sql.Bit, cleanIsDebt)
               .input('Name', sql.NVarChar(50), cleanName)
               .query(`
                 UPDATE ExpenseCategories 
-                SET IsActive = 1, Icon = @Icon, Type = @Type, Name = @Name 
+                SET IsActive = 1, Icon = @Icon, Type = @Type, IsDebtRepayment = @IsDebtRepayment, Name = @Name 
                 WHERE Id = @Id
               `);
             invalidateReferenceCache();
-            return res.status(201).json({ id: existing.id, name: cleanName, icon: cleanIcon, type: cleanType, isActive: 1 });
+            return res.status(201).json({ id: existing.id, name: cleanName, icon: cleanIcon, type: cleanType, isDebtRepayment: cleanIsDebt, isActive: 1 });
           }
         }
 
@@ -76,10 +78,11 @@ export async function createCategory(req: Request, res: Response) {
           .input('Name', sql.NVarChar(50), cleanName)
           .input('Icon', sql.NVarChar(50), cleanIcon)
           .input('Type', sql.NVarChar(20), cleanType)
+          .input('IsDebtRepayment', sql.Bit, cleanIsDebt)
           .query(`
-            INSERT INTO ExpenseCategories (Name, Icon, Type, IsActive)
-            OUTPUT INSERTED.Id AS id, INSERTED.Name AS name, INSERTED.Icon AS icon, INSERTED.Type AS type, INSERTED.IsActive AS isActive
-            VALUES (@Name, @Icon, @Type, 1)
+            INSERT INTO ExpenseCategories (Name, Icon, Type, IsDebtRepayment, IsActive)
+            OUTPUT INSERTED.Id AS id, INSERTED.Name AS name, INSERTED.Icon AS icon, INSERTED.Type AS type, INSERTED.IsDebtRepayment AS isDebtRepayment, INSERTED.IsActive AS isActive
+            VALUES (@Name, @Icon, @Type, @IsDebtRepayment, 1)
           `);
         invalidateReferenceCache();
         return res.status(201).json(result.recordset[0]);
@@ -98,6 +101,7 @@ export async function createCategory(req: Request, res: Response) {
     existingFallback.isActive = true;
     existingFallback.icon = cleanIcon;
     existingFallback.type = cleanType as any;
+    existingFallback.isDebtRepayment = cleanIsDebt;
     invalidateReferenceCache();
     return res.status(201).json(existingFallback);
   }
@@ -107,6 +111,7 @@ export async function createCategory(req: Request, res: Response) {
     name: cleanName,
     icon: cleanIcon,
     type: cleanType as any,
+    isDebtRepayment: cleanIsDebt,
     isActive: true
   };
   fallbackStore.categories.push(newCat);
@@ -116,7 +121,7 @@ export async function createCategory(req: Request, res: Response) {
 
 export async function updateCategory(req: Request, res: Response) {
   const id = parseInt(req.params.id, 10);
-  const { name, icon, type } = req.body;
+  const { name, icon, type, isDebtRepayment } = req.body;
 
   if (isNaN(id) || id <= 0) {
     return res.status(400).json({ error: 'Valid category ID is required' });
@@ -124,7 +129,11 @@ export async function updateCategory(req: Request, res: Response) {
 
   const cleanName = name ? name.trim() : null;
   const cleanIcon = icon ? icon.trim() : null;
-  const cleanType = type || null;
+  const hasIsDebt = isDebtRepayment !== undefined && isDebtRepayment !== null;
+  const cleanIsDebt = hasIsDebt ? Boolean(isDebtRepayment) : null;
+  const cleanType = hasIsDebt
+    ? (cleanIsDebt ? (type === 'Transfer' ? 'Transfer' : 'Debt') : (type === 'Debt' ? 'Expense' : (type || null)))
+    : (type || null);
 
   if (isDbActive()) {
     try {
@@ -152,20 +161,22 @@ export async function updateCategory(req: Request, res: Response) {
           .input('Name', sql.NVarChar(50), cleanName)
           .input('Icon', sql.NVarChar(50), cleanIcon)
           .input('Type', sql.NVarChar(20), cleanType)
+          .input('IsDebtRepayment', sql.Bit, cleanIsDebt)
           .query(`
             UPDATE ExpenseCategories 
             SET Name = ISNULL(@Name, Name),
                 Icon = ISNULL(@Icon, Icon),
-                Type = ISNULL(@Type, Type)
+                Type = ISNULL(@Type, Type),
+                IsDebtRepayment = ISNULL(@IsDebtRepayment, IsDebtRepayment)
             WHERE Id = @Id
           `);
         invalidateReferenceCache();
 
         const getRes = await pool.request()
           .input('Id', sql.Int, id)
-          .query('SELECT Id AS id, Name AS name, Icon AS icon, Type AS type, IsActive AS isActive FROM ExpenseCategories WHERE Id = @Id');
+          .query('SELECT Id AS id, Name AS name, Icon AS icon, Type AS type, COALESCE(IsDebtRepayment, FALSE) AS isDebtRepayment, IsActive AS isActive FROM ExpenseCategories WHERE Id = @Id');
 
-        const updatedCategory = getRes.recordset?.[0] || { id, name: cleanName, icon: cleanIcon, type: cleanType, isActive: true };
+        const updatedCategory = getRes.recordset?.[0] || { id, name: cleanName, icon: cleanIcon, type: cleanType, isDebtRepayment: cleanIsDebt ?? false, isActive: true };
         return res.json({ success: true, id, category: updatedCategory });
       }
     } catch (e: any) {
@@ -179,6 +190,7 @@ export async function updateCategory(req: Request, res: Response) {
     if (cleanName) cat.name = cleanName;
     if (cleanIcon) cat.icon = cleanIcon;
     if (cleanType) cat.type = cleanType as any;
+    if (hasIsDebt) cat.isDebtRepayment = Boolean(cleanIsDebt);
   }
   invalidateReferenceCache();
   return res.json({ success: true, id, category: cat });

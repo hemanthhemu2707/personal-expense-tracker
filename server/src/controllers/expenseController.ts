@@ -1,7 +1,7 @@
 import { Response } from 'express';
 import { getPool, isDbActive, fallbackStore, sql } from '../config/db';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
-import { Expense } from '@expense-tracker/shared';
+import { Expense, isDebtRepaymentExpense } from '@expense-tracker/shared';
 import { triggerBudgetBreachAlert } from '../services/emailService';
 
 export async function getExpenses(req: AuthenticatedRequest, res: Response) {
@@ -35,6 +35,8 @@ export async function getExpenses(req: AuthenticatedRequest, res: Response) {
             e.IsActive AS isActive,
             c.Name AS categoryName,
             c.Icon AS categoryIcon,
+            c.Type AS categoryType,
+            COALESCE(c.IsDebtRepayment, FALSE) AS isDebtRepayment,
             p.Name AS paymentMethodName
           FROM Expenses e
           JOIN ExpenseCategories c ON e.CategoryId = c.Id
@@ -95,6 +97,8 @@ export async function getExpenses(req: AuthenticatedRequest, res: Response) {
         ...e,
         categoryName: cat?.name || 'Other',
         categoryIcon: cat?.icon || '📦',
+        categoryType: cat?.type || 'Expense',
+        isDebtRepayment: Boolean(cat?.isDebtRepayment),
         paymentMethodName: pm?.name || 'UPI'
       };
     });
@@ -138,6 +142,8 @@ export async function createExpense(req: AuthenticatedRequest, res: Response) {
   let pmName = 'UPI';
   let catName = 'Other';
   let catIcon = '📦';
+  let catType = 'Expense';
+  let catIsDebt = false;
 
   if (isDbActive()) {
     try {
@@ -146,7 +152,7 @@ export async function createExpense(req: AuthenticatedRequest, res: Response) {
         // Parallel fetch: Payment Method & Category details
         const [pmRes, catRes] = await Promise.all([
           pool.request().input('Id', sql.Int, pmId).query('SELECT Name FROM PaymentMethods WHERE Id = @Id'),
-          pool.request().input('Id', sql.Int, catId).query('SELECT Name, Icon FROM ExpenseCategories WHERE Id = @Id')
+          pool.request().input('Id', sql.Int, catId).query('SELECT Name, Icon, Type, COALESCE(IsDebtRepayment, FALSE) AS IsDebtRepayment FROM ExpenseCategories WHERE Id = @Id')
         ]);
 
         if (pmRes.recordset.length > 0) {
@@ -155,6 +161,8 @@ export async function createExpense(req: AuthenticatedRequest, res: Response) {
         if (catRes.recordset.length > 0) {
           catName = catRes.recordset[0].Name;
           catIcon = catRes.recordset[0].Icon || '📦';
+          catType = catRes.recordset[0].Type || 'Expense';
+          catIsDebt = Boolean(catRes.recordset[0].IsDebtRepayment);
         }
 
         // Auto-resolve bank account if not specified
@@ -240,9 +248,17 @@ export async function createExpense(req: AuthenticatedRequest, res: Response) {
           const item = insertRes.recordset[0];
           item.categoryName = catName;
           item.categoryIcon = catIcon;
+          item.categoryType = catType;
+          item.isDebtRepayment = catIsDebt;
           item.paymentMethodName = pmName;
           item.bankName = bankName;
           item.balanceAfter = newBalance;
+
+          if (!isDebtRepaymentExpense(item)) {
+            triggerBudgetBreachAlert(userId, item).catch(err => {
+              console.warn('Background budget breach trigger warning:', err.message);
+            });
+          }
 
           return res.status(201).json(item);
         }
@@ -279,6 +295,8 @@ export async function createExpense(req: AuthenticatedRequest, res: Response) {
     isActive: true,
     categoryName: cat?.name || 'Other',
     categoryIcon: cat?.icon || '📦',
+    categoryType: cat?.type || 'Expense',
+    isDebtRepayment: Boolean(cat?.isDebtRepayment),
     paymentMethodName: pm?.name || 'UPI',
     bankName,
     balanceAfter: newBalance
@@ -286,10 +304,12 @@ export async function createExpense(req: AuthenticatedRequest, res: Response) {
 
   fallbackStore.expenses.unshift(newExpense);
 
-  // Background email alert if budget breached
-  triggerBudgetBreachAlert(userId, newExpense).catch(err => {
-    console.warn('Background budget breach trigger warning:', err.message);
-  });
+  // Background email alert if budget breached (only for variable daily spends)
+  if (!isDebtRepaymentExpense(newExpense)) {
+    triggerBudgetBreachAlert(userId, newExpense).catch(err => {
+      console.warn('Background budget breach trigger warning:', err.message);
+    });
+  }
 
   return res.status(201).json(newExpense);
 }

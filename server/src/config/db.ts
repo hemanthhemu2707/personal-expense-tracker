@@ -36,6 +36,7 @@ export interface FallbackStore {
     name: string;
     icon: string;
     type: 'Expense' | 'Debt' | 'Transfer';
+    isDebtRepayment?: boolean;
     isActive: boolean;
   }>;
   paymentMethods: Array<{ id: number; name: string }>;
@@ -168,10 +169,10 @@ export const fallbackStore: FallbackStore = {
     { id: 9, name: 'Mobile/Internet', icon: '📱', type: 'Expense', isActive: true },
     { id: 10, name: 'Entertainment', icon: '🎬', type: 'Expense', isActive: true },
     { id: 11, name: 'Personal', icon: '👤', type: 'Expense', isActive: true },
-    { id: 12, name: 'Loan EMI', icon: '💳', type: 'Debt', isActive: true },
-    { id: 13, name: 'Credit Card Repayment', icon: '💳', type: 'Transfer', isActive: true },
-    { id: 14, name: 'Gold Loan Interest', icon: '💰', type: 'Debt', isActive: true },
-    { id: 15, name: 'Personal Debt Repayment', icon: '🤝', type: 'Debt', isActive: true },
+    { id: 12, name: 'Loan EMI', icon: '💳', type: 'Debt', isDebtRepayment: true, isActive: true },
+    { id: 13, name: 'Credit Card Repayment', icon: '💳', type: 'Transfer', isDebtRepayment: true, isActive: true },
+    { id: 14, name: 'Gold Loan Interest', icon: '💰', type: 'Debt', isDebtRepayment: true, isActive: true },
+    { id: 15, name: 'Personal Debt Repayment', icon: '🤝', type: 'Debt', isDebtRepayment: true, isActive: true },
     { id: 16, name: 'Other', icon: '📦', type: 'Expense', isActive: true }
   ],
   paymentMethods: [

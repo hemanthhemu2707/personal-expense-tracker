@@ -21,6 +21,7 @@ export interface ExpenseCategory {
   name: string;
   icon: string;
   type: CategoryType;
+  isDebtRepayment?: boolean;
   isActive: boolean;
 }
 
@@ -44,6 +45,8 @@ export interface Expense {
   isActive: boolean;
   categoryName?: string;
   categoryIcon?: string;
+  categoryType?: CategoryType;
+  isDebtRepayment?: boolean;
   paymentMethodName?: string;
 }
 
@@ -234,7 +237,9 @@ export interface TargetMetrics {
   
   spentToday: number;
   spentThisWeek: number;
-  spentThisMonth: number; // In current salary cycle
+  spentThisMonth: number; // In current salary cycle (variable expenses only)
+  debtRepaymentToday?: number;
+  debtRepaymentThisMonth?: number; // Logged under Loan/Debt Repayment categories in current salary cycle
   totalLiquidCash?: number; // Sum of current liquid bank balances
   
   remainingToday: number;
@@ -304,6 +309,7 @@ export interface DashboardPayload {
   bankTransactions?: BankTransaction[];
   dailySpendingHistory: DailySpendingPoint[];
   categoryDistribution: CategoryDistribution[];
+  debtRepaymentDistribution?: CategoryDistribution[];
 }
 
 export interface CreateExpenseDTO {

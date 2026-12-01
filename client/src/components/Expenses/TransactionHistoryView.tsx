@@ -7,7 +7,8 @@ import {
   BankAccount,
   TargetMetrics,
   formatINR,
-  formatDateIndian
+  formatDateIndian,
+  isDebtRepaymentExpense
 } from '@expense-tracker/shared';
 import 'chart.js/auto';
 import {
@@ -143,6 +144,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
   const [sortBy, setSortBy] = useState<'date' | 'amount'>('date');
   const [sortOrder, setSortOrder] = useState<'desc' | 'asc'>('desc');
   const [activePreset, setActivePreset] = useState<string>('all');
+  const [recordNatureFilter, setRecordNatureFilter] = useState<'all' | 'daily' | 'debt'>('all');
 
   // UI View toggles
   const [viewMode, setViewMode] = useState<'hybrid' | 'charts' | 'ledger'>('hybrid');
@@ -202,6 +204,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
       setSelectedBank('all');
       setSearch('');
       setMinAmount(0);
+      setRecordNatureFilter('all');
     } else if (preset === 'today') {
       setStartDate(todayStr);
       setEndDate(todayStr);
@@ -252,11 +255,27 @@ export const TransactionHistoryView: React.FC<Props> = ({
     applyPreset('all');
   };
 
+  // Category Lookup so debt-repayment toggles update ledger classification immediately
+  const categoryLookupMap = useMemo(() => {
+    const map = new Map<number, ExpenseCategory>();
+    categories.forEach(c => map.set(c.id, c));
+    return map;
+  }, [categories]);
+
+  const isDebtRecord = (exp: Expense) => {
+    const catObj = categoryLookupMap.get(exp.categoryId);
+    if (catObj) return isDebtRepaymentExpense(catObj);
+    return isDebtRepaymentExpense(exp);
+  };
+
   // Filtered and sorted expenses
   const filteredExpenses = useMemo(() => {
     return expenses
       .filter(e => {
         if (!e.isActive) return false;
+        const expIsDebt = isDebtRecord(e);
+        if (recordNatureFilter === 'daily' && expIsDebt) return false;
+        if (recordNatureFilter === 'debt' && !expIsDebt) return false;
         if (selectedCat !== 'all' && e.categoryId !== parseInt(selectedCat, 10)) return false;
         if (selectedPaymentMethod !== 'all' && e.paymentMethodId !== parseInt(selectedPaymentMethod, 10)) return false;
         if (selectedBank !== 'all') {
@@ -306,10 +325,30 @@ export const TransactionHistoryView: React.FC<Props> = ({
     minAmount,
     search,
     sortBy,
-    sortOrder
+    sortOrder,
+    recordNatureFilter,
+    categoryLookupMap
   ]);
 
+  // Split filtered records into Variable Daily Spends vs Loan / Debt Repayments
+  const dailyFilteredExpenses = useMemo(
+    () => filteredExpenses.filter(e => !isDebtRecord(e)),
+    [filteredExpenses, categoryLookupMap]
+  );
+  const debtFilteredExpenses = useMemo(
+    () => filteredExpenses.filter(e => isDebtRecord(e)),
+    [filteredExpenses, categoryLookupMap]
+  );
+
   // Analytical Metrics Computations
+  const totalDailySpendAmount = useMemo(
+    () => dailyFilteredExpenses.reduce((sum, e) => sum + Number(e.amount), 0),
+    [dailyFilteredExpenses]
+  );
+  const totalDebtRepaidAmount = useMemo(
+    () => debtFilteredExpenses.reduce((sum, e) => sum + Number(e.amount), 0),
+    [debtFilteredExpenses]
+  );
   const totalFilteredAmount = useMemo(() => {
     return filteredExpenses.reduce((sum, e) => sum + Number(e.amount), 0);
   }, [filteredExpenses]);
@@ -331,7 +370,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
     return duplicates;
   }, [expenses]);
 
-  // Week-over-Week Pace: compare last 7 days vs previous 7 days outflow
+  // Week-over-Week Pace: compare last 7 days vs previous 7 days daily variable outflow (excludes Loan/Debt Repayments)
   const wowPace = useMemo(() => {
     const now = new Date();
     const nowTime = now.getTime();
@@ -339,7 +378,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
     let last7Days = 0;
     let prev7Days = 0;
 
-    expenses.filter(e => e.isActive).forEach(e => {
+    expenses.filter(e => e.isActive && !isDebtRecord(e)).forEach(e => {
       const dTime = new Date(e.expenseDate).getTime();
       const diffDays = Math.floor((nowTime - dTime) / dayMs);
       if (diffDays >= 0 && diffDays < 7) {
@@ -352,27 +391,28 @@ export const TransactionHistoryView: React.FC<Props> = ({
     const diff = last7Days - prev7Days;
     const pct = prev7Days > 0 ? Math.round((Math.abs(diff) / prev7Days) * 100) : 0;
     return { last7Days, prev7Days, diff, pct, isLower: diff <= 0 };
-  }, [expenses]);
+  }, [expenses, categoryLookupMap]);
 
   const txCount = filteredExpenses.length;
-  const avgTicket = txCount > 0 ? Math.round(totalFilteredAmount / txCount) : 0;
+  const dailyTxCount = dailyFilteredExpenses.length;
+  const avgTicket = dailyTxCount > 0 ? Math.round(totalDailySpendAmount / dailyTxCount) : 0;
 
   const uniqueDates = useMemo(() => {
-    return Array.from(new Set(filteredExpenses.map(e => e.expenseDate)));
-  }, [filteredExpenses]);
+    return Array.from(new Set(dailyFilteredExpenses.map(e => e.expenseDate)));
+  }, [dailyFilteredExpenses]);
 
   const activeDaysCount = Math.max(1, uniqueDates.length);
-  const avgDailySpend = Math.round(totalFilteredAmount / activeDaysCount);
+  const avgDailySpend = Math.round(totalDailySpendAmount / activeDaysCount);
 
   const maxExpense = useMemo(() => {
-    if (filteredExpenses.length === 0) return null;
-    return filteredExpenses.reduce((max, e) => (Number(e.amount) > Number(max.amount) ? e : max), filteredExpenses[0]);
-  }, [filteredExpenses]);
+    if (dailyFilteredExpenses.length === 0) return null;
+    return dailyFilteredExpenses.reduce((max, e) => (Number(e.amount) > Number(max.amount) ? e : max), dailyFilteredExpenses[0]);
+  }, [dailyFilteredExpenses]);
 
-  // Category Distribution & Aggregates
+  // Daily Variable Category Distribution & Aggregates (excludes Debt/Loan Repayments)
   const categoryStats = useMemo(() => {
     const map = new Map<number, { id: number; name: string; icon: string; amount: number; count: number }>();
-    filteredExpenses.forEach(e => {
+    dailyFilteredExpenses.forEach(e => {
       const cur = map.get(e.categoryId) || {
         id: e.categoryId,
         name: e.categoryName || 'Other',
@@ -390,9 +430,48 @@ export const TransactionHistoryView: React.FC<Props> = ({
       .map((item, index) => ({
         ...item,
         color: CATEGORY_COLORS[index % CATEGORY_COLORS.length],
-        percentage: totalFilteredAmount > 0 ? Math.round((item.amount / totalFilteredAmount) * 100) : 0
+        percentage: totalDailySpendAmount > 0 ? Math.round((item.amount / totalDailySpendAmount) * 100) : 0
       }));
-  }, [filteredExpenses, totalFilteredAmount]);
+  }, [dailyFilteredExpenses, totalDailySpendAmount]);
+
+  // Loan & Debt Repayment Category Distribution & Aggregates
+  const DEBT_CHART_COLORS = ['#8b5cf6', '#ef4444', '#f59e0b', '#ec4899', '#0ea5e9', '#6366f1'];
+  const debtCategoryStats = useMemo(() => {
+    const map = new Map<number, { id: number; name: string; icon: string; amount: number; count: number }>();
+    debtFilteredExpenses.forEach(e => {
+      const cur = map.get(e.categoryId) || {
+        id: e.categoryId,
+        name: e.categoryName || 'Debt Repayment',
+        icon: e.categoryIcon || '💳',
+        amount: 0,
+        count: 0
+      };
+      cur.amount += Number(e.amount);
+      cur.count += 1;
+      map.set(e.categoryId, cur);
+    });
+
+    return Array.from(map.values())
+      .sort((a, b) => b.amount - a.amount)
+      .map((item, index) => ({
+        ...item,
+        color: DEBT_CHART_COLORS[index % DEBT_CHART_COLORS.length],
+        percentage: totalDebtRepaidAmount > 0 ? Math.round((item.amount / totalDebtRepaidAmount) * 100) : 0
+      }));
+  }, [debtFilteredExpenses, totalDebtRepaidAmount]);
+
+  const debtChronologicalData = useMemo(() => {
+    const dayMap = new Map<string, { date: string; amount: number; count: number; labels: string[] }>();
+    debtFilteredExpenses.forEach(e => {
+      const cur = dayMap.get(e.expenseDate) || { date: e.expenseDate, amount: 0, count: 0, labels: [] };
+      cur.amount += Number(e.amount);
+      cur.count += 1;
+      const lbl = e.description || e.categoryName || 'Repayment';
+      if (!cur.labels.includes(lbl)) cur.labels.push(lbl);
+      dayMap.set(e.expenseDate, cur);
+    });
+    return Array.from(dayMap.values()).sort((a, b) => a.date.localeCompare(b.date));
+  }, [debtFilteredExpenses]);
 
   const topCategory = categoryStats[0] || null;
 
@@ -440,10 +519,10 @@ export const TransactionHistoryView: React.FC<Props> = ({
       }));
   }, [filteredExpenses, totalFilteredAmount]);
 
-  // Chronological Daily Trend Data for Chart
+  // Chronological Daily Trend Data for Chart (Daily variable spends only - excludes Debt/EMI)
   const chronologicalDailyData = useMemo(() => {
     const dayMap = new Map<string, { date: string; amount: number; count: number }>();
-    filteredExpenses.forEach(e => {
+    dailyFilteredExpenses.forEach(e => {
       const cur = dayMap.get(e.expenseDate) || { date: e.expenseDate, amount: 0, count: 0 };
       cur.amount += Number(e.amount);
       cur.count += 1;
@@ -451,7 +530,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
     });
 
     return Array.from(dayMap.values()).sort((a, b) => a.date.localeCompare(b.date));
-  }, [filteredExpenses]);
+  }, [dailyFilteredExpenses]);
 
   // Date Grouped Expenses
   const groupedExpenses = useMemo(() => {
@@ -746,7 +825,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
         callbacks: {
           label: (ctx: any) => {
             const val = Number(ctx.raw);
-            const pct = totalFilteredAmount > 0 ? Math.round((val / totalFilteredAmount) * 100) : 0;
+            const pct = totalDailySpendAmount > 0 ? Math.round((val / totalDailySpendAmount) * 100) : 0;
             return `₹${val.toLocaleString('en-IN')} (${pct}%)`;
           }
         }
@@ -837,6 +916,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
     const totals = [0, 0, 0, 0, 0, 0, 0];
     const counts = [0, 0, 0, 0, 0, 0, 0];
     filteredExpenses.forEach(e => {
+      if (isDebtRecord(e)) return;
       const d = new Date(e.expenseDate);
       const dayIdx = (d.getDay() + 6) % 7;
       totals[dayIdx] += Number(e.amount);
@@ -1034,9 +1114,9 @@ export const TransactionHistoryView: React.FC<Props> = ({
         >
           <div className="d-flex align-items-center justify-content-between mb-1.5">
             <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--ios-text-secondary, #94A3B8)' }}>
-              Total Outflow
+              {recordNatureFilter === 'debt' ? 'Loan / Debt Repaid' : 'Daily Spends'}
             </span>
-            <ArrowUpRight size={14} style={{ color: 'var(--ios-status-danger, #F43F5E)' }} />
+            <ArrowUpRight size={14} style={{ color: recordNatureFilter === 'debt' ? '#A855F7' : 'var(--ios-status-danger, #F43F5E)' }} />
           </div>
           <div
             style={{
@@ -1050,10 +1130,12 @@ export const TransactionHistoryView: React.FC<Props> = ({
               whiteSpace: 'nowrap',
             }}
           >
-            {formatAmount(totalFilteredAmount)}
+            {formatAmount(recordNatureFilter === 'debt' ? totalDebtRepaidAmount : totalDailySpendAmount)}
           </div>
           <div style={{ fontSize: '11px', color: 'var(--ios-text-muted, #64748B)', marginTop: '2px' }}>
-            {txCount} records logged
+            {recordNatureFilter === 'debt'
+              ? `${debtFilteredExpenses.length} debt repayments`
+              : `${dailyTxCount} daily txns${totalDebtRepaidAmount > 0 ? ` • +${formatAmount(totalDebtRepaidAmount)} Debt` : ''}`}
           </div>
         </div>
 
@@ -1071,7 +1153,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
         >
           <div className="d-flex align-items-center justify-content-between mb-1.5">
             <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--ios-text-secondary, #94A3B8)' }}>
-              Velocity / Day
+              {recordNatureFilter === 'debt' ? 'Total Bank Outflow' : 'Daily Velocity / Day'}
             </span>
             <Clock size={14} style={{ color: 'var(--ios-accent-primary, #6366F1)' }} />
           </div>
@@ -1087,10 +1169,12 @@ export const TransactionHistoryView: React.FC<Props> = ({
               whiteSpace: 'nowrap',
             }}
           >
-            {formatAmount(avgDailySpend)}
+            {formatAmount(recordNatureFilter === 'debt' ? totalFilteredAmount : avgDailySpend)}
           </div>
           <div style={{ fontSize: '11px', color: 'var(--ios-text-muted, #64748B)', marginTop: '2px' }}>
-            Avg {formatAmount(avgTicket)}/txn
+            {recordNatureFilter === 'debt'
+              ? `Debited from accounts`
+              : `Avg ${formatAmount(avgTicket)}/daily txn`}
           </div>
         </div>
       </div>
@@ -1241,7 +1325,7 @@ export const TransactionHistoryView: React.FC<Props> = ({
             💎 High Ticket (≥₹500)
           </button>
 
-          {(search || selectedCat !== 'all' || selectedPaymentMethod !== 'all' || selectedBank !== 'all' || startDate || endDate || minAmount > 0) && (
+          {(search || selectedCat !== 'all' || selectedPaymentMethod !== 'all' || selectedBank !== 'all' || startDate || endDate || minAmount > 0 || recordNatureFilter !== 'all') && (
             <button
               type="button"
               className="btn btn-sm btn-link text-dim text-hover-danger p-0 ms-auto fs-8 text-nowrap d-flex align-items-center gap-1 flex-shrink-0"
@@ -1250,6 +1334,37 @@ export const TransactionHistoryView: React.FC<Props> = ({
               <RotateCcw size={12} /> Reset Filters
             </button>
           )}
+        </div>
+
+        {/* Daily Spend vs Loan & Debt Repayment Split Pills */}
+        <div className="d-flex align-items-center gap-1.5 pb-2 mb-3 overflow-x-auto scrollbar-none flex-nowrap">
+          <span className="text-dim fs-9 fw-bold text-uppercase me-1 flex-shrink-0">Type:</span>
+          <button
+            type="button"
+            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap flex-shrink-0 ${recordNatureFilter === 'all' ? 'active' : ''}`}
+            onClick={() => setRecordNatureFilter('all')}
+          >
+            All Outflows
+          </button>
+          <button
+            type="button"
+            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap flex-shrink-0 ${recordNatureFilter === 'daily' ? 'active' : ''}`}
+            onClick={() => setRecordNatureFilter('daily')}
+          >
+            🛒 Daily Spends ({expenses.filter(e => e.isActive && !isDebtRecord(e)).length})
+          </button>
+          <button
+            type="button"
+            className={`ios-chip py-1 px-2.5 fs-8 text-nowrap flex-shrink-0 ${recordNatureFilter === 'debt' ? 'active' : ''}`}
+            style={
+              recordNatureFilter === 'debt'
+                ? { backgroundColor: 'rgba(139, 92, 246, 0.25)', borderColor: '#8B5CF6', color: '#DDD6FE' }
+                : undefined
+            }
+            onClick={() => setRecordNatureFilter('debt')}
+          >
+            🏦 Loan &amp; Debt ({expenses.filter(e => e.isActive && isDebtRecord(e)).length})
+          </button>
         </div>
 
         {/* Detailed Filter Inputs (PhonePe & iOS Standard 44px Touch Targets) */}
@@ -1626,8 +1741,8 @@ export const TransactionHistoryView: React.FC<Props> = ({
                     <PieChart size={16} />
                   </div>
                   <div>
-                    <h6 className="text-white fw-bold mb-0">Category Breakdown</h6>
-                    <span className="text-dim fs-9">Relative share of total outflow</span>
+                    <h6 className="text-white fw-bold mb-0">Daily Category Breakdown</h6>
+                    <span className="text-dim fs-9">Variable daily spends (excl. Loan/Debt)</span>
                   </div>
                 </div>
                 <span className="badge-soft badge-soft-info fs-9">
@@ -1644,9 +1759,9 @@ export const TransactionHistoryView: React.FC<Props> = ({
                         className="position-absolute top-50 start-50 translate-middle text-center pointer-events-none"
                         style={{ pointerEvents: 'none' }}
                       >
-                        <div className="fs-9 text-dim">Total</div>
+                        <div className="fs-9 text-dim">Daily Total</div>
                         <div className="mono-font fw-bold fs-8 text-white">
-                          {formatINR(totalFilteredAmount)}
+                          {formatINR(totalDailySpendAmount)}
                         </div>
                       </div>
                     </div>
@@ -1681,6 +1796,189 @@ export const TransactionHistoryView: React.FC<Props> = ({
                 <div className="d-flex flex-column align-items-center justify-content-center py-5 text-dim fs-8">
                   <PieChart size={32} className="mb-2 opacity-50" />
                   No category data for selected filters.
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Chart 2B: LOAN & DEBT REPAYMENT SUMMARY & GRAPHS */}
+          <div className="col-12">
+            <div
+              className="glass-card p-3 p-md-4 rounded-4"
+              style={{
+                background: 'linear-gradient(135deg, rgba(139, 92, 246, 0.08) 0%, rgba(17, 24, 39, 0.95) 100%)',
+                border: '1px solid rgba(139, 92, 246, 0.3)'
+              }}
+            >
+              <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <div className="d-flex align-items-center gap-2">
+                  <div
+                    className="rounded-3 d-flex align-items-center justify-content-center"
+                    style={{ width: '34px', height: '34px', background: 'rgba(139, 92, 246, 0.2)', color: '#C4B5FD' }}
+                  >
+                    <Landmark size={17} />
+                  </div>
+                  <div>
+                    <h6 className="text-white fw-bold mb-0">Loan &amp; Debt Repayment Summary &amp; Graph</h6>
+                    <span className="text-dim fs-9">
+                      Debited from bank accounts &amp; excluded from Daily Spend Split
+                    </span>
+                  </div>
+                </div>
+                <div className="d-flex align-items-center gap-2">
+                  <span
+                    className="px-2.5 py-1 rounded-pill fs-9 fw-bold mono-font"
+                    style={{ backgroundColor: 'rgba(139, 92, 246, 0.2)', color: '#DDD6FE', border: '1px solid rgba(139, 92, 246, 0.35)' }}
+                  >
+                    Total Repaid: {formatAmount(totalDebtRepaidAmount)}
+                  </span>
+                  <span className="badge-soft badge-soft-info fs-9">
+                    {debtFilteredExpenses.length} Payments
+                  </span>
+                </div>
+              </div>
+
+              {debtFilteredExpenses.length > 0 ? (
+                <div className="row g-3 align-items-center">
+                  {/* Left: Debt Category Doughnut + Breakdown List */}
+                  <div className="col-12 col-lg-5">
+                    <div className="row g-2 align-items-center">
+                      <div className="col-12 col-sm-5 d-flex justify-content-center">
+                        <div style={{ width: '145px', height: '145px', position: 'relative' }}>
+                          <Doughnut
+                            data={{
+                              labels: debtCategoryStats.map(c => `${c.icon} ${c.name}`),
+                              datasets: [
+                                {
+                                  data: debtCategoryStats.map(c => c.amount),
+                                  backgroundColor: debtCategoryStats.map(c => c.color),
+                                  borderColor: '#0b1120',
+                                  borderWidth: 2
+                                }
+                              ]
+                            }}
+                            options={{
+                              responsive: true,
+                              maintainAspectRatio: false,
+                              cutout: '70%',
+                              plugins: {
+                                legend: { display: false },
+                                tooltip: {
+                                  backgroundColor: '#111827',
+                                  callbacks: {
+                                    label: (ctx: any) => {
+                                      const val = Number(ctx.raw);
+                                      const pct = totalDebtRepaidAmount > 0 ? Math.round((val / totalDebtRepaidAmount) * 100) : 0;
+                                      return `₹${val.toLocaleString('en-IN')} (${pct}%)`;
+                                    }
+                                  }
+                                }
+                              }
+                            }}
+                          />
+                          <div
+                            className="position-absolute top-50 start-50 translate-middle text-center pointer-events-none"
+                            style={{ pointerEvents: 'none' }}
+                          >
+                            <div className="fs-9 text-dim">Debt Paid</div>
+                            <div className="mono-font fw-bold fs-8 text-white">
+                              {formatINR(totalDebtRepaidAmount)}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="col-12 col-sm-7">
+                        <div className="d-flex flex-column gap-2" style={{ maxHeight: '175px', overflowY: 'auto' }}>
+                          {debtCategoryStats.map(cat => (
+                            <div key={cat.id} className="d-flex flex-column gap-1">
+                              <div className="d-flex align-items-center justify-content-between fs-8">
+                                <span className="text-light d-flex align-items-center gap-1.5 text-truncate" style={{ maxWidth: '140px' }}>
+                                  <span>{cat.icon}</span>
+                                  <span className="text-truncate">{cat.name}</span>
+                                </span>
+                                <span className="mono-font fw-semibold text-white">
+                                  {formatINR(cat.amount)} <span className="text-dim fs-9">({cat.percentage}%)</span>
+                                </span>
+                              </div>
+                              <div className="progress" style={{ height: '5px', background: 'rgba(255,255,255,0.06)' }}>
+                                <div
+                                  className="progress-bar rounded-pill"
+                                  style={{ width: `${cat.percentage}%`, backgroundColor: cat.color }}
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Right: Debt Repayment Bar Graph & Payment Log Strip */}
+                  <div className="col-12 col-lg-7">
+                    <div style={{ height: '165px' }}>
+                      <Bar
+                        data={{
+                          labels: debtChronologicalData.map(d => formatDateIndian(d.date)),
+                          datasets: [
+                            {
+                              label: 'Debt / EMI Repaid (₹)',
+                              data: debtChronologicalData.map(d => d.amount),
+                              backgroundColor: 'rgba(139, 92, 246, 0.78)',
+                              hoverBackgroundColor: '#a855f7',
+                              borderRadius: 6,
+                              maxBarThickness: 42
+                            }
+                          ]
+                        }}
+                        options={{
+                          responsive: true,
+                          maintainAspectRatio: false,
+                          plugins: {
+                            legend: { display: false },
+                            tooltip: {
+                              backgroundColor: '#0f172a',
+                              callbacks: {
+                                label: (ctx: any) => `Repaid: ₹${Number(ctx.raw).toLocaleString('en-IN')}`,
+                                afterLabel: (ctx: any) => {
+                                  const item = debtChronologicalData[ctx.dataIndex];
+                                  return item?.labels?.length ? item.labels.join(', ') : '';
+                                }
+                              }
+                            }
+                          },
+                          scales: {
+                            x: { grid: { display: false }, ticks: { color: '#94a3b8', font: { size: 10 } } },
+                            y: {
+                              grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                              ticks: {
+                                color: '#94a3b8',
+                                font: { size: 10 },
+                                callback: (v: any) => `₹${v >= 1000 ? `${(v / 1000).toFixed(0)}k` : v}`
+                              }
+                            }
+                          }
+                        }}
+                      />
+                    </div>
+                    <div className="d-flex flex-wrap gap-1.5 mt-2">
+                      {debtFilteredExpenses.slice(0, 4).map(dExp => (
+                        <span
+                          key={dExp.id}
+                          className="px-2 py-0.5 rounded-pill fs-9 d-inline-flex align-items-center gap-1"
+                          style={{ backgroundColor: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', color: '#E2E8F0' }}
+                        >
+                          <span>{dExp.categoryIcon || '💳'}</span>
+                          <span className="text-truncate" style={{ maxWidth: '120px' }}>{dExp.description || dExp.categoryName}</span>
+                          <strong className="mono-font" style={{ color: '#C4B5FD' }}>{formatAmount(dExp.amount)}</strong>
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-center py-3 text-dim fs-8">
+                  No Loan / Debt Repayment transactions recorded in the current filter. Mark categories like Loan EMI, Gold Loan Interest, or Credit Card Repayment under Manage Categories to track them here.
                 </div>
               )}
             </div>
@@ -1946,6 +2244,19 @@ export const TransactionHistoryView: React.FC<Props> = ({
                                   <span className="fs-8 fw-bold text-truncate" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>
                                     {exp.description || exp.categoryName}
                                   </span>
+                                  {isDebtRecord(exp) && (
+                                    <span
+                                      className="px-1.5 py-0 fs-9 rounded-pill fw-bold text-nowrap"
+                                      style={{
+                                        backgroundColor: 'rgba(139, 92, 246, 0.22)',
+                                        color: '#C4B5FD',
+                                        border: '1px solid rgba(139, 92, 246, 0.4)'
+                                      }}
+                                      title="Loan/Debt Repayment: excluded from Daily Split"
+                                    >
+                                      🏦 Debt/EMI
+                                    </span>
+                                  )}
                                   {duplicateExpenseIds.has(exp.id) && (
                                     <span
                                       className="badge-soft badge-soft-danger px-1.5 py-0 fs-9 rounded-pill fw-bold text-nowrap"
@@ -2025,6 +2336,19 @@ export const TransactionHistoryView: React.FC<Props> = ({
                             <span className="fs-8 fw-bold text-truncate" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>
                               {exp.description || exp.categoryName}
                             </span>
+                            {isDebtRecord(exp) && (
+                              <span
+                                className="px-1.5 py-0 fs-9 rounded-pill fw-bold text-nowrap"
+                                style={{
+                                  backgroundColor: 'rgba(139, 92, 246, 0.22)',
+                                  color: '#C4B5FD',
+                                  border: '1px solid rgba(139, 92, 246, 0.4)'
+                                }}
+                                title="Loan/Debt Repayment: excluded from Daily Split"
+                              >
+                                🏦 Debt/EMI
+                              </span>
+                            )}
                             {duplicateExpenseIds.has(exp.id) && (
                               <span
                                 className="badge-soft badge-soft-danger px-1.5 py-0 fs-9 rounded-pill fw-bold text-nowrap"
@@ -2144,9 +2468,24 @@ export const TransactionHistoryView: React.FC<Props> = ({
                             <tr key={exp.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
                               <td className="mono-font fs-8 text-light ps-4">{formatDateIndian(exp.expenseDate)}</td>
                               <td>
-                                <span className="badge-soft badge-soft-info">
-                                  {exp.categoryIcon || '📦'} {exp.categoryName || 'Other'}
-                                </span>
+                                <div className="d-flex flex-wrap align-items-center gap-1">
+                                  <span className="badge-soft badge-soft-info">
+                                    {exp.categoryIcon || '📦'} {exp.categoryName || 'Other'}
+                                  </span>
+                                  {isDebtRecord(exp) && (
+                                    <span
+                                      className="px-1.5 py-0 rounded-pill fw-bold text-nowrap"
+                                      style={{
+                                        fontSize: '10px',
+                                        backgroundColor: 'rgba(139, 92, 246, 0.22)',
+                                        color: '#C4B5FD',
+                                        border: '1px solid rgba(139, 92, 246, 0.4)'
+                                      }}
+                                    >
+                                      🏦 Debt/EMI
+                                    </span>
+                                  )}
+                                </div>
                               </td>
                               <td>
                                 <div className="d-flex align-items-center gap-1.5">
@@ -2196,9 +2535,24 @@ export const TransactionHistoryView: React.FC<Props> = ({
                       <tr key={exp.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
                         <td className="mono-font fs-8 text-light">{formatDateIndian(exp.expenseDate)}</td>
                         <td>
-                          <span className="badge-soft badge-soft-info">
-                            {exp.categoryIcon || '📦'} {exp.categoryName || 'Other'}
-                          </span>
+                          <div className="d-flex flex-wrap align-items-center gap-1">
+                            <span className="badge-soft badge-soft-info">
+                              {exp.categoryIcon || '📦'} {exp.categoryName || 'Other'}
+                            </span>
+                            {isDebtRecord(exp) && (
+                              <span
+                                className="px-1.5 py-0 rounded-pill fw-bold text-nowrap"
+                                style={{
+                                  fontSize: '10px',
+                                  backgroundColor: 'rgba(139, 92, 246, 0.22)',
+                                  color: '#C4B5FD',
+                                  border: '1px solid rgba(139, 92, 246, 0.4)'
+                                }}
+                              >
+                                🏦 Debt/EMI
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td>
                           <div className="d-flex align-items-center gap-1.5">

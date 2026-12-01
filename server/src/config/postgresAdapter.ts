@@ -95,7 +95,8 @@ const COLUMN_MAP: Record<string, string> = {
   'ErrorMessage': 'error_message',
   'Status': 'status',
   'Recipient': 'recipient',
-  'Subject': 'subject'
+  'Subject': 'subject',
+  'IsDebtRepayment': 'is_debt_repayment'
 };
 
 export function translateQuery(query: string, params: Record<string, any> = {}): { sql: string; values: any[] } {

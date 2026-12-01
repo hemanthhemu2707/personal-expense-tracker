@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ExpenseCategory, LoanCategory } from '@expense-tracker/shared';
+import { ExpenseCategory, LoanCategory, isDebtRepaymentExpense } from '@expense-tracker/shared';
 import { api } from '../../services/api';
 import { X, Plus, Edit2, Trash2, Check, Sparkles, Tag, Landmark, AlertCircle, CheckCircle2 } from 'lucide-react';
 
@@ -75,12 +75,14 @@ export const CategoryManageModal: React.FC<Props> = ({
   const [editName, setEditName] = useState('');
   const [editIcon, setEditIcon] = useState('📦');
   const [editType, setEditType] = useState('Expense');
+  const [editIsDebtRepayment, setEditIsDebtRepayment] = useState(false);
 
   // Expense Category Add State
   const [showAddForm, setShowAddForm] = useState(false);
   const [newName, setNewName] = useState('');
   const [newIcon, setNewIcon] = useState('🛍️');
   const [newType, setNewType] = useState('Expense');
+  const [newIsDebtRepayment, setNewIsDebtRepayment] = useState(false);
 
   // Loan Category Edit State
   const [editingLoanCatId, setEditingLoanCatId] = useState<number | null>(null);
@@ -107,6 +109,28 @@ export const CategoryManageModal: React.FC<Props> = ({
     setEditName(cat.name);
     setEditIcon(cat.icon || '📦');
     setEditType(cat.type || 'Expense');
+    setEditIsDebtRepayment(isDebtRepaymentExpense(cat));
+  };
+
+  const handleToggleDebtRepayment = async (cat: ExpenseCategory) => {
+    const nextVal = !isDebtRepaymentExpense(cat);
+    const nextType = nextVal ? (cat.type === 'Transfer' ? 'Transfer' : 'Debt') : (cat.type === 'Debt' ? 'Expense' : cat.type);
+    setLocalCategories(prev =>
+      prev.map(c => (c.id === cat.id ? { ...c, isDebtRepayment: nextVal, type: nextType as any } : c))
+    );
+    try {
+      await api.updateCategory(cat.id, { isDebtRepayment: nextVal, type: nextType });
+      showToast(
+        nextVal
+          ? `"${cat.name}" marked as Loan/Debt Repayment (excluded from Daily Split)`
+          : `"${cat.name}" set as regular Daily Expense`,
+        'success'
+      );
+      onRefresh();
+    } catch (err: any) {
+      showToast(err.message || 'Failed to update category', 'error');
+      api.getCategories().then(cats => setLocalCategories(cats)).catch(() => {});
+    }
   };
 
   const handleSaveEdit = async () => {
@@ -117,20 +141,24 @@ export const CategoryManageModal: React.FC<Props> = ({
     const targetId = editingId;
     const trimmedName = editName.trim();
     const targetIcon = editIcon || '📦';
-    const targetType = editType || 'Expense';
+    const targetIsDebt = editIsDebtRepayment;
+    const targetType = targetIsDebt
+      ? (editType === 'Transfer' ? 'Transfer' : 'Debt')
+      : (editType === 'Debt' ? 'Expense' : (editType || 'Expense'));
 
     setIsSubmitting(true);
     try {
       // Optimistic update locally
       setLocalCategories(prev =>
-        prev.map(c => (c.id === targetId ? { ...c, name: trimmedName, icon: targetIcon, type: targetType as any } : c))
+        prev.map(c => (c.id === targetId ? { ...c, name: trimmedName, icon: targetIcon, type: targetType as any, isDebtRepayment: targetIsDebt } : c))
       );
       setEditingId(null);
 
       const res = await api.updateCategory(targetId, {
         name: trimmedName,
         icon: targetIcon,
-        type: targetType
+        type: targetType,
+        isDebtRepayment: targetIsDebt
       });
 
       if (res && (res as any).category) {
@@ -174,14 +202,18 @@ export const CategoryManageModal: React.FC<Props> = ({
     }
     const trimmedName = newName.trim();
     const finalIcon = newIcon || '📦';
-    const finalType = newType || 'Expense';
+    const finalIsDebt = newIsDebtRepayment;
+    const finalType = finalIsDebt
+      ? (newType === 'Transfer' ? 'Transfer' : 'Debt')
+      : (newType === 'Debt' ? 'Expense' : (newType || 'Expense'));
 
     setIsSubmitting(true);
     try {
       const created = await api.createCategory({
         name: trimmedName,
         icon: finalIcon,
-        type: finalType
+        type: finalType,
+        isDebtRepayment: finalIsDebt
       });
 
       if (created && created.id) {
@@ -192,6 +224,8 @@ export const CategoryManageModal: React.FC<Props> = ({
       }
 
       setNewName('');
+      setNewIsDebtRepayment(false);
+      setNewType('Expense');
       setShowAddForm(false);
       showToast(`Category "${trimmedName}" created!`, 'success');
       onRefresh();
@@ -437,13 +471,46 @@ export const CategoryManageModal: React.FC<Props> = ({
                       className="ios-date-picker"
                       style={{ width: '120px', height: '48px', borderRadius: '12px', fontSize: '14px', padding: '0 10px' }}
                       value={newType}
-                      onChange={e => setNewType(e.target.value)}
+                      onChange={e => {
+                        const val = e.target.value;
+                        setNewType(val);
+                        if (val === 'Debt') setNewIsDebtRepayment(true);
+                        else if (val === 'Expense') setNewIsDebtRepayment(false);
+                      }}
                     >
                       <option value="Expense">Expense</option>
                       <option value="Debt">Debt</option>
                       <option value="Transfer">Transfer</option>
                     </select>
                   </div>
+
+                  {/* Loan / Debt Repayment Checkbox */}
+                  <label
+                    className="d-flex align-items-start gap-2.5 p-2.5 mb-3 rounded-xl border cursor-pointer transition"
+                    style={{
+                      backgroundColor: newIsDebtRepayment ? 'rgba(139, 92, 246, 0.14)' : 'rgba(255, 255, 255, 0.03)',
+                      borderColor: newIsDebtRepayment ? 'rgba(139, 92, 246, 0.5)' : 'rgba(255, 255, 255, 0.1)'
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      className="form-check-input mt-0.5 flex-shrink-0"
+                      style={{ width: '18px', height: '18px', accentColor: '#8B5CF6' }}
+                      checked={newIsDebtRepayment}
+                      onChange={e => {
+                        const checked = e.target.checked;
+                        setNewIsDebtRepayment(checked);
+                        if (checked && newType === 'Expense') setNewType('Debt');
+                        if (!checked && newType === 'Debt') setNewType('Expense');
+                      }}
+                    />
+                    <div>
+                      <div className="text-xs fw-bold text-white">Loan / Debt Repayment Category</div>
+                      <div className="text-[11px]" style={{ color: '#94A3B8' }}>
+                        Debits bank account &amp; shows in Loan Repayment graphs, excluded from Daily Spend Split
+                      </div>
+                    </div>
+                  </label>
 
                   <div className="mb-3">
                     <label className="text-dim fs-9 fw-bold text-uppercase d-block mb-1.5">Selected Icon: {newIcon}</label>
@@ -512,13 +579,46 @@ export const CategoryManageModal: React.FC<Props> = ({
                               className="ios-date-picker py-1 fs-8"
                               style={{ width: '115px', height: '44px', borderRadius: '10px' }}
                               value={editType}
-                              onChange={e => setEditType(e.target.value)}
+                              onChange={e => {
+                                const val = e.target.value;
+                                setEditType(val);
+                                if (val === 'Debt') setEditIsDebtRepayment(true);
+                                else if (val === 'Expense') setEditIsDebtRepayment(false);
+                              }}
                             >
                               <option value="Expense">Expense</option>
                               <option value="Debt">Debt</option>
                               <option value="Transfer">Transfer</option>
                             </select>
                           </div>
+
+                          {/* Edit: Loan / Debt Repayment Checkbox */}
+                          <label
+                            className="d-flex align-items-start gap-2 p-2 mb-2 rounded-xl border cursor-pointer"
+                            style={{
+                              backgroundColor: editIsDebtRepayment ? 'rgba(139, 92, 246, 0.14)' : 'rgba(255, 255, 255, 0.03)',
+                              borderColor: editIsDebtRepayment ? 'rgba(139, 92, 246, 0.5)' : 'rgba(255, 255, 255, 0.1)'
+                            }}
+                          >
+                            <input
+                              type="checkbox"
+                              className="form-check-input mt-0.5 flex-shrink-0"
+                              style={{ width: '17px', height: '17px', accentColor: '#8B5CF6' }}
+                              checked={editIsDebtRepayment}
+                              onChange={e => {
+                                const checked = e.target.checked;
+                                setEditIsDebtRepayment(checked);
+                                if (checked && editType === 'Expense') setEditType('Debt');
+                                if (!checked && editType === 'Debt') setEditType('Expense');
+                              }}
+                            />
+                            <div>
+                              <div className="text-xs fw-bold text-white">Loan / Debt Repayment</div>
+                              <div className="text-[10px]" style={{ color: '#94A3B8' }}>
+                                Exclude from Daily Split; debit bank &amp; show in Debt graphs
+                              </div>
+                            </div>
+                          </label>
 
                           <div className="d-flex flex-wrap gap-1.5 mb-2.5">
                             {popularEmojis.map(emoji => (
@@ -560,22 +660,56 @@ export const CategoryManageModal: React.FC<Props> = ({
                             <span className="fs-3 flex-shrink-0">{cat.icon || '📦'}</span>
                             <div className="min-w-0">
                               <div className="fw-bold text-white fs-6 mb-0 text-truncate">{cat.name}</div>
-                              <span
-                                className={`badge-soft py-0.5 px-2 mt-0.5 d-inline-block ${
-                                  cat.type === 'Debt'
-                                    ? 'badge-soft-danger'
-                                    : cat.type === 'Transfer'
-                                    ? 'badge-soft-info'
-                                    : 'badge-soft-success'
-                                }`}
-                                style={{ fontSize: '10px' }}
-                              >
-                                {cat.type || 'Expense'}
-                              </span>
+                              <div className="d-flex flex-wrap align-items-center gap-1.5 mt-0.5">
+                                <span
+                                  className={`badge-soft py-0.5 px-2 d-inline-block ${
+                                    cat.type === 'Debt'
+                                      ? 'badge-soft-danger'
+                                      : cat.type === 'Transfer'
+                                      ? 'badge-soft-info'
+                                      : 'badge-soft-success'
+                                  }`}
+                                  style={{ fontSize: '10px' }}
+                                >
+                                  {cat.type || 'Expense'}
+                                </span>
+                                {isDebtRepaymentExpense(cat) && (
+                                  <span
+                                    className="px-2 py-0.5 rounded-full fw-bold"
+                                    style={{
+                                      fontSize: '10px',
+                                      backgroundColor: 'rgba(139, 92, 246, 0.2)',
+                                      color: '#C4B5FD',
+                                      border: '1px solid rgba(139, 92, 246, 0.35)'
+                                    }}
+                                  >
+                                    🏦 Debt/EMI (No Daily Split)
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           </div>
 
-                          <div className="d-flex align-items-center gap-1 flex-shrink-0">
+                          <div className="d-flex align-items-center gap-2 flex-shrink-0">
+                            <label
+                              className="d-flex align-items-center gap-1.5 px-2 py-1 rounded-xl border cursor-pointer"
+                              style={{
+                                backgroundColor: isDebtRepaymentExpense(cat) ? 'rgba(139, 92, 246, 0.16)' : 'rgba(255, 255, 255, 0.04)',
+                                borderColor: isDebtRepaymentExpense(cat) ? 'rgba(139, 92, 246, 0.45)' : 'rgba(255, 255, 255, 0.1)',
+                                fontSize: '11px',
+                                color: isDebtRepaymentExpense(cat) ? '#DDD6FE' : '#94A3B8'
+                              }}
+                              title="Check if this category is for Loan/Debt repayment (excluded from Daily Split)"
+                            >
+                              <input
+                                type="checkbox"
+                                className="form-check-input m-0"
+                                style={{ width: '15px', height: '15px', accentColor: '#8B5CF6', cursor: 'pointer' }}
+                                checked={isDebtRepaymentExpense(cat)}
+                                onChange={() => handleToggleDebtRepayment(cat)}
+                              />
+                              <span className="fw-semibold d-none d-sm-inline">Debt</span>
+                            </label>
                             <button
                               type="button"
                               className="btn btn-sm btn-outline-secondary p-2 rounded-xl text-slate-300 hover:text-white"

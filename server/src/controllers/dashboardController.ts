@@ -5,6 +5,7 @@ import {
   calculateTargetEngine,
   generateDailySpendingPoints,
   calculateCategoryDistribution,
+  calculateDebtRepaymentDistribution,
   DashboardPayload,
   Expense,
   Loan,
@@ -34,7 +35,7 @@ async function getReferenceData(pool: any): Promise<{ categories: ExpenseCategor
 
   try {
     const [catRes, lcRes, pmRes] = await Promise.all([
-      pool.request().query('SELECT Id AS id, Name AS name, Icon AS icon, Type AS type, IsActive AS isActive FROM ExpenseCategories WHERE IsActive = 1'),
+      pool.request().query('SELECT Id AS id, Name AS name, Icon AS icon, Type AS type, COALESCE(IsDebtRepayment, FALSE) AS isDebtRepayment, IsActive AS isActive FROM ExpenseCategories WHERE IsActive = 1'),
       pool.request().query('SELECT Id AS id, Name AS name, Icon AS icon, Direction AS direction, IsActive AS isActive FROM LoanCategories WHERE IsActive = 1 ORDER BY Id ASC').catch(() => ({ recordset: [] })),
       pool.request().query('SELECT Id AS id, Name AS name FROM PaymentMethods').catch(() => ({ recordset: [] }))
     ]);
@@ -115,6 +116,8 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
                 e.IsActive AS isActive,
                 c.Name AS categoryName,
                 c.Icon AS categoryIcon,
+                c.Type AS categoryType,
+                COALESCE(c.IsDebtRepayment, FALSE) AS isDebtRepayment,
                 p.Name AS paymentMethodName,
                 b.BankName AS bankName
               FROM Expenses e
@@ -263,6 +266,8 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
           ...e,
           categoryName: cat?.name || 'Other',
           categoryIcon: cat?.icon || '📦',
+          categoryType: cat?.type || 'Expense',
+          isDebtRepayment: Boolean(cat?.isDebtRepayment),
           paymentMethodName: pm?.name || 'UPI'
         };
       })
@@ -316,8 +321,9 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
   // 14-day spending trajectory
   const dailySpendingHistory = generateDailySpendingPoints(expenses, metrics.dailyTarget, 14, new Date());
 
-  // Category Distribution
+  // Category Distribution (variable expenses) & Debt Repayment Distribution
   const categoryDistribution = calculateCategoryDistribution(expenses);
+  const debtRepaymentDistribution = calculateDebtRepaymentDistribution(expenses);
 
   const payload: DashboardPayload & { dbStatus: any } = {
     user: {
@@ -350,6 +356,7 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
     bankAccounts,
     dailySpendingHistory,
     categoryDistribution,
+    debtRepaymentDistribution,
     dbStatus: getDbStatus()
   };
 
