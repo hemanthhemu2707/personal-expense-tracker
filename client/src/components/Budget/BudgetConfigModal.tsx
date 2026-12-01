@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { User, TargetMetrics, formatINR } from '@expense-tracker/shared';
 import { X, Calendar, Sliders, Shield, Zap, Check, AlertCircle } from 'lucide-react';
 import confetti from 'canvas-confetti';
+import { MobileBottomSheet } from '../Layout/MobileBottomSheet';
 
 interface Props {
   isOpen: boolean;
@@ -90,14 +91,7 @@ export const BudgetConfigModal: React.FC<Props> = ({
   const safePoolPreview = Math.max(0, parsedIncome - fixedCommitments - parsedSavings);
 
   return (
-    <div className="ios-modal-backdrop" onClick={onClose}>
-      <div
-        className="ios-modal-sheet d-flex flex-column"
-        style={{ maxWidth: '560px', maxHeight: 'min(90vh, 740px)', height: 'auto', display: 'flex', flexDirection: 'column' }}
-        onClick={e => e.stopPropagation()}
-      >
-        <div className="ios-grab-handle flex-shrink-0" />
-
+    <MobileBottomSheet isOpen={isOpen} onClose={onClose} desktopMaxWidth="560px">
         {/* Header (44px min touch target compliant) */}
         <div className="d-flex justify-content-between align-items-center mb-3 flex-shrink-0">
           <div className="d-flex align-items-center gap-3">
@@ -329,7 +323,6 @@ export const BudgetConfigModal: React.FC<Props> = ({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </MobileBottomSheet>
   );
 };

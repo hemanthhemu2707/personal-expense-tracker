@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Loan, LoanType, LoanCategory, BankAccount, formatINR } from '@expense-tracker/shared';
 import { api } from '../../services/api';
+import { MobileBottomSheet } from '../Layout/MobileBottomSheet';
 import {
   X,
   Plus,
@@ -130,20 +131,7 @@ export const AddLoanModal: React.FC<Props> = ({
   };
 
   return (
-    <div className="ios-modal-backdrop" onClick={onClose}>
-      <div
-        className="ios-modal-sheet d-flex flex-column"
-        onClick={e => e.stopPropagation()}
-        style={{
-          maxWidth: '560px',
-          maxHeight: 'min(90vh, 740px)',
-          height: 'auto',
-          display: 'flex',
-          flexDirection: 'column'
-        }}
-      >
-        <div className="ios-grab-handle flex-shrink-0" />
-
+    <MobileBottomSheet isOpen={isOpen} onClose={onClose} desktopMaxWidth="560px">
         {/* Modal Header */}
         <div className="d-flex justify-content-between align-items-center mb-2 flex-shrink-0">
           <div className="d-flex align-items-center gap-2">
@@ -578,7 +566,6 @@ export const AddLoanModal: React.FC<Props> = ({
             </div>
           </div>
         </form>
-      </div>
-    </div>
+    </MobileBottomSheet>
   );
 };

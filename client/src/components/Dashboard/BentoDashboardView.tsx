@@ -192,6 +192,8 @@ export const BentoDashboardView: React.FC<Props> = ({
   isRefreshing,
   toastMessage
 }) => {
+  const [activeBankIdx, setActiveBankIdx] = useState(0);
+
   // 1. Core Financial Calculations
   const totalLiquid = (bankAccounts || []).reduce((sum, a) => sum + Number(a.currentBalance || 0), 0);
   const spentToday = Number(metrics?.spentToday || 0);
@@ -561,54 +563,46 @@ export const BentoDashboardView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* 1. TOP EDITORIAL GREETING BANNER (Exact Match to Prototype Screenshot) */}
-      <div className="pt-1 px-1">
-        <div
-          style={{
-            fontSize: '11px',
-            fontWeight: 700,
-            letterSpacing: '1.2px',
-            color: theme.textMuted,
-            textTransform: 'uppercase',
-            marginBottom: '4px',
-          }}
-        >
-          {todayDateString}
+      {/* 1. COMPACT EDITORIAL GREETING STRIP (Puts Today's Budget immediately in view) */}
+      <div className="d-flex align-items-center justify-content-between gap-2 pt-0.5 px-1">
+        <div className="min-w-0">
+          <div
+            className="text-truncate"
+            style={{
+              fontSize: '10px',
+              fontWeight: 700,
+              letterSpacing: '0.9px',
+              color: theme.textMuted,
+              textTransform: 'uppercase',
+            }}
+          >
+            {todayDateString}
+          </div>
+          <h1
+            className="mb-0 text-truncate"
+            style={{
+              fontSize: '20px',
+              fontWeight: 800,
+              letterSpacing: '-0.4px',
+              color: theme.textPrimary,
+              lineHeight: '26px',
+            }}
+          >
+            {getGreeting()}, {userFirstName}
+          </h1>
         </div>
-        <h1
-          style={{
-            fontSize: '28px',
-            fontWeight: 800,
-            letterSpacing: '-0.5px',
-            color: theme.textPrimary,
-            lineHeight: '34px',
-            marginBottom: '4px',
-          }}
-        >
-          {getGreeting()}, {userFirstName}
-        </h1>
-        <p
-          style={{
-            fontSize: '13px',
-            color: theme.textSecondary,
-            lineHeight: '18px',
-            marginBottom: '10px',
-          }}
-        >
-          Here's a clear look at today and your {currentMonthName} finances.
-        </p>
 
         {/* Sync Status Badge */}
         <div
-          className="d-inline-flex align-items-center gap-1.5 px-2.5 py-1 rounded-full mb-1"
+          className="d-inline-flex align-items-center gap-1.5 px-2.5 py-1 rounded-full shrink-0"
           style={{
             backgroundColor: 'rgba(16, 185, 129, 0.12)',
             border: '1px solid rgba(16, 185, 129, 0.25)',
           }}
         >
-          <span className="d-inline-block w-2 h-2 rounded-full" style={{ backgroundColor: '#10B981' }} />
-          <span style={{ fontSize: '11px', fontWeight: 600, color: '#10B981' }}>
-            All accounts synced
+          <span className="d-inline-block w-1.5 h-1.5 rounded-full" style={{ backgroundColor: '#10B981' }} />
+          <span style={{ fontSize: '10px', fontWeight: 700, color: '#10B981' }}>
+            Synced
           </span>
         </div>
       </div>
@@ -796,19 +790,55 @@ export const BentoDashboardView: React.FC<Props> = ({
             )}
           </div>
 
-          <div className="text-right">
-            <div
-              className="text-lg font-bold"
-              style={{
-                fontVariantNumeric: 'tabular-nums',
-                color: dailyPercentage > 100 ? theme.statusDanger : vibe.color,
-              }}
-            >
-              {dailyPercentage}%
+          <div className="d-flex align-items-center gap-2.5 shrink-0">
+            <div className="text-right">
+              <div
+                className="text-sm font-bold"
+                style={{
+                  fontVariantNumeric: 'tabular-nums',
+                  color: dailyPercentage > 100 ? theme.statusDanger : vibe.color,
+                }}
+              >
+                {dailyRemaining > 0 ? `${formatAmount(dailyRemaining)} left` : 'Cap exceeded'}
+              </div>
+              <div className="text-[10px] font-medium" style={{ color: theme.textMuted }}>
+                of daily cap
+              </div>
             </div>
-            <div className="text-[11px] font-medium" style={{ color: theme.textMuted }}>
-              {dailyRemaining > 0 ? `${formatAmount(dailyRemaining)} left` : 'Cap exceeded'}
-            </div>
+
+            {/* Circular Burn Ring Gauge */}
+            {(() => {
+              const r = 19;
+              const circ = 2 * Math.PI * r;
+              const pctClamped = Math.min(100, Math.max(0, dailyPercentage));
+              const offset = circ - (pctClamped / 100) * circ;
+              const ringColor = dailyPercentage > 100 ? theme.statusDanger : dailyPercentage > 80 ? theme.statusWarning : vibe.color;
+              return (
+                <div className="position-relative d-flex align-items-center justify-content-center" style={{ width: '48px', height: '48px' }}>
+                  <svg width="48" height="48" viewBox="0 0 48 48" style={{ transform: 'rotate(-90deg)' }}>
+                    <circle cx="24" cy="24" r={r} fill="none" stroke={theme.surfaceSubtle} strokeWidth="4.5" />
+                    <circle
+                      cx="24"
+                      cy="24"
+                      r={r}
+                      fill="none"
+                      stroke={ringColor}
+                      strokeWidth="4.5"
+                      strokeLinecap="round"
+                      strokeDasharray={circ}
+                      strokeDashoffset={offset}
+                      style={{ transition: 'stroke-dashoffset 0.5s ease-out' }}
+                    />
+                  </svg>
+                  <span
+                    className="position-absolute font-bold"
+                    style={{ fontSize: '10px', color: ringColor, fontVariantNumeric: 'tabular-nums' }}
+                  >
+                    {dailyPercentage}%
+                  </span>
+                </div>
+              );
+            })()}
           </div>
         </div>
 
@@ -1064,8 +1094,16 @@ export const BentoDashboardView: React.FC<Props> = ({
           </button>
         </div>
 
-        {/* Apple Wallet Bank Cards Deck */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '100%' }}>
+        {/* Apple Wallet Horizontal Swipeable Bank Cards Carousel */}
+        <div
+          className="wallet-carousel"
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            const cardWidth = el.scrollWidth / Math.max(1, (bankAccounts || []).length);
+            const idx = Math.round(el.scrollLeft / Math.max(1, cardWidth));
+            if (idx !== activeBankIdx) setActiveBankIdx(idx);
+          }}
+        >
           {bankAccounts && bankAccounts.length > 0 ? (
             bankAccounts.map((bank) => {
               const balance = Number(bank.currentBalance || 0);
@@ -1077,7 +1115,7 @@ export const BentoDashboardView: React.FC<Props> = ({
               return (
                 <div
                   key={bank.id}
-                  className="rounded-3xl border transition-all active:scale-[0.99]"
+                  className="wallet-carousel-card rounded-3xl border transition-all active:scale-[0.99]"
                   style={{
                     background: visual.gradient,
                     borderColor: 'rgba(255, 255, 255, 0.15)',
@@ -1253,7 +1291,7 @@ export const BentoDashboardView: React.FC<Props> = ({
             })
           ) : (
             <div
-              className="p-4 rounded-2xl text-center text-xs"
+              className="p-4 rounded-2xl text-center text-xs w-100"
               style={{
                 backgroundColor: theme.surfaceSubtle,
                 color: theme.textMuted,
@@ -1263,6 +1301,23 @@ export const BentoDashboardView: React.FC<Props> = ({
             </div>
           )}
         </div>
+
+        {/* Carousel Page Dot Indicators */}
+        {bankAccounts && bankAccounts.length > 1 && (
+          <div className="d-flex align-items-center justify-content-center gap-1.5 mt-2.5">
+            {bankAccounts.map((b, idx) => (
+              <span
+                key={b.id}
+                className="rounded-pill transition-all"
+                style={{
+                  width: activeBankIdx === idx ? '18px' : '6px',
+                  height: '6px',
+                  backgroundColor: activeBankIdx === idx ? theme.accentPrimary : 'rgba(148, 163, 184, 0.35)'
+                }}
+              />
+            ))}
+          </div>
+        )}
       </div>
 
       {/* 5. UNIFIED QUICK ACTIONS & TOOLS HUB */}

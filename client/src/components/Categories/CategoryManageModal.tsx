@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { ExpenseCategory, LoanCategory, isDebtRepaymentExpense } from '@expense-tracker/shared';
 import { api } from '../../services/api';
 import { X, Plus, Edit2, Trash2, Check, Sparkles, Tag, Landmark, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { MobileBottomSheet } from '../Layout/MobileBottomSheet';
 
 interface Props {
   isOpen: boolean;
@@ -337,24 +338,8 @@ export const CategoryManageModal: React.FC<Props> = ({
   };
 
   return (
-    <div className="ios-modal-backdrop" onClick={onClose}>
-      <div
-        className="ios-modal-sheet d-flex flex-column"
-        style={{
-          maxWidth: '560px',
-          maxHeight: 'min(92vh, 760px)',
-          height: 'auto',
-          display: 'flex',
-          flexDirection: 'column',
-          backgroundColor: '#0F172A',
-          border: '1px solid rgba(255, 255, 255, 0.1)',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.65)'
-        }}
-        onClick={e => e.stopPropagation()}
-      >
-        <div className="ios-grab-handle flex-shrink-0" />
-
-        {/* Dynamic Toast Feedback inside modal */}
+    <MobileBottomSheet isOpen={isOpen} onClose={onClose} desktopMaxWidth="560px">
+      {/* Dynamic Toast Feedback inside modal */}
         {toastMessage && (
           <div
             className={`px-3 py-2 rounded-2xl d-flex align-items-center gap-2 mb-2 flex-shrink-0 shadow-lg border animate-bounce ${
@@ -950,7 +935,6 @@ export const CategoryManageModal: React.FC<Props> = ({
             </>
           )}
         </div>
-      </div>
-    </div>
+    </MobileBottomSheet>
   );
 };

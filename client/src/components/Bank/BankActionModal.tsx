@@ -23,6 +23,7 @@ import { api } from '../../services/api';
 import confetti from 'canvas-confetti';
 import { haptics } from '../../utils/haptics';
 import { DeleteConfirmModal } from '../Common/DeleteConfirmModal';
+import { MobileBottomSheet } from '../Layout/MobileBottomSheet';
 
 interface Props {
   isOpen: boolean;
@@ -308,14 +309,7 @@ export const BankActionModal: React.FC<Props> = ({
   };
 
   return (
-    <div className="ios-modal-backdrop" onClick={onClose}>
-      <div
-        className="ios-modal-sheet d-flex flex-column"
-        onClick={e => e.stopPropagation()}
-        style={{ maxWidth: '580px', maxHeight: 'min(90vh, 760px)', height: 'auto', display: 'flex', flexDirection: 'column' }}
-      >
-        <div className="ios-grab-handle flex-shrink-0" />
-
+    <MobileBottomSheet isOpen={isOpen} onClose={onClose} desktopMaxWidth="580px">
         {/* Header */}
         <div className="d-flex justify-content-between align-items-center mb-2 flex-shrink-0">
           <div className="d-flex align-items-center gap-2">
@@ -1135,7 +1129,6 @@ export const BankActionModal: React.FC<Props> = ({
           </div>
         )}
         </div>
-      </div>
 
       {txToDelete && (
         <DeleteConfirmModal
@@ -1154,6 +1147,6 @@ export const BankActionModal: React.FC<Props> = ({
           isDeleting={isDeletingTx}
         />
       )}
-    </div>
+    </MobileBottomSheet>
   );
 };

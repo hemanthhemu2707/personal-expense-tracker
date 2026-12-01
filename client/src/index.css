@@ -552,7 +552,7 @@ body {
 
 @media (min-width: 768px) {
   .ios-modal-sheet {
-    max-width: 580px;
+    max-width: var(--sheet-desktop-max-w, 580px);
     margin: auto; /* Flexbox auto-margin centers when small, and starts at top with scroll when large! */
     border-radius: 28px;
     border-bottom: 1px solid var(--ios-border-highlight);
@@ -628,6 +628,56 @@ body {
 @keyframes slideUp {
   from { transform: translateY(100%); }
   to { transform: translateY(0); }
+}
+
+@keyframes skeletonShimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.04) 25%,
+    rgba(255, 255, 255, 0.11) 50%,
+    rgba(255, 255, 255, 0.04) 75%
+  );
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.5s infinite linear;
+  border-radius: 16px;
+}
+
+[data-theme="light"] .skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    rgba(15, 23, 42, 0.05) 25%,
+    rgba(15, 23, 42, 0.11) 50%,
+    rgba(15, 23, 42, 0.05) 75%
+  );
+  background-size: 200% 100%;
+}
+
+/* Apple Wallet Horizontal Snap Carousel */
+.wallet-carousel {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  gap: 12px;
+  scrollbar-width: none;
+}
+.wallet-carousel::-webkit-scrollbar {
+  display: none;
+}
+.wallet-carousel-card {
+  scroll-snap-align: center;
+  flex: 0 0 88%;
+  min-width: 270px;
+}
+@media (min-width: 768px) {
+  .wallet-carousel-card {
+    flex: 0 0 320px;
+  }
 }
 
 /* ============================================================================

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { Bell, X, Sparkles } from 'lucide-react';
 import { InAppNotificationPayload } from '../../services/notificationService';
 import { SemanticTheme } from '../../theme/tokens';
@@ -28,16 +29,17 @@ export const NotificationToast: React.FC<Props> = ({ theme }) => {
     return () => window.removeEventListener('fintracker_inapp_notification', handler);
   }, []);
 
-  if (!currentNotification) return null;
+  if (!currentNotification || typeof document === 'undefined') return null;
 
-  return (
+  return createPortal(
     <div
-      className="position-fixed top-0 start-50 translate-middle-x z-3 px-3 pt-3"
+      className="position-fixed top-0 start-50 translate-middle-x px-3"
       style={{
         maxWidth: '420px',
         width: '100%',
+        paddingTop: 'max(16px, calc(env(safe-area-inset-top, 16px) + 10px))',
         pointerEvents: 'none',
-        zIndex: 9999,
+        zIndex: 10020,
       }}
     >
       <div
@@ -108,6 +110,7 @@ export const NotificationToast: React.FC<Props> = ({ theme }) => {
           <X size={16} />
         </button>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

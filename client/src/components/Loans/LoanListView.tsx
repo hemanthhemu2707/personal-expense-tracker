@@ -37,7 +37,9 @@ import {
   Filter,
   ArrowUpRight,
   ArrowDownLeft,
-  Share2
+  Share2,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 import { safeShareText } from '../../services/shareService';
 import { api } from '../../services/api';
@@ -46,6 +48,7 @@ import { ReceivedAcknowledgementModal } from './ReceivedAcknowledgementModal';
 import { AddLoanModal } from './AddLoanModal';
 import { DebtPrepaymentSimulator } from './DebtPrepaymentSimulator';
 import { DeleteConfirmModal } from '../Common/DeleteConfirmModal';
+import { MobileBottomSheet } from '../Layout/MobileBottomSheet';
 import { haptics } from '../../utils/haptics';
 
 interface Props {
@@ -79,6 +82,11 @@ export const LoanListView: React.FC<Props> = ({
   const [selectedLoan, setSelectedLoan] = useState<Loan | null>(null);
   const [activeModal, setActiveModal] = useState<'repay' | 'adjust' | 'schedule' | 'create' | 'edit-loan' | 'edit-repayment' | null>(null);
   const [scheduleTab, setScheduleTab] = useState<'history' | 'amortization'>('history');
+  const [expandedLoanIds, setExpandedLoanIds] = useState<Record<number, boolean>>({});
+  const toggleLoanExpand = (id: number) => {
+    haptics.light();
+    setExpandedLoanIds(prev => ({ ...prev, [id]: !prev[id] }));
+  };
 
   // Global Repayments Ledger
   const [allRepayments, setAllRepayments] = useState<LoanRepayment[]>([]);
@@ -459,110 +467,142 @@ export const LoanListView: React.FC<Props> = ({
               </div>
             </div>
 
-            {/* Commitments & Terms */}
-            <div className="p-2.5 rounded-3 mb-3 fs-8 border" style={{ backgroundColor: 'var(--ios-surface-subtle, #1E293B)', borderColor: 'var(--ios-border-hairline, #1F2937)' }}>
-              <div className="d-flex justify-content-between mb-1">
-                <span className="text-dim">Monthly Commitment:</span>
-                <span className="mono-font fw-bold text-white">
-                  {formatINR(loan.monthlyEMI)} {isGold ? '/mo interest' : ''}
-                </span>
-              </div>
-              {(() => {
-                const today = new Date().getDate();
-                const dueDay = loan.emiDayOfMonth || 5;
-                let daysLeft = dueDay - today;
-                if (daysLeft < 0) daysLeft += 30;
-                const isUrgent = daysLeft <= 3;
-                return (
-                  <div className="d-flex justify-content-between align-items-center mb-1">
-                    <span className="text-dim">Auto-Debit:</span>
-                    <span className={`badge-soft fs-8 fw-bold ${isUrgent ? 'badge-soft-warning' : 'badge-soft-info'}`}>
-                      {daysLeft === 0 ? '⚠️ Due TODAY' : `⏰ in ${daysLeft}d (${getOrdinalSuffix(dueDay)})`}
-                    </span>
-                  </div>
-                );
-              })()}
-              {loan.maturityDate && (
-                <div className="d-flex justify-content-between">
-                  <span className="text-dim">Target Maturity:</span>
-                  <span className="mono-font text-light">{loan.maturityDate}</span>
-                </div>
-              )}
-              {/* Debt-Free Runway Milestone */}
-              {loan.currentOutstanding > 0 && loan.monthlyEMI > 0 && (
-                <div className="d-flex justify-content-between align-items-center mt-1 pt-1 border-top border-white border-opacity-10">
-                  <span className="text-dim">Debt-Free Runway:</span>
-                  <span className="badge-soft badge-soft-success fs-9 fw-bold">
-                    🏁 {(() => {
-                      const months = Math.ceil(Number(loan.currentOutstanding) / Number(loan.monthlyEMI));
-                      const d = new Date();
-                      d.setMonth(d.getMonth() + months);
-                      return `${d.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })} (${months}m)`;
-                    })()}
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
+            {/* Compact Auto-Debit & Quick Pay Strip */}
+            {(() => {
+              const today = new Date().getDate();
+              const dueDay = loan.emiDayOfMonth || 5;
+              let daysLeft = dueDay - today;
+              if (daysLeft < 0) daysLeft += 30;
+              const isUrgent = daysLeft <= 3;
+              const isExpanded = Boolean(expandedLoanIds[loan.id]);
 
-          {/* Action Buttons (2-Row Responsive Layout) */}
-          <div className="pt-2 border-top border-white border-opacity-10 d-flex flex-column gap-1.5">
-            <div className="d-flex align-items-center gap-1.5 w-100">
-              <button
-                className="btn btn-sm btn-success flex-fill fw-bold py-1.5 text-nowrap d-flex align-items-center justify-content-center gap-1"
-                style={{ background: '#10b981', borderColor: '#10b981' }}
-                onClick={() => openRepayModal(loan, 'Monthly EMI')}
-              >
-                <span>Pay EMI</span>
-              </button>
-              <button
-                className="btn btn-sm flex-fill py-1.5 text-nowrap d-flex align-items-center justify-content-center gap-1 border"
-                style={{ backgroundColor: 'var(--ios-surface-subtle, #1E293B)', borderColor: 'var(--ios-border-hairline, #1F2937)', color: 'var(--ios-text-primary, #F8FAFC)' }}
-                onClick={() => openRepayModal(loan, 'Prepayment')}
-              >
-                <span>Prepay</span>
-              </button>
-            </div>
-            {loan.loanType === 'Informal Borrowing' && (
-              <button
-                type="button"
-                className="btn btn-sm btn-outline-success w-100 fw-semibold d-flex align-items-center justify-content-center gap-1.5 py-1 text-nowrap"
-                style={{ borderColor: 'rgba(37, 211, 102, 0.4)', color: '#25D366' }}
-                onClick={() => {
-                  const amountStr = formatINR(loan.currentOutstanding);
-                  const msg = `Hi, updating our ledger: current outstanding balance for "${loan.loanName}" is ${amountStr}.`;
-                  safeShareText('Loan Balance Update', msg);
-                }}
-              >
-                <Share2 size={13} />
-                <span>Share Balance on WhatsApp</span>
-              </button>
-            )}
-            <div className="d-flex align-items-center gap-1.5 w-100">
-              <button
-                className="btn btn-sm btn-outline-info py-1 px-2.5 flex-fill d-flex align-items-center justify-content-center gap-1 text-nowrap"
-                onClick={() => openScheduleModal(loan)}
-                title="Payments & Schedule History"
-              >
-                <History size={13} className="flex-shrink-0" />
-                <span className="fs-8 fw-semibold">History</span>
-              </button>
-              <button
-                className="btn btn-sm btn-outline-secondary py-1 px-2.5 rounded-3 d-flex align-items-center justify-content-center gap-1 text-dim"
-                onClick={() => openEditLoanModal(loan)}
-                title="Edit Loan Details"
-              >
-                <Edit3 size={13} />
-                <span className="fs-8">Edit</span>
-              </button>
-              <button
-                className="btn btn-sm btn-outline-danger py-1 px-2.5 rounded-3 d-flex align-items-center justify-content-center gap-1"
-                onClick={() => handleDeleteLoan(loan)}
-                title="Delete Loan"
-              >
-                <Trash2 size={13} />
-              </button>
-            </div>
+              return (
+                <>
+                  <div className="d-flex align-items-center justify-content-between gap-2 mb-2.5">
+                    <div className="d-flex align-items-center gap-1.5 flex-wrap">
+                      <span className={`badge-soft fs-9 fw-bold ${isUrgent ? 'badge-soft-warning' : 'badge-soft-info'}`}>
+                        {daysLeft === 0 ? '⚠️ Due TODAY' : `⏰ in ${daysLeft}d (${getOrdinalSuffix(dueDay)})`}
+                      </span>
+                      <span className="mono-font fs-9 text-dim">
+                        EMI {formatINR(loan.monthlyEMI)}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Primary Action Row: 1-Tap Pay EMI + Expand Details */}
+                  <div className="d-flex align-items-center gap-2 w-100">
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-success flex-fill fw-bold py-1.5 text-nowrap d-flex align-items-center justify-content-center gap-1"
+                      style={{ background: '#10b981', borderColor: '#10b981' }}
+                      onClick={() => openRepayModal(loan, 'Monthly EMI')}
+                    >
+                      <span>Pay EMI</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-sm py-1.5 px-2.5 text-nowrap d-flex align-items-center justify-content-center gap-1 border"
+                      style={{
+                        backgroundColor: 'var(--ios-surface-subtle, #1E293B)',
+                        borderColor: 'var(--ios-border-hairline, #1F2937)',
+                        color: 'var(--ios-text-secondary, #94A3B8)'
+                      }}
+                      onClick={() => toggleLoanExpand(loan.id)}
+                    >
+                      <span className="fs-8 fw-semibold">{isExpanded ? 'Less' : 'Details'}</span>
+                      {isExpanded ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                    </button>
+                  </div>
+
+                  {/* Expandable Terms & Secondary Actions */}
+                  {isExpanded && (
+                    <div className="mt-3 pt-2.5 border-top border-white border-opacity-10 animate-fadeIn">
+                      <div className="p-2.5 rounded-3 mb-2.5 fs-8 border" style={{ backgroundColor: 'var(--ios-surface-subtle, #1E293B)', borderColor: 'var(--ios-border-hairline, #1F2937)' }}>
+                        <div className="d-flex justify-content-between mb-1">
+                          <span className="text-dim">Monthly Commitment:</span>
+                          <span className="mono-font fw-bold text-white">
+                            {formatINR(loan.monthlyEMI)} {isGold ? '/mo interest' : ''}
+                          </span>
+                        </div>
+                        {loan.maturityDate && (
+                          <div className="d-flex justify-content-between mb-1">
+                            <span className="text-dim">Target Maturity:</span>
+                            <span className="mono-font text-light">{loan.maturityDate}</span>
+                          </div>
+                        )}
+                        {loan.currentOutstanding > 0 && loan.monthlyEMI > 0 && (
+                          <div className="d-flex justify-content-between align-items-center mt-1 pt-1 border-top border-white border-opacity-10">
+                            <span className="text-dim">Debt-Free Runway:</span>
+                            <span className="badge-soft badge-soft-success fs-9 fw-bold">
+                              🏁 {(() => {
+                                const months = Math.ceil(Number(loan.currentOutstanding) / Number(loan.monthlyEMI));
+                                const d = new Date();
+                                d.setMonth(d.getMonth() + months);
+                                return `${d.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })} (${months}m)`;
+                              })()}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+
+                      <div className="d-flex flex-column gap-1.5">
+                        <div className="d-flex align-items-center gap-1.5 w-100">
+                          <button
+                            type="button"
+                            className="btn btn-sm flex-fill py-1.5 text-nowrap d-flex align-items-center justify-content-center gap-1 border"
+                            style={{ backgroundColor: 'var(--ios-surface-subtle, #1E293B)', borderColor: 'var(--ios-border-hairline, #1F2937)', color: 'var(--ios-text-primary, #F8FAFC)' }}
+                            onClick={() => openRepayModal(loan, 'Prepayment')}
+                          >
+                            <span>Prepay</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-info py-1.5 px-2.5 flex-fill d-flex align-items-center justify-content-center gap-1 text-nowrap"
+                            onClick={() => openScheduleModal(loan)}
+                            title="Payments & Schedule History"
+                          >
+                            <History size={13} className="flex-shrink-0" />
+                            <span className="fs-8 fw-semibold">History</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-secondary py-1.5 px-2.5 rounded-3 d-flex align-items-center justify-content-center gap-1 text-dim"
+                            onClick={() => openEditLoanModal(loan)}
+                            title="Edit Loan Details"
+                          >
+                            <Edit3 size={13} />
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-danger py-1.5 px-2.5 rounded-3 d-flex align-items-center justify-content-center gap-1"
+                            onClick={() => handleDeleteLoan(loan)}
+                            title="Delete Loan"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        </div>
+
+                        {loan.loanType === 'Informal Borrowing' && (
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-success w-100 fw-semibold d-flex align-items-center justify-content-center gap-1.5 py-1 text-nowrap"
+                            style={{ borderColor: 'rgba(37, 211, 102, 0.4)', color: '#25D366' }}
+                            onClick={() => {
+                              const amountStr = formatINR(loan.currentOutstanding);
+                              const msg = `Hi, updating our ledger: current outstanding balance for "${loan.loanName}" is ${amountStr}.`;
+                              safeShareText('Loan Balance Update', msg);
+                            }}
+                          >
+                            <Share2 size={13} />
+                            <span>Share Balance on WhatsApp</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </div>
         </div>
       </div>
@@ -1383,17 +1423,13 @@ export const LoanListView: React.FC<Props> = ({
       )}
 
       {/* MODAL: Log Repayment */}
-      {activeModal === 'repay' && selectedLoan && (
-        <div
-          className="ios-modal-backdrop"
-          onClick={() => setActiveModal(null)}
-        >
-          <div
-            className="ios-modal-sheet d-flex flex-column"
-            onClick={e => e.stopPropagation()}
-            style={{ maxWidth: '540px', maxHeight: 'min(90vh, 740px)', height: 'auto', display: 'flex', flexDirection: 'column' }}
-          >
-            <div className="ios-grab-handle flex-shrink-0" />
+      <MobileBottomSheet
+        isOpen={activeModal === 'repay' && Boolean(selectedLoan)}
+        onClose={() => setActiveModal(null)}
+        desktopMaxWidth="540px"
+      >
+        {selectedLoan && (
+          <>
             <div className="d-flex justify-content-between align-items-center mb-2 flex-shrink-0">
               <div className="d-flex align-items-center gap-2">
                 <div
@@ -1601,22 +1637,18 @@ export const LoanListView: React.FC<Props> = ({
                 </div>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </MobileBottomSheet>
 
       {/* MODAL: Adjust Balance */}
-      {activeModal === 'adjust' && selectedLoan && (
-        <div
-          className="ios-modal-backdrop"
-          onClick={() => setActiveModal(null)}
-        >
-          <div
-            className="ios-modal-sheet d-flex flex-column"
-            onClick={e => e.stopPropagation()}
-            style={{ maxWidth: '480px', maxHeight: 'min(90vh, 700px)', height: 'auto', display: 'flex', flexDirection: 'column' }}
-          >
-            <div className="ios-grab-handle flex-shrink-0" />
+      <MobileBottomSheet
+        isOpen={activeModal === 'adjust' && Boolean(selectedLoan)}
+        onClose={() => setActiveModal(null)}
+        desktopMaxWidth="480px"
+      >
+        {selectedLoan && (
+          <>
             <div className="d-flex justify-content-between align-items-center mb-2 flex-shrink-0">
               <h6 className="modal-title fw-bold text-white mb-0">
                 Adjust Opening Balance: {selectedLoan.loanName}
@@ -1702,22 +1734,18 @@ export const LoanListView: React.FC<Props> = ({
                 </div>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </MobileBottomSheet>
 
       {/* MODAL: History, Repayments & Amortization Schedule */}
-      {activeModal === 'schedule' && selectedLoan && (
-        <div
-          className="ios-modal-backdrop"
-          onClick={() => setActiveModal(null)}
-        >
-          <div
-            className="ios-modal-sheet d-flex flex-column"
-            onClick={e => e.stopPropagation()}
-            style={{ maxWidth: '840px', maxHeight: 'min(90vh, 760px)', height: 'auto', display: 'flex', flexDirection: 'column' }}
-          >
-            <div className="ios-grab-handle flex-shrink-0" />
+      <MobileBottomSheet
+        isOpen={activeModal === 'schedule' && Boolean(selectedLoan)}
+        onClose={() => setActiveModal(null)}
+        desktopMaxWidth="840px"
+      >
+        {selectedLoan && (
+          <>
             <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-2 mb-2.5 flex-shrink-0">
               <div>
                 <div className="d-flex align-items-center gap-2 mb-1">
@@ -1980,22 +2008,19 @@ export const LoanListView: React.FC<Props> = ({
                 )
               )}
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </MobileBottomSheet>
 
       {/* MODAL: Edit Repayment */}
-      {activeModal === 'edit-repayment' && selectedRepayment && selectedLoan && (
-        <div
-          className="ios-modal-backdrop"
-          onClick={() => setActiveModal('schedule')}
-        >
-          <div
-            className="ios-modal-sheet d-flex flex-column"
-            onClick={e => e.stopPropagation()}
-            style={{ maxWidth: '520px', maxHeight: 'min(90vh, 740px)', height: 'auto', display: 'flex', flexDirection: 'column' }}
-          >
-            <div className="ios-grab-handle flex-shrink-0" />
+      <MobileBottomSheet
+        isOpen={activeModal === 'edit-repayment' && Boolean(selectedRepayment) && Boolean(selectedLoan)}
+        onClose={() => setActiveModal('schedule')}
+        desktopMaxWidth="520px"
+        zIndex={9995}
+      >
+        {selectedRepayment && selectedLoan && (
+          <>
             <div className="d-flex justify-content-between align-items-center mb-2 flex-shrink-0">
               <h6 className="modal-title fw-bold text-white mb-0">
                 Edit Payment: {selectedLoan.loanName}
@@ -2092,22 +2117,18 @@ export const LoanListView: React.FC<Props> = ({
                 </div>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </MobileBottomSheet>
 
       {/* MODAL: Edit Loan Details */}
-      {activeModal === 'edit-loan' && selectedLoan && (
-        <div
-          className="ios-modal-backdrop"
-          onClick={() => setActiveModal(null)}
-        >
-          <div
-            className="ios-modal-sheet d-flex flex-column"
-            onClick={e => e.stopPropagation()}
-            style={{ maxWidth: '560px', maxHeight: 'min(90vh, 740px)', height: 'auto', display: 'flex', flexDirection: 'column' }}
-          >
-            <div className="ios-grab-handle flex-shrink-0" />
+      <MobileBottomSheet
+        isOpen={activeModal === 'edit-loan' && Boolean(selectedLoan)}
+        onClose={() => setActiveModal(null)}
+        desktopMaxWidth="560px"
+      >
+        {selectedLoan && (
+          <>
             <div className="d-flex justify-content-between align-items-center mb-2 flex-shrink-0">
               <h6 className="modal-title fw-bold text-white mb-0">
                 Edit Loan: {selectedLoan.loanName}
@@ -2247,9 +2268,9 @@ export const LoanListView: React.FC<Props> = ({
                 </div>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </MobileBottomSheet>
 
       {/* EMI Commitments Configuration Modal */}
       <EmiCommitmentsModal

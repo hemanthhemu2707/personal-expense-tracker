@@ -7,6 +7,7 @@ import {
   formatDateIndian
 } from '@expense-tracker/shared';
 import { api } from '../../services/api';
+import { MobileBottomSheet } from '../Layout/MobileBottomSheet';
 import {
   X,
   Mail,
@@ -252,14 +253,7 @@ export const EmailConfigModal: React.FC<Props> = ({ isOpen, onClose, user }) => 
   if (!isOpen) return null;
 
   return (
-    <div className="ios-modal-backdrop" onClick={onClose}>
-      <div
-        className="ios-modal-sheet d-flex flex-column"
-        style={{ maxWidth: '640px', maxHeight: 'min(90vh, 760px)', height: 'auto', display: 'flex', flexDirection: 'column' }}
-        onClick={e => e.stopPropagation()}
-      >
-        <div className="ios-grab-handle flex-shrink-0" />
-
+    <MobileBottomSheet isOpen={isOpen} onClose={onClose} desktopMaxWidth="640px">
         {/* Header */}
         <div className="d-flex justify-content-between align-items-center mb-3">
           <div className="d-flex align-items-center gap-2">
@@ -1025,7 +1019,7 @@ export const EmailConfigModal: React.FC<Props> = ({ isOpen, onClose, user }) => 
         {activeLogPreview && (
           <div
             className="ios-modal-backdrop"
-            style={{ zIndex: 1080 }}
+            style={{ zIndex: 10050 }}
             onClick={() => setActiveLogPreview(null)}
           >
             <div
@@ -1078,7 +1072,6 @@ export const EmailConfigModal: React.FC<Props> = ({ isOpen, onClose, user }) => 
             </div>
           </div>
         )}
-      </div>
-    </div>
+    </MobileBottomSheet>
   );
 };

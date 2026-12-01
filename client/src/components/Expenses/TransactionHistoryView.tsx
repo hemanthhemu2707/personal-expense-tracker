@@ -100,6 +100,184 @@ const CATEGORY_COLORS = [
   '#64748b'  // Slate
 ];
 
+function getCategoryTint(categoryName?: string, isDebt?: boolean): { bg: string; color: string } {
+  if (isDebt) return { bg: 'rgba(139, 92, 246, 0.2)', color: '#C4B5FD' };
+  const n = (categoryName || '').toLowerCase();
+  if (n.includes('food') || n.includes('tea') || n.includes('coffee')) return { bg: 'rgba(245, 158, 11, 0.18)', color: '#FBBF24' };
+  if (n.includes('petrol') || n.includes('travel') || n.includes('fuel')) return { bg: 'rgba(56, 189, 248, 0.18)', color: '#38BDF8' };
+  if (n.includes('shop') || n.includes('entertain')) return { bg: 'rgba(236, 72, 153, 0.18)', color: '#F472B6' };
+  if (n.includes('med') || n.includes('health')) return { bg: 'rgba(244, 63, 94, 0.18)', color: '#FB7185' };
+  if (n.includes('home') || n.includes('family') || n.includes('rent')) return { bg: 'rgba(16, 185, 129, 0.18)', color: '#34D399' };
+  return { bg: 'rgba(99, 102, 241, 0.16)', color: '#818CF8' };
+}
+
+interface SwipeRowProps {
+  exp: Expense;
+  isDebt: boolean;
+  isDuplicate: boolean;
+  formattedAmount: string;
+  onEdit?: (exp: Expense) => void;
+  onDelete: (exp: Expense) => void;
+  onQuickCat: (exp: Expense) => void;
+}
+
+const SwipeableMobileExpenseCard: React.FC<SwipeRowProps> = ({
+  exp,
+  isDebt,
+  isDuplicate,
+  formattedAmount,
+  onEdit,
+  onDelete,
+  onQuickCat
+}) => {
+  const [offsetX, setOffsetX] = useState(0);
+  const [swiping, setSwiping] = useState(false);
+  const startXRef = useRef<number | null>(null);
+  const startYRef = useRef<number | null>(null);
+  const isHorizontalRef = useRef<boolean | null>(null);
+
+  const avatarText = exp.categoryIcon || (exp.categoryName ? exp.categoryName.slice(0, 2).toUpperCase() : 'EX');
+  const tint = getCategoryTint(exp.categoryName, isDebt);
+
+  const onTouchStart = (e: React.TouchEvent) => {
+    if (e.touches.length !== 1) return;
+    startXRef.current = e.touches[0].clientX;
+    startYRef.current = e.touches[0].clientY;
+    isHorizontalRef.current = null;
+    setSwiping(true);
+  };
+
+  const onTouchMove = (e: React.TouchEvent) => {
+    if (startXRef.current === null || startYRef.current === null) return;
+    const dx = e.touches[0].clientX - startXRef.current;
+    const dy = e.touches[0].clientY - startYRef.current;
+    if (isHorizontalRef.current === null && (Math.abs(dx) > 8 || Math.abs(dy) > 8)) {
+      isHorizontalRef.current = Math.abs(dx) > Math.abs(dy);
+    }
+    if (isHorizontalRef.current) {
+      const clamped = Math.max(-110, Math.min(110, dx));
+      setOffsetX(clamped);
+    }
+  };
+
+  const onTouchEnd = () => {
+    setSwiping(false);
+    if (offsetX <= -78) {
+      setOffsetX(0);
+      onDelete(exp);
+    } else if (offsetX >= 78) {
+      setOffsetX(0);
+      if (onEdit) onEdit(exp);
+    } else {
+      setOffsetX(0);
+    }
+    startXRef.current = null;
+    startYRef.current = null;
+    isHorizontalRef.current = null;
+  };
+
+  return (
+    <div className="position-relative overflow-hidden rounded-3">
+      {/* Revealed Swipe Action Background */}
+      <div
+        className="position-absolute top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-between px-3 rounded-3"
+        style={{
+          background:
+            offsetX < 0
+              ? 'linear-gradient(90deg, rgba(244,63,94,0.15) 0%, rgba(244,63,94,0.85) 100%)'
+              : offsetX > 0
+              ? 'linear-gradient(90deg, rgba(14,165,233,0.85) 0%, rgba(14,165,233,0.15) 100%)'
+              : 'transparent',
+          pointerEvents: 'none'
+        }}
+      >
+        <span className="text-white fs-8 fw-bold d-flex align-items-center gap-1" style={{ opacity: offsetX > 24 ? 1 : 0 }}>
+          <Pencil size={14} /> Edit
+        </span>
+        <span className="text-white fs-8 fw-bold d-flex align-items-center gap-1" style={{ opacity: offsetX < -24 ? 1 : 0 }}>
+          Delete <Trash2 size={14} />
+        </span>
+      </div>
+
+      {/* Foreground Card */}
+      <div
+        className="p-3 rounded-3 border d-flex align-items-center justify-content-between cursor-pointer position-relative"
+        style={{
+          backgroundColor: 'var(--ios-surface-card, #111827)',
+          borderColor: 'var(--ios-border-hairline, #1F2937)',
+          transform: `translateX(${offsetX}px)`,
+          transition: swiping ? 'none' : 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)'
+        }}
+        onTouchStart={onTouchStart}
+        onTouchMove={onTouchMove}
+        onTouchEnd={onTouchEnd}
+        onClick={() => {
+          if (Math.abs(offsetX) < 5 && onEdit) onEdit(exp);
+        }}
+      >
+        <div className="d-flex align-items-center gap-2.5 min-w-0">
+          <div
+            className="rounded-full d-flex align-items-center justify-content-center fs-7 fw-bold flex-shrink-0 cursor-pointer"
+            style={{
+              width: '38px',
+              height: '38px',
+              backgroundColor: tint.bg,
+              color: tint.color
+            }}
+            onClick={(e) => {
+              e.stopPropagation();
+              onQuickCat(exp);
+            }}
+            title="Tap to change category"
+          >
+            {avatarText}
+          </div>
+          <div className="min-w-0">
+            <div className="d-flex align-items-center gap-1.5">
+              <span className="fs-8 fw-bold text-truncate" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>
+                {exp.description || exp.categoryName}
+              </span>
+              {isDebt && (
+                <span
+                  className="px-1.5 py-0 fs-9 rounded-pill fw-bold text-nowrap"
+                  style={{
+                    backgroundColor: 'rgba(139, 92, 246, 0.22)',
+                    color: '#C4B5FD',
+                    border: '1px solid rgba(139, 92, 246, 0.4)'
+                  }}
+                >
+                  🏦 Debt/EMI
+                </span>
+              )}
+              {isDuplicate && (
+                <span className="badge-soft badge-soft-danger px-1.5 py-0 fs-9 rounded-pill fw-bold text-nowrap">
+                  ⚠️ Duplicate
+                </span>
+              )}
+            </div>
+            <div className="fs-9 text-dim text-truncate">
+              {exp.categoryName} • {exp.paymentMethodName || 'UPI'}
+              {exp.bankName ? ` • ${exp.bankName}` : ''}
+            </div>
+          </div>
+        </div>
+
+        <div className="d-flex align-items-center gap-2 flex-shrink-0 ms-2">
+          <span
+            className="fs-8 fw-bold"
+            style={{
+              color: isDebt ? '#C4B5FD' : 'var(--ios-status-danger, #F43F5E)',
+              fontVariantNumeric: 'tabular-nums'
+            }}
+          >
+            -{formattedAmount}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 export const TransactionHistoryView: React.FC<Props> = ({
   expenses,
   categories,
@@ -149,8 +327,10 @@ export const TransactionHistoryView: React.FC<Props> = ({
   const [activePreset, setActivePreset] = useState<string>('all');
   const [recordNatureFilter, setRecordNatureFilter] = useState<'all' | 'daily' | 'debt'>('all');
 
-  // UI View toggles
-  const [viewMode, setViewMode] = useState<'hybrid' | 'charts' | 'ledger'>('hybrid');
+  // UI View toggles (default to crisp Transactions list on mobile, hybrid on desktop)
+  const [viewMode, setViewMode] = useState<'hybrid' | 'charts' | 'ledger'>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'ledger' : 'hybrid'
+  );
   const [groupByDate, setGroupByDate] = useState<boolean>(true);
   const [velocityPeriod, setVelocityPeriod] = useState<'daily' | 'weekly'>('daily');
   const [dailyChartType, setDailyChartType] = useState<'combo' | 'line' | 'bar'>('combo');
@@ -1231,13 +1411,13 @@ export const TransactionHistoryView: React.FC<Props> = ({
             <button
               type="button"
               className={`btn btn-sm px-2.5 py-1 rounded-2 fs-8 fw-semibold border-0 cursor-pointer transition ${
-                viewMode === 'hybrid' || viewMode === 'ledger'
+                viewMode === 'ledger'
                   ? 'btn-success text-white shadow-sm'
                   : 'text-dim text-hover-white bg-transparent'
               }`}
               onClick={() => setViewMode('ledger')}
             >
-              List
+              Transactions
             </button>
             <button
               type="button"
@@ -1248,7 +1428,18 @@ export const TransactionHistoryView: React.FC<Props> = ({
               }`}
               onClick={() => setViewMode('charts')}
             >
-              Charts
+              Charts &amp; Debt
+            </button>
+            <button
+              type="button"
+              className={`d-none d-md-inline-flex btn btn-sm px-2.5 py-1 rounded-2 fs-8 fw-semibold border-0 cursor-pointer transition ${
+                viewMode === 'hybrid'
+                  ? 'btn-success text-white shadow-sm'
+                  : 'text-dim text-hover-white bg-transparent'
+              }`}
+              onClick={() => setViewMode('hybrid')}
+            >
+              Both
             </button>
           </div>
 
@@ -2248,8 +2439,14 @@ export const TransactionHistoryView: React.FC<Props> = ({
             </div>
           </div>
 
-          {/* MOBILE CARD VIEW (d-md-none) */}
+          {/* MOBILE SWIPEABLE CARD VIEW (d-md-none) */}
           <div className="d-md-none d-flex flex-column gap-2 mb-3">
+            {filteredExpenses.length > 0 && (
+              <div className="d-flex align-items-center justify-content-between px-1 pb-0.5 text-dim" style={{ fontSize: '10px' }}>
+                <span>Swipe right → Edit • Swipe left ← Delete</span>
+                <span>Tap icon to switch category</span>
+              </div>
+            )}
             {filteredExpenses.length > 0 ? (
               groupByDate ? (
                 groupedExpenses.map(grp => {
@@ -2273,186 +2470,34 @@ export const TransactionHistoryView: React.FC<Props> = ({
                         </span>
                       </div>
 
-                      {grp.items.map(exp => {
-                        const avatarText = exp.categoryIcon || (exp.categoryName ? exp.categoryName.slice(0, 2).toUpperCase() : 'EX');
-                        return (
-                          <div
-                            key={exp.id}
-                            className="p-3 rounded-3 border d-flex align-items-center justify-content-between transition-all cursor-pointer"
-                            style={{
-                              backgroundColor: 'var(--ios-surface-card, #111827)',
-                              borderColor: 'var(--ios-border-hairline, #1F2937)'
-                            }}
-                            onClick={() => onEdit && onEdit(exp)}
-                          >
-                            <div className="d-flex align-items-center gap-2.5 min-w-0">
-                              <div
-                                className="rounded-full d-flex align-items-center justify-content-center fs-8 fw-bold flex-shrink-0 cursor-pointer"
-                                style={{
-                                  width: '36px',
-                                  height: '36px',
-                                  backgroundColor: 'var(--ios-accent-soft, rgba(99,102,241,0.16))',
-                                  color: 'var(--ios-accent-primary, #6366F1)'
-                                }}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  setQuickCategoryExpense(exp);
-                                }}
-                                title="Click to quickly change category"
-                              >
-                                {avatarText}
-                              </div>
-                              <div className="min-w-0">
-                                <div className="d-flex align-items-center gap-1.5">
-                                  <span className="fs-8 fw-bold text-truncate" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>
-                                    {exp.description || exp.categoryName}
-                                  </span>
-                                  {isDebtRecord(exp) && (
-                                    <span
-                                      className="px-1.5 py-0 fs-9 rounded-pill fw-bold text-nowrap"
-                                      style={{
-                                        backgroundColor: 'rgba(139, 92, 246, 0.22)',
-                                        color: '#C4B5FD',
-                                        border: '1px solid rgba(139, 92, 246, 0.4)'
-                                      }}
-                                      title="Loan/Debt Repayment: excluded from Daily Split"
-                                    >
-                                      🏦 Debt/EMI
-                                    </span>
-                                  )}
-                                  {duplicateExpenseIds.has(exp.id) && (
-                                    <span
-                                      className="badge-soft badge-soft-danger px-1.5 py-0 fs-9 rounded-pill fw-bold text-nowrap"
-                                      title="Potential duplicate entry"
-                                    >
-                                      ⚠️ Duplicate
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="fs-9 text-dim text-truncate">
-                                  {exp.categoryName} • {exp.paymentMethodName || 'UPI'}
-                                  {exp.bankName ? ` • ${exp.bankName}` : ''}
-                                </div>
-                              </div>
-                            </div>
-
-                            <div className="d-flex align-items-center gap-2 flex-shrink-0 ms-2">
-                              <span
-                                className="fs-8 fw-bold"
-                                style={{
-                                  color: 'var(--ios-status-danger, #F43F5E)',
-                                  fontVariantNumeric: 'tabular-nums'
-                                }}
-                              >
-                                -{formatAmount(exp.amount)}
-                              </span>
-                              <button
-                                type="button"
-                                className="btn btn-sm btn-link text-dim text-hover-danger p-0 border-0"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleDeleteWithUndo(exp);
-                                }}
-                                title="Delete expense"
-                              >
-                                <Trash2 size={14} />
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
+                      {grp.items.map(exp => (
+                        <SwipeableMobileExpenseCard
+                          key={exp.id}
+                          exp={exp}
+                          isDebt={isDebtRecord(exp)}
+                          isDuplicate={duplicateExpenseIds.has(exp.id)}
+                          formattedAmount={formatAmount(exp.amount)}
+                          onEdit={onEdit}
+                          onDelete={handleDeleteWithUndo}
+                          onQuickCat={setQuickCategoryExpense}
+                        />
+                      ))}
                     </div>
                   );
                 })
               ) : (
-                filteredExpenses.map(exp => {
-                  const avatarText = exp.categoryIcon || (exp.categoryName ? exp.categoryName.slice(0, 2).toUpperCase() : 'EX');
-                  return (
-                    <div
-                      key={exp.id}
-                      className="p-3 rounded-3 border d-flex align-items-center justify-content-between transition-all cursor-pointer"
-                      style={{
-                        backgroundColor: 'var(--ios-surface-card, #111827)',
-                        borderColor: 'var(--ios-border-hairline, #1F2937)'
-                      }}
-                      onClick={() => onEdit && onEdit(exp)}
-                    >
-                      <div className="d-flex align-items-center gap-2.5 min-w-0">
-                        <div
-                          className="rounded-full d-flex align-items-center justify-content-center fs-8 fw-bold flex-shrink-0 cursor-pointer"
-                          style={{
-                            width: '36px',
-                            height: '36px',
-                            backgroundColor: 'var(--ios-accent-soft, rgba(99,102,241,0.16))',
-                            color: 'var(--ios-accent-primary, #6366F1)'
-                          }}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            setQuickCategoryExpense(exp);
-                          }}
-                          title="Click to quickly change category"
-                        >
-                          {avatarText}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="d-flex align-items-center gap-1.5">
-                            <span className="fs-8 fw-bold text-truncate" style={{ color: 'var(--ios-text-primary, #F8FAFC)' }}>
-                              {exp.description || exp.categoryName}
-                            </span>
-                            {isDebtRecord(exp) && (
-                              <span
-                                className="px-1.5 py-0 fs-9 rounded-pill fw-bold text-nowrap"
-                                style={{
-                                  backgroundColor: 'rgba(139, 92, 246, 0.22)',
-                                  color: '#C4B5FD',
-                                  border: '1px solid rgba(139, 92, 246, 0.4)'
-                                }}
-                                title="Loan/Debt Repayment: excluded from Daily Split"
-                              >
-                                🏦 Debt/EMI
-                              </span>
-                            )}
-                            {duplicateExpenseIds.has(exp.id) && (
-                              <span
-                                className="badge-soft badge-soft-danger px-1.5 py-0 fs-9 rounded-pill fw-bold text-nowrap"
-                                title="Potential duplicate entry"
-                              >
-                                ⚠️ Duplicate
-                              </span>
-                            )}
-                          </div>
-                          <div className="fs-9 text-dim text-truncate">
-                            {exp.categoryName} • {exp.paymentMethodName || 'UPI'}
-                            {exp.bankName ? ` • ${exp.bankName}` : ''}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="d-flex align-items-center gap-2 flex-shrink-0 ms-2">
-                        <span
-                          className="fs-8 fw-bold"
-                          style={{
-                            color: 'var(--ios-status-danger, #F43F5E)',
-                            fontVariantNumeric: 'tabular-nums'
-                          }}
-                        >
-                          -{formatAmount(exp.amount)}
-                        </span>
-                        <button
-                          type="button"
-                          className="btn btn-sm btn-link text-dim text-hover-danger p-0 border-0"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDeleteWithUndo(exp);
-                          }}
-                          title="Delete expense"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })
+                filteredExpenses.map(exp => (
+                  <SwipeableMobileExpenseCard
+                    key={exp.id}
+                    exp={exp}
+                    isDebt={isDebtRecord(exp)}
+                    isDuplicate={duplicateExpenseIds.has(exp.id)}
+                    formattedAmount={formatAmount(exp.amount)}
+                    onEdit={onEdit}
+                    onDelete={handleDeleteWithUndo}
+                    onQuickCat={setQuickCategoryExpense}
+                  />
+                ))
               )
             ) : (
               <div className="text-center py-5 text-dim fs-8">

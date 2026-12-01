@@ -5,6 +5,7 @@ import QRCode from 'qrcode';
 import { haptics } from '../../utils/haptics';
 import confetti from 'canvas-confetti';
 import { safeShareText } from '../../services/shareService';
+import { MobileBottomSheet } from '../Layout/MobileBottomSheet';
 
 interface Props {
   isOpen: boolean;
@@ -129,19 +130,7 @@ export const SplitBillModal: React.FC<Props> = ({
   };
 
   return (
-    <div className="ios-modal-backdrop" onClick={onClose}>
-      <div
-        className="ios-modal-sheet animate-slideUpSpring d-flex flex-column"
-        style={{
-          maxWidth: '480px',
-          width: '100%',
-          maxHeight: 'min(94vh, 720px)',
-          padding: '14px 18px max(24px, env(safe-area-inset-bottom, 24px))'
-        }}
-        onClick={e => e.stopPropagation()}
-      >
-        <div className="ios-grab-handle flex-shrink-0" />
-
+    <MobileBottomSheet isOpen={isOpen} onClose={onClose} desktopMaxWidth="480px">
         {/* Header (44px min touch target compliant) */}
         <div className="d-flex align-items-center justify-content-between pb-3 mb-3 border-bottom" style={{ borderColor: 'var(--ios-border-hairline, #1F2937)' }}>
           <div className="d-flex align-items-center gap-3">
@@ -466,7 +455,6 @@ export const SplitBillModal: React.FC<Props> = ({
             </div>
           )}
         </div>
-      </div>
-    </div>
+    </MobileBottomSheet>
   );
 };

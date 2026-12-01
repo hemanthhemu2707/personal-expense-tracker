@@ -155,11 +155,14 @@ function setCachedDashboard(payload: DashboardPayload) {
 }
 
 const TabLoadingFallback: React.FC = () => (
-  <div className="d-flex flex-column align-items-center justify-content-center py-5">
-    <div className="spinner-border text-emerald mb-2" role="status" style={{ width: '2.5rem', height: '2.5rem' }}>
-      <span className="visually-hidden">Loading tab...</span>
+  <div className="d-flex flex-column gap-3 py-2">
+    <div className="skeleton-shimmer" style={{ height: '78px', width: '100%' }} />
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '12px' }}>
+      <div className="skeleton-shimmer" style={{ height: '92px' }} />
+      <div className="skeleton-shimmer" style={{ height: '92px' }} />
     </div>
-    <span className="text-dim fs-8">Loading view...</span>
+    <div className="skeleton-shimmer" style={{ height: '160px', width: '100%' }} />
+    <div className="skeleton-shimmer" style={{ height: '120px', width: '100%' }} />
   </div>
 );
 
@@ -1145,7 +1148,23 @@ export const App: React.FC = () => {
               </div>
             </div>
 
-            <div className="d-flex align-items-center gap-1.5">
+            <div className="d-flex align-items-center gap-1">
+              <button
+                type="button"
+                onClick={() => {
+                  haptics.light();
+                  setActiveTab(activeTab === 'analytics' ? 'dashboard' : 'analytics');
+                }}
+                className="btn btn-sm p-2 rounded-circle border-0 cursor-pointer"
+                style={{
+                  backgroundColor: activeTab === 'analytics' ? theme.accentSoft : 'transparent',
+                  color: activeTab === 'analytics' ? theme.accentPrimary : theme.textSecondary,
+                }}
+                title="Analytics & Reports"
+              >
+                <BarChart3 size={18} />
+              </button>
+
               <button
                 type="button"
                 onClick={togglePrivacyMode}

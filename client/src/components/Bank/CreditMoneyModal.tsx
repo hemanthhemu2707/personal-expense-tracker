@@ -4,6 +4,7 @@ import { X, Building2, Calendar, Sparkles, Check, ArrowDownLeft, Receipt, Tag, U
 import { api } from '../../services/api';
 import confetti from 'canvas-confetti';
 import { playPhonePeChime } from '../../services/phonepeAudio';
+import { MobileBottomSheet } from '../Layout/MobileBottomSheet';
 
 interface Props {
   isOpen: boolean;
@@ -115,20 +116,7 @@ export const CreditMoneyModal: React.FC<Props> = ({
   const isYesterday = transactionDate === new Date(Date.now() - 86400000).toISOString().split('T')[0];
 
   return (
-    <div className="ios-modal-backdrop" onClick={onClose}>
-      <div
-        className="ios-modal-sheet d-flex flex-column"
-        onClick={e => e.stopPropagation()}
-        style={{
-          maxWidth: '520px',
-          maxHeight: 'min(90vh, 740px)',
-          height: 'auto',
-          display: 'flex',
-          flexDirection: 'column'
-        }}
-      >
-        <div className="ios-grab-handle flex-shrink-0" />
-
+    <MobileBottomSheet isOpen={isOpen} onClose={onClose} desktopMaxWidth="520px">
         {/* Header (44px min touch target compliant) */}
         <div className="d-flex justify-content-between align-items-center mb-3 flex-shrink-0">
           <div className="d-flex align-items-center gap-3">
@@ -489,7 +477,6 @@ export const CreditMoneyModal: React.FC<Props> = ({
             </div>
           </form>
         )}
-      </div>
-    </div>
+    </MobileBottomSheet>
   );
 };
