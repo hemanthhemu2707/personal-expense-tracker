@@ -827,7 +827,15 @@ export async function checkAndDispatchDueEmails(): Promise<{ checked: number; se
         const istDayOfMonth = parseInt(istDate.split('-')[2], 10);
 
         for (const loan of loans) {
-          if (!loan.isActive || !loan.monthlyEMI || !loan.emiDayOfMonth) continue;
+          if (
+            !loan.isActive ||
+            loan.direction === 'LENT' ||
+            loan.isEmiActive === false ||
+            Number(loan.currentOutstanding || 0) <= 0 ||
+            !loan.monthlyEMI ||
+            !loan.emiDayOfMonth ||
+            loan.isPaidForCurrentCycle
+          ) continue;
           const dueDay = loan.emiDayOfMonth;
           const diffDays = dueDay - istDayOfMonth;
 

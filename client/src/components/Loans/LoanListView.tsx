@@ -9,7 +9,8 @@ import {
   LoanCategory,
   BankAccount,
   Expense,
-  isDebtRepaymentExpense
+  isDebtRepaymentExpense,
+  computeLoanCycleStatus
 } from '@expense-tracker/shared';
 import {
   Landmark,
@@ -116,7 +117,7 @@ export const LoanListView: React.FC<Props> = ({
 
   useEffect(() => {
     fetchGlobalRepayments();
-  }, []);
+  }, [loans]);
 
   const filteredRepayments = useMemo(() => {
     return allRepayments.filter(r => {
@@ -495,36 +496,57 @@ export const LoanListView: React.FC<Props> = ({
 
             {/* Compact Auto-Debit & Quick Pay Strip */}
             {(() => {
-              const today = new Date().getDate();
               const dueDay = loan.emiDayOfMonth || 5;
-              let daysLeft = dueDay - today;
-              if (daysLeft < 0) daysLeft += 30;
-              const isUrgent = daysLeft <= 3;
+              const cycleStatus = computeLoanCycleStatus(loan, allRepayments, debtExpenses);
+              const isPaidCycle = Boolean(loan.isPaidForCurrentCycle || cycleStatus.isPaidForCurrentCycle);
+              const daysLeft = cycleStatus.daysUntilNextEmi ?? 0;
+              const isUrgent = !isPaidCycle && daysLeft <= 3;
+              const hasActiveEmi = loan.isEmiActive !== false && Number(loan.monthlyEMI || 0) > 0;
               const isExpanded = Boolean(expandedLoanIds[loan.id]);
+              const currentMonthShort = new Date().toLocaleDateString('en-IN', { month: 'short' });
 
               return (
                 <>
                   <div className="d-flex align-items-center justify-content-between gap-2 mb-2.5">
                     <div className="d-flex align-items-center gap-1.5 flex-wrap">
-                      <span className={`badge-soft fs-9 fw-bold ${isUrgent ? 'badge-soft-warning' : 'badge-soft-info'}`}>
-                        {daysLeft === 0 ? '⚠️ Due TODAY' : `⏰ in ${daysLeft}d (${getOrdinalSuffix(dueDay)})`}
-                      </span>
-                      <span className="mono-font fs-9 text-dim">
-                        EMI {formatINR(loan.monthlyEMI)}
-                      </span>
+                      {!hasActiveEmi ? (
+                        <span className="badge-soft badge-soft-secondary fs-9 fw-bold">
+                          EMI Paused / Flexible
+                        </span>
+                      ) : isPaidCycle ? (
+                        <>
+                          <span className="badge-soft badge-soft-success fs-9 fw-bold">
+                            ✓ Paid for {currentMonthShort}
+                          </span>
+                          <span className="mono-font fs-9 text-dim">
+                            Next in {daysLeft}d ({getOrdinalSuffix(dueDay)}) • EMI {formatINR(loan.monthlyEMI)}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          <span className={`badge-soft fs-9 fw-bold ${isUrgent ? 'badge-soft-warning' : 'badge-soft-info'}`}>
+                            {daysLeft === 0 ? '⚠️ Due TODAY' : `⏰ in ${daysLeft}d (${getOrdinalSuffix(dueDay)})`}
+                          </span>
+                          <span className="mono-font fs-9 text-dim">
+                            EMI {formatINR(loan.monthlyEMI)}
+                          </span>
+                        </>
+                      )}
                     </div>
                   </div>
 
-                  {/* Primary Action Row: 1-Tap Pay EMI + History + Expand Details */}
+                  {/* Primary Action Row: 1-Tap Pay EMI (or Prepay when cycle paid) + History + Expand Details */}
                   <div className="d-flex align-items-center gap-2 w-100">
                     {Number(loan.currentOutstanding || 0) > 0 && (
                       <button
                         type="button"
-                        className="btn btn-sm btn-success flex-fill fw-bold py-1.5 text-nowrap d-flex align-items-center justify-content-center gap-1"
-                        style={{ background: '#10b981', borderColor: '#10b981' }}
-                        onClick={() => openRepayModal(loan, 'Monthly EMI')}
+                        className={`btn btn-sm flex-fill fw-bold py-1.5 text-nowrap d-flex align-items-center justify-content-center gap-1 ${
+                          isPaidCycle ? 'btn-outline-success' : 'btn-success'
+                        }`}
+                        style={isPaidCycle ? undefined : { background: '#10b981', borderColor: '#10b981' }}
+                        onClick={() => openRepayModal(loan, isPaidCycle ? 'Prepayment' : 'Monthly EMI')}
                       >
-                        <span>Pay EMI</span>
+                        <span>{isPaidCycle ? 'Prepay Extra' : 'Pay EMI'}</span>
                       </button>
                     )}
                     <button

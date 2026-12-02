@@ -121,19 +121,26 @@ export const BillRadarModal: React.FC<Props> = ({
       });
     }
 
-    // 2. Active Loan EMIs
+    // 2. Active Loan EMIs (excludes closed, lent, paused, and already-paid cycles)
     for (const loan of loans) {
-      if (loan.isActive && loan.monthlyEMI) {
+      if (
+        loan.isActive &&
+        loan.direction !== 'LENT' &&
+        loan.isEmiActive !== false &&
+        Number(loan.currentOutstanding || 0) > 0 &&
+        Number(loan.monthlyEMI || 0) > 0
+      ) {
         const emiDay = loan.emiDayOfMonth || 5;
-        let days = emiDay - currentDay;
+        const days = emiDay - currentDay;
+        const isPaid = Boolean(loan.isPaidForCurrentCycle) || days < 0;
         list.push({
           id: `loan-${loan.id}`,
           name: `${loan.loanName} (EMI)`,
           amount: Number(loan.monthlyEMI),
           renewalDay: emiDay,
           isLoan: true,
-          daysUntil: days,
-          isPaidThisMonth: days < 0,
+          daysUntil: isPaid ? 999 : days,
+          isPaidThisMonth: isPaid,
           icon: '🏦',
         });
       }

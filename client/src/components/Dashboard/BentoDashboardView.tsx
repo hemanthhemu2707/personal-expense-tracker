@@ -35,7 +35,7 @@ import {
   AlertTriangle,
   Trash2
 } from 'lucide-react';
-import { formatINR, formatDateIndian, isDebtRepaymentExpense, User, TargetMetrics, BankAccount, Expense, Loan, DailySpendingPoint } from '@expense-tracker/shared';
+import { formatINR, formatDateIndian, isDebtRepaymentExpense, computeLoanCycleStatus, User, TargetMetrics, BankAccount, Expense, Loan, DailySpendingPoint } from '@expense-tracker/shared';
 import { SemanticTheme } from '../../theme/tokens';
 import { haptics } from '../../utils/haptics';
 import { AppBrandingConfig } from '../../services/brandingService';
@@ -249,20 +249,28 @@ export const BentoDashboardView: React.FC<Props> = ({
   // Privacy Mode Formatting Helper (Apple Wallet / Revolut style)
   const formatAmount = (val: number | string) => (isPrivacyMode ? '₹••••••' : formatINR(val));
 
-  // Upcoming 7-Day Bills & EMI Commitments
+  // Upcoming 7-Day Bills & EMI Commitments (excludes closed, paused, lent, and already-paid cycles)
   const upcomingBills = React.useMemo(() => {
-    const today = new Date().getDate();
+    const now = new Date();
+    const debtRecent = (recentExpenses || []).filter(isDebtRepaymentExpense);
     return (loans || [])
-      .filter(l => l.isActive && Number(l.monthlyEMI) > 0 && l.emiDayOfMonth)
+      .filter(
+        l =>
+          l.isActive &&
+          l.direction !== 'LENT' &&
+          l.isEmiActive !== false &&
+          Number(l.currentOutstanding || 0) > 0 &&
+          Number(l.monthlyEMI || 0) > 0 &&
+          l.emiDayOfMonth
+      )
       .map(l => {
-        const dueDay = Number(l.emiDayOfMonth);
-        let daysLeft = dueDay - today;
-        if (daysLeft < 0) daysLeft += 30; // wraps into next month
-        return { ...l, daysLeft };
+        const status = computeLoanCycleStatus(l, [], debtRecent, now);
+        const daysLeft = status.daysUntilNextEmi ?? 999;
+        return { ...l, ...status, daysLeft };
       })
-      .filter(l => l.daysLeft >= 0 && l.daysLeft <= 7)
+      .filter(l => !l.isPaidForCurrentCycle && l.daysLeft >= 0 && l.daysLeft <= 7)
       .sort((a, b) => a.daysLeft - b.daysLeft);
-  }, [loans]);
+  }, [loans, recentExpenses]);
 
   // Daily target progress & pacing
   const dailyPercentage = Math.round((spentToday / (dailyTarget || 1)) * 100);

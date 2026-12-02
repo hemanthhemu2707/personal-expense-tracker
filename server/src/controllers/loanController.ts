@@ -1,7 +1,7 @@
 import { Response } from 'express';
 import { getPool, isDbActive, fallbackStore, sql } from '../config/db';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
-import { calculateAmortizationSchedule, Loan } from '@expense-tracker/shared';
+import { calculateAmortizationSchedule, computeLoanCycleStatus, isDebtRepaymentExpense, Loan } from '@expense-tracker/shared';
 import { triggerPaymentAcknowledgement } from '../services/emailService';
 
 let loanSchemaEnsured = false;
@@ -29,39 +29,73 @@ export async function getLoans(req: AuthenticatedRequest, res: Response) {
       const pool = getPool();
       if (pool) {
         await ensureLoanSchemaColumns(pool);
-        const result = await pool.request()
-          .input('UserId', sql.Int, userId)
-          .query(`
-            SELECT 
-              l.Id AS id,
-              l.UserId AS userId,
-              l.LoanName AS loanName,
-              l.LoanType AS loanType,
-              ISNULL(l.Direction, 'BORROWED') AS direction,
-              CAST(l.OriginalPrincipal AS FLOAT) AS originalPrincipal,
-              CAST(l.InterestRateAnnual AS FLOAT) AS interestRateAnnual,
-              l.TenureMonths AS tenureMonths,
-              CAST(l.CurrentOutstanding AS FLOAT) AS currentOutstanding,
-              CAST(l.MonthlyEMI AS FLOAT) AS monthlyEMI,
-              ISNULL(l.EmiDayOfMonth, 5) AS emiDayOfMonth,
-              ISNULL(l.IsEmiActive, 1) AS isEmiActive,
-              l.BorrowerName AS borrowerName,
-              l.BorrowerContact AS borrowerContact,
-              CONVERT(VARCHAR(10), l.StartDate, 120) AS startDate,
-              CONVERT(VARCHAR(10), l.MaturityDate, 120) AS maturityDate,
-              CONVERT(VARCHAR(10), l.DueDate, 120) AS dueDate,
-              l.IsActive AS isActive,
-              ISNULL(SUM(CAST(r.TotalPaid AS FLOAT)), 0) AS totalPaidSoFar
-            FROM Loans l
-            LEFT JOIN LoanRepayments r ON l.Id = r.LoanId
-            WHERE l.UserId = @UserId AND l.IsActive = 1
-            GROUP BY 
-              l.Id, l.UserId, l.LoanName, l.LoanType, l.Direction, l.OriginalPrincipal, 
-              l.InterestRateAnnual, l.TenureMonths, l.CurrentOutstanding, 
-              l.MonthlyEMI, l.EmiDayOfMonth, l.IsEmiActive, l.BorrowerName, l.BorrowerContact,
-              l.StartDate, l.MaturityDate, l.DueDate, l.IsActive
-            ORDER BY l.CurrentOutstanding DESC
-          `);
+        const [result, repRes, debtExpRes] = await Promise.all([
+          pool.request()
+            .input('UserId', sql.Int, userId)
+            .query(`
+              SELECT 
+                l.Id AS id,
+                l.UserId AS userId,
+                l.LoanName AS loanName,
+                l.LoanType AS loanType,
+                ISNULL(l.Direction, 'BORROWED') AS direction,
+                CAST(l.OriginalPrincipal AS FLOAT) AS originalPrincipal,
+                CAST(l.InterestRateAnnual AS FLOAT) AS interestRateAnnual,
+                l.TenureMonths AS tenureMonths,
+                CAST(l.CurrentOutstanding AS FLOAT) AS currentOutstanding,
+                CAST(l.MonthlyEMI AS FLOAT) AS monthlyEMI,
+                ISNULL(l.EmiDayOfMonth, 5) AS emiDayOfMonth,
+                ISNULL(l.IsEmiActive, 1) AS isEmiActive,
+                l.BorrowerName AS borrowerName,
+                l.BorrowerContact AS borrowerContact,
+                CONVERT(VARCHAR(10), l.StartDate, 120) AS startDate,
+                CONVERT(VARCHAR(10), l.MaturityDate, 120) AS maturityDate,
+                CONVERT(VARCHAR(10), l.DueDate, 120) AS dueDate,
+                l.IsActive AS isActive,
+                ISNULL(SUM(CAST(r.TotalPaid AS FLOAT)), 0) AS totalPaidSoFar
+              FROM Loans l
+              LEFT JOIN LoanRepayments r ON l.Id = r.LoanId
+              WHERE l.UserId = @UserId AND l.IsActive = 1
+              GROUP BY 
+                l.Id, l.UserId, l.LoanName, l.LoanType, l.Direction, l.OriginalPrincipal, 
+                l.InterestRateAnnual, l.TenureMonths, l.CurrentOutstanding, 
+                l.MonthlyEMI, l.EmiDayOfMonth, l.IsEmiActive, l.BorrowerName, l.BorrowerContact,
+                l.StartDate, l.MaturityDate, l.DueDate, l.IsActive
+              ORDER BY l.CurrentOutstanding DESC
+            `),
+          pool.request()
+            .input('UserId', sql.Int, userId)
+            .query(`
+              SELECT
+                r.LoanId AS loanId,
+                CONVERT(VARCHAR(10), r.PaymentDate, 120) AS paymentDate,
+                CAST(r.TotalPaid AS FLOAT) AS totalPaid,
+                r.RepaymentType AS repaymentType
+              FROM LoanRepayments r
+              JOIN Loans l ON r.LoanId = l.Id
+              WHERE l.UserId = @UserId AND l.IsActive = 1
+              ORDER BY r.PaymentDate DESC, r.Id DESC
+            `).catch(() => ({ recordset: [] })),
+          pool.request()
+            .input('UserId', sql.Int, userId)
+            .query(`
+              SELECT
+                e.Id AS id,
+                CAST(e.Amount AS FLOAT) AS amount,
+                CONVERT(VARCHAR(10), e.ExpenseDate, 120) AS expenseDate,
+                e.Description AS description,
+                e.IsActive AS isActive,
+                c.Name AS categoryName,
+                c.Type AS categoryType,
+                COALESCE(c.IsDebtRepayment, FALSE) AS isDebtRepayment
+              FROM Expenses e
+              JOIN ExpenseCategories c ON e.CategoryId = c.Id
+              WHERE e.UserId = @UserId AND e.IsActive = 1
+            `).catch(() => ({ recordset: [] }))
+        ]);
+
+        const allRepaymentsList = repRes.recordset || [];
+        const debtExpensesList = (debtExpRes.recordset || []).filter(isDebtRepaymentExpense);
 
         const loans = result.recordset.map((loan: any) => {
           const orig = loan.originalPrincipal || 0;
@@ -74,7 +108,7 @@ export async function getLoans(req: AuthenticatedRequest, res: Response) {
             ? Math.round((new Date(loan.dueDate).getTime() - new Date(todayStr).getTime()) / 86400000)
             : undefined;
 
-          return {
+          const baseLoan: Loan = {
             ...loan,
             direction: loan.direction || (loan.loanType === 'Personal Lending (Given)' ? 'LENT' : 'BORROWED'),
             emiDayOfMonth: loan.emiDayOfMonth || 5,
@@ -84,6 +118,8 @@ export async function getLoans(req: AuthenticatedRequest, res: Response) {
             isOverdue,
             daysUntilDue
           };
+          const cycleStatus = computeLoanCycleStatus(baseLoan, allRepaymentsList, debtExpensesList);
+          return { ...baseLoan, ...cycleStatus };
         });
 
         return res.json(loans);
@@ -110,7 +146,7 @@ export async function getLoans(req: AuthenticatedRequest, res: Response) {
         ? Math.round((new Date(loan.dueDate).getTime() - new Date(todayStr).getTime()) / 86400000)
         : undefined;
 
-      return {
+      const baseLoan: Loan = {
         ...loan,
         direction: loan.direction || (loan.loanType === 'Personal Lending (Given)' ? 'LENT' : 'BORROWED'),
         emiDayOfMonth: loan.emiDayOfMonth || 5,
@@ -120,6 +156,8 @@ export async function getLoans(req: AuthenticatedRequest, res: Response) {
         isOverdue,
         daysUntilDue
       };
+      const cycleStatus = computeLoanCycleStatus(baseLoan, repayments as any, []);
+      return { ...baseLoan, ...cycleStatus };
     });
 
   return res.json(loans);

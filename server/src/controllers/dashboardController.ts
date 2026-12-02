@@ -6,6 +6,8 @@ import {
   generateDailySpendingPoints,
   calculateCategoryDistribution,
   calculateDebtRepaymentDistribution,
+  computeLoanCycleStatus,
+  isDebtRepaymentExpense,
   DashboardPayload,
   Expense,
   Loan,
@@ -77,6 +79,7 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
   let loanCategories: any[] = [];
   let paymentMethods: PaymentMethod[] = [];
   let dbBankAccounts: any[] = [];
+  let dbRecentRepayments: Array<{ loanId: number; paymentDate: string; totalPaid: number; repaymentType: any }> = [];
 
   if (isDbActive()) {
     try {
@@ -84,7 +87,7 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
       if (pool) {
         // Execute Reference Data + User Queries simultaneously in parallel via Promise.all
         // This cuts down response latency from 7 sequential round trips (~1.8s) to 1 concurrent window (~200ms)!
-        const [refData, userRes, expRes, loanRes, bankRes] = await Promise.all([
+        const [refData, userRes, expRes, loanRes, bankRes, repRes] = await Promise.all([
           getReferenceData(pool),
           pool.request()
             .input('UserId', sql.Int, userId)
@@ -174,6 +177,19 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
               FROM BankAccounts
               WHERE UserId = @UserId
               ORDER BY IsPrimarySalary DESC, Id ASC
+            `).catch(() => ({ recordset: [] })),
+          pool.request()
+            .input('UserId', sql.Int, userId)
+            .query(`
+              SELECT
+                r.LoanId AS loanId,
+                CONVERT(VARCHAR(10), r.PaymentDate, 120) AS paymentDate,
+                CAST(r.TotalPaid AS FLOAT) AS totalPaid,
+                r.RepaymentType AS repaymentType
+              FROM LoanRepayments r
+              JOIN Loans l ON r.LoanId = l.Id
+              WHERE l.UserId = @UserId AND l.IsActive = 1
+              ORDER BY r.PaymentDate DESC, r.Id DESC
             `).catch(() => ({ recordset: [] }))
         ]);
 
@@ -182,6 +198,7 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
         paymentMethods = refData.paymentMethods;
         expenses = expRes.recordset || [];
         dbBankAccounts = bankRes.recordset || [];
+        dbRecentRepayments = repRes.recordset || [];
 
         // Parse UserSettings
         if (userRes.recordset && userRes.recordset.length > 0) {
@@ -208,7 +225,8 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
           } catch (e) {}
         }
 
-        // Parse Loans
+        // Parse Loans & enrich with current cycle payment status
+        const debtExpenses = expenses.filter(isDebtRepaymentExpense);
         loans = (loanRes.recordset || []).map((loan: any) => {
           const orig = loan.originalPrincipal || 0;
           const curr = loan.currentOutstanding || 0;
@@ -219,7 +237,7 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
             ? Math.round((new Date(loan.dueDate).getTime() - new Date(todayStr).getTime()) / 86400000)
             : undefined;
 
-          return {
+          const baseLoan: Loan = {
             ...loan,
             direction: loan.direction || (loan.loanType === 'Personal Lending (Given)' ? 'LENT' : 'BORROWED'),
             emiDayOfMonth: loan.emiDayOfMonth || 5,
@@ -229,6 +247,8 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
             isOverdue,
             daysUntilDue
           };
+          const cycleStatus = computeLoanCycleStatus(baseLoan, dbRecentRepayments, debtExpenses);
+          return { ...baseLoan, ...cycleStatus };
         });
       }
     } catch (err: any) {
@@ -273,6 +293,7 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
       })
       .sort((a, b) => (b.expenseDate > a.expenseDate ? 1 : -1));
 
+    const fbDebtExpenses = expenses.filter(isDebtRepaymentExpense);
     loans = fallbackStore.loans
       .filter(l => l.userId === userId && l.isActive)
       .map(loan => {
@@ -285,7 +306,7 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
           ? Math.round((new Date(loan.dueDate).getTime() - new Date(todayStr).getTime()) / 86400000)
           : undefined;
 
-        return {
+        const baseLoan: Loan = {
           ...loan,
           direction: loan.direction || (loan.loanType === 'Personal Lending (Given)' ? 'LENT' : 'BORROWED'),
           emiDayOfMonth: loan.emiDayOfMonth || 5,
@@ -295,6 +316,8 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
           isOverdue,
           daysUntilDue
         };
+        const cycleStatus = computeLoanCycleStatus(baseLoan, reps as any, fbDebtExpenses);
+        return { ...baseLoan, ...cycleStatus };
       });
   }
 

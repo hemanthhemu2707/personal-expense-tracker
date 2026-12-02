@@ -86,6 +86,10 @@ export interface Loan {
   progressPercent?: number;
   isOverdue?: boolean;
   daysUntilDue?: number;
+  lastRepaymentDate?: string;
+  paidThisCycleAmount?: number;
+  isPaidForCurrentCycle?: boolean;
+  daysUntilNextEmi?: number;
 }
 
 export type RepaymentType = 'Monthly EMI' | 'Prepayment' | 'Lump Sum' | 'Interest Only' | 'Payment Received';

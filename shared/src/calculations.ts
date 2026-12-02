@@ -5,6 +5,7 @@
 
 import {
   Loan,
+  LoanRepayment,
   Expense,
   TargetMetrics,
   SalaryCycleInfo,
@@ -267,7 +268,7 @@ export function generateFutureMonthForecast(
     const daysInMonth = new Date(y, m + 1, 0).getDate();
 
     const fixedCommitments = loans
-      .filter(l => l.isActive && l.direction !== 'LENT' && l.isEmiActive !== false)
+      .filter(l => l.isActive && l.direction !== 'LENT' && l.isEmiActive !== false && Number(l.currentOutstanding || 0) > 0)
       .reduce((sum, l) => sum + Number(l.monthlyEMI || 0), 0);
 
     const variableBudget = Math.round((dailyTarget > 0 ? dailyTarget : 700) * daysInMonth * 100) / 100;
@@ -310,9 +311,9 @@ export function calculateTargetEngine(
   // Compute salary cycle
   const salaryCycle = getSalaryCycle(currentDate, salaryDay);
 
-  // 1. Fixed Monthly Commitments: Sum of active loan EMIs (excluding LENT loans and paused EMIs)
+  // 1. Fixed Monthly Commitments: Sum of active loan EMIs (excluding LENT, closed loans, and paused EMIs)
   const fixedMonthlyCommitments = loans
-    .filter(l => l.isActive && l.direction !== 'LENT' && l.isEmiActive !== false)
+    .filter(l => l.isActive && l.direction !== 'LENT' && l.isEmiActive !== false && Number(l.currentOutstanding || 0) > 0)
     .reduce((sum, loan) => sum + Number(loan.monthlyEMI || 0), 0);
 
   // Total Debt Outstanding (I owe)
@@ -637,4 +638,159 @@ export function calculateDebtRepaymentDistribution(expenses: Expense[]): Categor
   }
 
   return result.sort((a, b) => b.totalAmount - a.totalAmount);
+}
+
+const LOAN_STOP_WORDS = new Set([
+  'loan', 'bank', 'from', 'taken', 'amount', 'personal', 'card', 'credit', 'gold', 'interest', 'repayment', 'emi', 'account'
+]);
+
+function formatLocalDateYMD(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function makeClampedDueDate(year: number, monthIndex: number, emiDay: number): Date {
+  const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+  return new Date(year, monthIndex, Math.min(Math.max(1, emiDay), daysInMonth));
+}
+
+function expenseMatchesLoan(exp: Expense, loan: Loan): boolean {
+  const emi = Number(loan.monthlyEMI || 0);
+  const amt = Number(exp.amount || 0);
+  const desc = (exp.description || '').toLowerCase();
+  const loanNameLower = (loan.loanName || '').toLowerCase().trim();
+
+  if (loanNameLower && desc.includes(loanNameLower)) return true;
+
+  const tokens = loanNameLower
+    .split(/[^a-z0-9]+/)
+    .filter(t => t.length >= 3 && !LOAN_STOP_WORDS.has(t));
+  if (tokens.some(t => desc.includes(t))) return true;
+
+  // Exact recurring EMI amount match logged via a Debt/EMI expense category
+  if (emi > 0 && Math.abs(amt - emi) <= 2) return true;
+  return false;
+}
+
+export interface LoanCycleStatus {
+  lastRepaymentDate?: string;
+  paidThisCycleAmount: number;
+  isPaidForCurrentCycle: boolean;
+  daysUntilNextEmi?: number;
+}
+
+/**
+ * Computes whether an active EMI/Debt obligation has already been paid for the
+ * upcoming/current monthly due cycle, and returns days left until the next unpaid EMI.
+ */
+export function computeLoanCycleStatus(
+  loan: Loan,
+  repayments: Array<Pick<LoanRepayment, 'loanId' | 'paymentDate' | 'totalPaid' | 'repaymentType'>> = [],
+  debtExpenses: Expense[] = [],
+  currentDate: Date = new Date()
+): LoanCycleStatus {
+  const emi = Number(loan.monthlyEMI || 0);
+  const outstanding = Number(loan.currentOutstanding || 0);
+  const isEligible = Boolean(
+    loan.isActive &&
+    loan.direction !== 'LENT' &&
+    loan.isEmiActive !== false &&
+    outstanding > 0 &&
+    emi > 0
+  );
+
+  // Collect all repayments for this loan to surface lastRepaymentDate regardless
+  const loanReps = repayments.filter(r => r.loanId === loan.id);
+  let lastRepaymentDate = loan.lastRepaymentDate;
+  for (const r of loanReps) {
+    if (r.paymentDate && (!lastRepaymentDate || r.paymentDate > lastRepaymentDate)) {
+      lastRepaymentDate = r.paymentDate;
+    }
+  }
+
+  if (!isEligible) {
+    return {
+      lastRepaymentDate,
+      paidThisCycleAmount: 0,
+      isPaidForCurrentCycle: outstanding <= 0,
+      daysUntilNextEmi: undefined
+    };
+  }
+
+  const dueDay = Number(loan.emiDayOfMonth || 5);
+  const year = currentDate.getFullYear();
+  const month = currentDate.getMonth();
+  const todayMid = new Date(year, month, currentDate.getDate());
+
+  const thisMonthDue = makeClampedDueDate(year, month, dueDay);
+  const targetDue = todayMid.getTime() <= thisMonthDue.getTime()
+    ? thisMonthDue
+    : makeClampedDueDate(year, month + 1, dueDay);
+
+  // Payments made within 15 days prior to target due date (or earlier in the same calendar month)
+  const lookbackDate = new Date(targetDue.getTime());
+  lookbackDate.setDate(lookbackDate.getDate() - 15);
+  const monthStart = new Date(targetDue.getFullYear(), targetDue.getMonth(), 1);
+  const windowStart = lookbackDate.getTime() < monthStart.getTime() ? lookbackDate : monthStart;
+  const windowStartStr = formatLocalDateYMD(windowStart);
+
+  let paidInWindow = 0;
+  let hasScheduledType = false;
+
+  for (const r of loanReps) {
+    if (!r.paymentDate || r.paymentDate < windowStartStr) continue;
+    const paid = Number(r.totalPaid || 0);
+    if (paid <= 0) continue;
+    paidInWindow += paid;
+    if (r.repaymentType === 'Monthly EMI' || r.repaymentType === 'Interest Only') {
+      hasScheduledType = true;
+    }
+  }
+
+  for (const e of debtExpenses) {
+    if (!e.isActive || !isDebtRepaymentExpense(e)) continue;
+    if (!e.expenseDate || e.expenseDate < windowStartStr) continue;
+    if (expenseMatchesLoan(e, loan)) {
+      const amt = Number(e.amount || 0);
+      paidInWindow += amt;
+      if (lastRepaymentDate === undefined || e.expenseDate > lastRepaymentDate) {
+        lastRepaymentDate = e.expenseDate;
+      }
+      if (amt >= emi * 0.75) {
+        hasScheduledType = true;
+      }
+    }
+  }
+
+  // Fallback when caller only passed server-precomputed loan fields without full arrays
+  if (
+    loan.isPaidForCurrentCycle !== false &&
+    repayments.length === 0 &&
+    debtExpenses.length === 0 &&
+    lastRepaymentDate &&
+    lastRepaymentDate >= windowStartStr
+  ) {
+    hasScheduledType = true;
+  }
+
+  const isPaidForCurrentCycle = Boolean(
+    loan.isPaidForCurrentCycle ||
+    hasScheduledType ||
+    paidInWindow >= emi * 0.75
+  );
+
+  const effectiveNextDue = isPaidForCurrentCycle
+    ? makeClampedDueDate(targetDue.getFullYear(), targetDue.getMonth() + 1, dueDay)
+    : targetDue;
+
+  const daysUntilNextEmi = Math.max(
+    0,
+    Math.round((effectiveNextDue.getTime() - todayMid.getTime()) / 86400000)
+  );
+
+  return {
+    lastRepaymentDate,
+    paidThisCycleAmount: Math.round(paidInWindow * 100) / 100,
+    isPaidForCurrentCycle,
+    daysUntilNextEmi
+  };
 }
