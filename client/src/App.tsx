@@ -1318,6 +1318,7 @@ export const App: React.FC = () => {
                         <div className="pb-24">
                           <LoanListView
                             loans={data.loans || []}
+                            expenses={data.allExpenses || data.recentExpenses || []}
                             bankAccounts={data.bankAccounts}
                             loanCategories={data.loanCategories}
                             monthlyIncome={data.user?.monthlyIncome}

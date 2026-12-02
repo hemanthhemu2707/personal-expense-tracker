@@ -4,6 +4,23 @@ import { AuthenticatedRequest } from '../middleware/authMiddleware';
 import { calculateAmortizationSchedule, Loan } from '@expense-tracker/shared';
 import { triggerPaymentAcknowledgement } from '../services/emailService';
 
+let loanSchemaEnsured = false;
+
+async function ensureLoanSchemaColumns(pool: any) {
+  if (loanSchemaEnsured || !pool) return;
+  try {
+    await pool.request().query(`
+      ALTER TABLE loan_repayments ADD COLUMN IF NOT EXISTS deposited_bank_account_id INT NULL;
+      ALTER TABLE loan_repayments ADD COLUMN IF NOT EXISTS receipt_number VARCHAR(100) NULL;
+      ALTER TABLE loans ADD COLUMN IF NOT EXISTS borrower_contact VARCHAR(100) NULL;
+    `);
+    loanSchemaEnsured = true;
+  } catch (err: any) {
+    // Ignore on non-Postgres drivers or if already migrated
+    loanSchemaEnsured = true;
+  }
+}
+
 export async function getLoans(req: AuthenticatedRequest, res: Response) {
   const userId = req.user?.id || 1;
 
@@ -11,6 +28,7 @@ export async function getLoans(req: AuthenticatedRequest, res: Response) {
     try {
       const pool = getPool();
       if (pool) {
+        await ensureLoanSchemaColumns(pool);
         const result = await pool.request()
           .input('UserId', sql.Int, userId)
           .query(`
@@ -114,6 +132,7 @@ export async function getAllLoanRepayments(req: AuthenticatedRequest, res: Respo
     try {
       const pool = getPool();
       if (pool) {
+        await ensureLoanSchemaColumns(pool);
         const result = await pool.request()
           .input('UserId', sql.Int, userId)
           .query(`
@@ -177,6 +196,7 @@ export async function getLoanById(req: AuthenticatedRequest, res: Response) {
     try {
       const pool = getPool();
       if (pool) {
+        await ensureLoanSchemaColumns(pool);
         const loanRes = await pool.request()
           .input('Id', sql.Int, loanId)
           .input('UserId', sql.Int, userId)
@@ -225,7 +245,9 @@ export async function getLoanById(req: AuthenticatedRequest, res: Response) {
           repayments = repRes.recordset;
         }
       }
-    } catch (e) {}
+    } catch (e: any) {
+      console.error('getLoanById DB error:', e?.message || e);
+    }
   }
 
   if (!loanData) {
@@ -333,6 +355,7 @@ export async function logLoanRepayment(req: AuthenticatedRequest, res: Response)
     try {
       const pool = getPool();
       if (pool) {
+        await ensureLoanSchemaColumns(pool);
         // 1. If bankAccountId specified, deduct from BankAccounts and record audit BankTransaction
         if (targetBankId > 0) {
           const bRes = await pool.request()
@@ -783,6 +806,7 @@ export async function deleteLoanRepayment(req: AuthenticatedRequest, res: Respon
     try {
       const pool = getPool();
       if (pool) {
+        await ensureLoanSchemaColumns(pool);
         // Fetch repayment and associated loan
         const repRes = await pool.request()
           .input('Id', sql.Int, repaymentId)
@@ -971,6 +995,7 @@ export async function updateLoanRepayment(req: AuthenticatedRequest, res: Respon
     try {
       const pool = getPool();
       if (pool) {
+        await ensureLoanSchemaColumns(pool);
         // Fetch old repayment and loan
         const repRes = await pool.request()
           .input('Id', sql.Int, repaymentId)

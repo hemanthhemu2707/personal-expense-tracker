@@ -7,7 +7,9 @@ import {
   AmortizationCalculationResult,
   LoanType,
   LoanCategory,
-  BankAccount
+  BankAccount,
+  Expense,
+  isDebtRepaymentExpense
 } from '@expense-tracker/shared';
 import {
   Landmark,
@@ -39,7 +41,8 @@ import {
   ArrowDownLeft,
   Share2,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Award
 } from 'lucide-react';
 import { safeShareText } from '../../services/shareService';
 import { api } from '../../services/api';
@@ -53,6 +56,7 @@ import { haptics } from '../../utils/haptics';
 
 interface Props {
   loans: Loan[];
+  expenses?: Expense[];
   bankAccounts?: BankAccount[];
   loanCategories?: LoanCategory[];
   onOpenCategoryManager?: () => void;
@@ -72,6 +76,7 @@ const getOrdinalSuffix = (day: number) => {
 
 export const LoanListView: React.FC<Props> = ({
   loans,
+  expenses = [],
   bankAccounts = [],
   loanCategories = [],
   onOpenCategoryManager,
@@ -82,6 +87,8 @@ export const LoanListView: React.FC<Props> = ({
   const [selectedLoan, setSelectedLoan] = useState<Loan | null>(null);
   const [activeModal, setActiveModal] = useState<'repay' | 'adjust' | 'schedule' | 'create' | 'edit-loan' | 'edit-repayment' | null>(null);
   const [scheduleTab, setScheduleTab] = useState<'history' | 'amortization'>('history');
+  const [closedModalType, setClosedModalType] = useState<'BORROWED' | 'LENT' | null>(null);
+  const [loadingSchedule, setLoadingSchedule] = useState(false);
   const [expandedLoanIds, setExpandedLoanIds] = useState<Record<number, boolean>>({});
   const toggleLoanExpand = (id: number) => {
     haptics.light();
@@ -169,27 +176,41 @@ export const LoanListView: React.FC<Props> = ({
   const [adjustEmi, setAdjustEmi] = useState('');
   const [adjustRate, setAdjustRate] = useState('');
 
-  // Partition loans
+  // Partition loans (Active vs Fully Closed / Paid Off)
   const borrowedLoans = loans.filter(l => l.direction !== 'LENT');
+  const activeBorrowedLoans = borrowedLoans.filter(l => Number(l.currentOutstanding || 0) > 0);
+  const closedBorrowedLoans = borrowedLoans.filter(l => Number(l.currentOutstanding || 0) <= 0);
+
   const lentLoans = loans.filter(l => l.direction === 'LENT');
+  const activeLentLoans = lentLoans.filter(l => Number(l.currentOutstanding || 0) > 0);
+  const closedLentLoans = lentLoans.filter(l => Number(l.currentOutstanding || 0) <= 0);
+
+  // Debt & EMI Outflows logged via Expenses module (e.g., Loan EMI, Credit Card Repayment, Gold Loan Interest)
+  const debtExpenses = useMemo(() => {
+    return (expenses || [])
+      .filter(isDebtRepaymentExpense)
+      .sort((a, b) => (b.expenseDate || '').localeCompare(a.expenseDate || ''));
+  }, [expenses]);
+
+  const totalCombinedRepaymentCount = allRepayments.length + debtExpenses.length;
 
   // Borrowed summary calculations
-  const totalDebt = borrowedLoans.reduce((sum, l) => sum + Number(l.currentOutstanding || 0), 0);
-  const totalMonthlyCommitment = borrowedLoans.filter(l => l.isEmiActive !== false).reduce((sum, l) => sum + Number(l.monthlyEMI || 0), 0);
+  const totalDebt = activeBorrowedLoans.reduce((sum, l) => sum + Number(l.currentOutstanding || 0), 0);
+  const totalMonthlyCommitment = activeBorrowedLoans.filter(l => l.isEmiActive !== false).reduce((sum, l) => sum + Number(l.monthlyEMI || 0), 0);
   const totalPrincipal = borrowedLoans.reduce((sum, l) => sum + Number(l.originalPrincipal || 0), 0);
   const overallRepaid = Math.max(0, totalPrincipal - totalDebt);
   const overallRepaidPct = totalPrincipal > 0 ? Math.round((overallRepaid / totalPrincipal) * 100) : 0;
 
   // Lent summary calculations
-  const totalLentOutstanding = lentLoans.reduce((sum, l) => sum + Number(l.currentOutstanding || 0), 0);
+  const totalLentOutstanding = activeLentLoans.reduce((sum, l) => sum + Number(l.currentOutstanding || 0), 0);
   const totalLentPrincipal = lentLoans.reduce((sum, l) => sum + Number(l.originalPrincipal || 0), 0);
   const totalLentRecovered = Math.max(0, totalLentPrincipal - totalLentOutstanding);
 
-  // Group borrowed loans by category
-  const bankLoans = borrowedLoans.filter(l => l.loanType === 'Bank Loan');
-  const cardLoans = borrowedLoans.filter(l => l.loanType === 'Credit Card');
-  const goldLoans = borrowedLoans.filter(l => l.loanType === 'Gold Loan');
-  const informalLoans = borrowedLoans.filter(l => l.loanType === 'Informal Borrowing');
+  // Group ONLY active borrowed loans by category (closed loans appear in dedicated Separate Details modal)
+  const bankLoans = activeBorrowedLoans.filter(l => l.loanType === 'Bank Loan');
+  const cardLoans = activeBorrowedLoans.filter(l => l.loanType === 'Credit Card');
+  const goldLoans = activeBorrowedLoans.filter(l => l.loanType === 'Gold Loan');
+  const informalLoans = activeBorrowedLoans.filter(l => l.loanType === 'Informal Borrowing');
 
   const openRepayModal = (loan: Loan, type: 'Monthly EMI' | 'Prepayment' = 'Monthly EMI') => {
     setSelectedLoan(loan);
@@ -212,6 +233,9 @@ export const LoanListView: React.FC<Props> = ({
   const openScheduleModal = async (loan: Loan) => {
     setSelectedLoan(loan);
     setScheduleTab('history');
+    setRepaymentsHistory([]);
+    setAmortizationResult(null);
+    setLoadingSchedule(true);
     setActiveModal('schedule');
     try {
       const data = await api.getLoanById(loan.id);
@@ -219,6 +243,8 @@ export const LoanListView: React.FC<Props> = ({
       setRepaymentsHistory(data.repayments || []);
     } catch (err) {
       console.error(err);
+    } finally {
+      setLoadingSchedule(false);
     }
   };
 
@@ -489,15 +515,26 @@ export const LoanListView: React.FC<Props> = ({
                     </div>
                   </div>
 
-                  {/* Primary Action Row: 1-Tap Pay EMI + Expand Details */}
+                  {/* Primary Action Row: 1-Tap Pay EMI + History + Expand Details */}
                   <div className="d-flex align-items-center gap-2 w-100">
+                    {Number(loan.currentOutstanding || 0) > 0 && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-success flex-fill fw-bold py-1.5 text-nowrap d-flex align-items-center justify-content-center gap-1"
+                        style={{ background: '#10b981', borderColor: '#10b981' }}
+                        onClick={() => openRepayModal(loan, 'Monthly EMI')}
+                      >
+                        <span>Pay EMI</span>
+                      </button>
+                    )}
                     <button
                       type="button"
-                      className="btn btn-sm btn-success flex-fill fw-bold py-1.5 text-nowrap d-flex align-items-center justify-content-center gap-1"
-                      style={{ background: '#10b981', borderColor: '#10b981' }}
-                      onClick={() => openRepayModal(loan, 'Monthly EMI')}
+                      className="btn btn-sm btn-outline-info py-1.5 px-2.5 text-nowrap d-flex align-items-center justify-content-center gap-1"
+                      onClick={() => openScheduleModal(loan)}
+                      title="View Repayment History & Schedule"
                     >
-                      <span>Pay EMI</span>
+                      <History size={13} className="flex-shrink-0" />
+                      <span className="fs-8 fw-semibold">History</span>
                     </button>
                     <button
                       type="button"
@@ -746,7 +783,7 @@ export const LoanListView: React.FC<Props> = ({
           >
             <CreditCard size={14} className="flex-shrink-0 me-1" />
             <span>Debts<span className="d-none d-sm-inline"> I Owe</span></span>
-            <span className="mono-font opacity-75 ms-1">({borrowedLoans.length})</span>
+            <span className="mono-font opacity-75 ms-1">({activeBorrowedLoans.length})</span>
           </button>
           <button
             type="button"
@@ -755,7 +792,7 @@ export const LoanListView: React.FC<Props> = ({
           >
             <HandCoins size={14} className="flex-shrink-0 me-1" />
             <span>Lent<span className="d-none d-sm-inline"> Out</span></span>
-            <span className="mono-font opacity-75 ms-1">({lentLoans.length})</span>
+            <span className="mono-font opacity-75 ms-1">({activeLentLoans.length})</span>
           </button>
           <button
             type="button"
@@ -764,7 +801,7 @@ export const LoanListView: React.FC<Props> = ({
           >
             <History size={14} className="flex-shrink-0 me-1" />
             <span>Ledger<span className="d-none d-sm-inline"> History</span></span>
-            <span className="mono-font opacity-75 ms-1">({allRepayments.length})</span>
+            <span className="mono-font opacity-75 ms-1">({totalCombinedRepaymentCount})</span>
           </button>
         </div>
 
@@ -943,7 +980,7 @@ export const LoanListView: React.FC<Props> = ({
             <div className="glass-card p-5 text-center text-dim fs-8">
               Loading repayment records...
             </div>
-          ) : filteredRepayments.length === 0 ? (
+          ) : filteredRepayments.length === 0 && debtExpenses.length === 0 ? (
             <div className="glass-card p-5 text-center text-dim">
               <Receipt size={40} className="mb-2 text-dim opacity-50" />
               <h6 className="fw-bold text-white mb-1">No Repayments Found</h6>
@@ -954,7 +991,9 @@ export const LoanListView: React.FC<Props> = ({
               </p>
             </div>
           ) : (
-            <div className="glass-card p-3 p-xl-4">
+            <div className="d-flex flex-column gap-3">
+              {filteredRepayments.length > 0 && (
+                <div className="glass-card p-3 p-xl-4">
               <div className="d-flex justify-content-between align-items-center mb-3">
                 <div className="d-flex align-items-center gap-2">
                   <Receipt size={17} className="text-info" />
@@ -1091,6 +1130,44 @@ export const LoanListView: React.FC<Props> = ({
                   </tbody>
                 </table>
               </div>
+                </div>
+              )}
+
+              {/* Debt & EMI Expense Entries logged via Expense Tracker */}
+              {debtExpenses.length > 0 && (
+                <div className="glass-card p-3 p-xl-4 border-purple border-opacity-25">
+                  <div className="d-flex justify-content-between align-items-center mb-3">
+                    <div className="d-flex align-items-center gap-2">
+                      <CreditCard size={17} className="text-purple" />
+                      <h6 className="fw-bold text-white mb-0 fs-7">
+                        Debt & EMI Outflows from Expenses ({debtExpenses.length})
+                      </h6>
+                    </div>
+                    <span className="text-dim fs-9">Logged via Expense Categories</span>
+                  </div>
+                  <div className="d-flex flex-column gap-2">
+                    {debtExpenses.map(exp => (
+                      <div
+                        key={exp.id}
+                        className="p-2.5 rounded-3 border border-white border-opacity-10 d-flex align-items-center justify-content-between gap-2"
+                        style={{ background: 'rgba(139, 92, 246, 0.06)' }}
+                      >
+                        <div className="min-w-0">
+                          <div className="fw-bold text-white fs-8 text-truncate">
+                            {exp.categoryIcon || '🏦'} {exp.description || exp.categoryName}
+                          </div>
+                          <div className="fs-9 text-dim">
+                            {formatDateIndian(exp.expenseDate)} • {exp.categoryName} • {exp.bankName || exp.paymentMethodName || 'UPI'}
+                          </div>
+                        </div>
+                        <span className="mono-font fw-bold fs-7 text-white flex-shrink-0">
+                          {formatINR(exp.amount)}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -1106,7 +1183,10 @@ export const LoanListView: React.FC<Props> = ({
                 <div className="fs-1 fw-bold mono-font text-danger">
                   {formatINR(totalDebt)}
                 </div>
-                <span className="text-dim fs-8">Across {borrowedLoans.length} active borrowing facilities</span>
+                <span className="text-dim fs-8">
+                  Across {activeBorrowedLoans.length} active facility{activeBorrowedLoans.length === 1 ? '' : 's'}
+                  {closedBorrowedLoans.length > 0 ? ` • ${closedBorrowedLoans.length} closed` : ''}
+                </span>
               </div>
 
               <div className="col-12 col-md-4 border-start-md border-white border-opacity-10">
@@ -1169,7 +1249,20 @@ export const LoanListView: React.FC<Props> = ({
           </div>
 
           {/* Interactive Debt Prepayment & Snowball Simulator */}
-          <DebtPrepaymentSimulator loans={borrowedLoans} />
+          <DebtPrepaymentSimulator loans={activeBorrowedLoans} />
+
+          {/* Active Borrowed Facilities */}
+          {activeBorrowedLoans.length === 0 && (
+            <div className="glass-card p-4 text-center mb-4 border-success border-opacity-25">
+              <Award size={36} className="text-success mb-2" />
+              <h6 className="fw-bold text-white mb-1">No Active Debts Remaining</h6>
+              <p className="fs-8 text-dim mb-0">
+                {closedBorrowedLoans.length > 0
+                  ? `All ${closedBorrowedLoans.length} borrowed loan(s) are fully paid off! View them in Closed Loans Details below.`
+                  : 'You have no active loans or borrowings logged.'}
+              </p>
+            </div>
+          )}
 
           {/* 1. Bank Loans */}
           {bankLoans.length > 0 && (
@@ -1215,6 +1308,41 @@ export const LoanListView: React.FC<Props> = ({
             </div>
           )}
 
+          {/* Separate Details Trigger Card for Fully Closed / Paid-Off Loans */}
+          {closedBorrowedLoans.length > 0 && (
+            <div
+              className="glass-card p-3 mb-4 d-flex flex-column flex-sm-row align-items-start align-items-sm-center justify-content-between gap-2.5 border-success border-opacity-30"
+              style={{ background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, rgba(16, 185, 129, 0.03) 100%)' }}
+            >
+              <div className="d-flex align-items-center gap-2.5">
+                <div
+                  className="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+                  style={{ width: '38px', height: '38px', backgroundColor: 'rgba(16, 185, 129, 0.2)', color: '#34D399' }}
+                >
+                  <Award size={19} />
+                </div>
+                <div>
+                  <div className="fw-bold text-white fs-7">
+                    Closed & Paid-Off Loans ({closedBorrowedLoans.length})
+                  </div>
+                  <div className="fs-8 text-dim">
+                    Settled facilities ({formatINR(closedBorrowedLoans.reduce((s, l) => s + Number(l.originalPrincipal || 0), 0))} cleared) are kept separate from active debts.
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-success fw-bold px-3 py-1.5 rounded-3 text-nowrap flex-shrink-0"
+                onClick={() => {
+                  haptics.light();
+                  setClosedModalType('BORROWED');
+                }}
+              >
+                View Closed Details →
+              </button>
+            </div>
+          )}
+
           {/* Repayments History Table on Debts Tab */}
           <div className="glass-card p-4 mb-4 border-info border-opacity-20">
             <div className="d-flex justify-content-between align-items-center mb-3">
@@ -1227,16 +1355,18 @@ export const LoanListView: React.FC<Props> = ({
                 className="btn btn-sm btn-link text-info p-0 text-decoration-none fs-8 fw-bold d-flex align-items-center gap-1"
                 onClick={() => setDirectionTab('HISTORY')}
               >
-                View Full Repayment Ledger ({allRepayments.length}) →
+                View Full Repayment Ledger ({totalCombinedRepaymentCount}) →
               </button>
             </div>
 
-            {allRepayments.length === 0 ? (
+            {allRepayments.length === 0 && debtExpenses.length === 0 ? (
               <div className="text-center py-4 text-dim fs-8">
                 No repayments logged yet. Use "Pay EMI" or "Prepay" on any loan card above to log payments.
               </div>
             ) : (
               <>
+                {allRepayments.length > 0 && (
+                <>
                 {/* Mobile Card List View (< 768px) */}
                 <div className="d-md-none d-flex flex-column gap-2 mb-2">
                   {allRepayments.slice(0, 6).map(rep => (
@@ -1356,6 +1486,40 @@ export const LoanListView: React.FC<Props> = ({
                     </tbody>
                   </table>
                 </div>
+                </>
+                )}
+
+                {debtExpenses.length > 0 && (
+                  <div className={`${allRepayments.length > 0 ? 'mt-3 pt-3 border-top border-white border-opacity-10' : ''}`}>
+                    <div className="d-flex justify-content-between align-items-center mb-2">
+                      <span className="fs-8 fw-bold text-purple">
+                        🏦 Debt & EMI Expense Entries ({debtExpenses.length})
+                      </span>
+                      <span className="fs-9 text-dim">Logged via Expense Categories</span>
+                    </div>
+                    <div className="d-flex flex-column gap-1.5">
+                      {debtExpenses.slice(0, 6).map(exp => (
+                        <div
+                          key={exp.id}
+                          className="p-2 rounded-3 border border-white border-opacity-10 d-flex align-items-center justify-content-between gap-2"
+                          style={{ background: 'rgba(139, 92, 246, 0.06)' }}
+                        >
+                          <div className="min-w-0">
+                            <div className="fw-bold text-white fs-8 text-truncate">
+                              {exp.categoryIcon || '🏦'} {exp.description || exp.categoryName}
+                            </div>
+                            <div className="fs-9 text-dim">
+                              {formatDateIndian(exp.expenseDate)} • {exp.categoryName} • {exp.bankName || exp.paymentMethodName || 'UPI'}
+                            </div>
+                          </div>
+                          <span className="mono-font fw-bold fs-8 text-white flex-shrink-0">
+                            {formatINR(exp.amount)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </>
             )}
           </div>
@@ -1373,7 +1537,10 @@ export const LoanListView: React.FC<Props> = ({
                 <div className="fs-1 fw-bold mono-font text-warning">
                   {formatINR(totalLentOutstanding)}
                 </div>
-                <span className="text-dim fs-8">Given across {lentLoans.length} person(s)</span>
+                <span className="text-dim fs-8">
+                  Given across {activeLentLoans.length} active person(s)
+                  {closedLentLoans.length > 0 ? ` • ${closedLentLoans.length} settled` : ''}
+                </span>
               </div>
 
               <div className="col-12 col-md-4 border-start-md border-white border-opacity-10">
@@ -1406,17 +1573,53 @@ export const LoanListView: React.FC<Props> = ({
             </div>
           </div>
 
-          {lentLoans.length > 0 ? (
+          {activeLentLoans.length > 0 ? (
             <div className="row g-3 mb-4">
-              {lentLoans.map(renderLentCard)}
+              {activeLentLoans.map(renderLentCard)}
             </div>
           ) : (
             <div className="glass-card p-5 text-center text-dim mb-4">
               <HandCoins size={40} className="mb-2 text-dim" />
-              <h6 className="fw-bold text-white mb-1">No Money Lent Out Currently</h6>
+              <h6 className="fw-bold text-white mb-1">No Active Money Lent Out</h6>
               <p className="fs-8 max-w-md mx-auto mb-0">
-                When you lend money to friends or colleagues, record it here to track promised due dates and generate verified received payment acknowledgements.
+                {closedLentLoans.length > 0
+                  ? `All ${closedLentLoans.length} lent record(s) have been recovered! View them in Closed Details below.`
+                  : 'When you lend money to friends or colleagues, record it here to track promised due dates and generate verified received payment acknowledgements.'}
               </p>
+            </div>
+          )}
+
+          {closedLentLoans.length > 0 && (
+            <div
+              className="glass-card p-3 mb-4 d-flex flex-column flex-sm-row align-items-start align-items-sm-center justify-content-between gap-2.5 border-success border-opacity-30"
+              style={{ background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.1) 0%, rgba(16, 185, 129, 0.03) 100%)' }}
+            >
+              <div className="d-flex align-items-center gap-2.5">
+                <div
+                  className="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
+                  style={{ width: '38px', height: '38px', backgroundColor: 'rgba(16, 185, 129, 0.2)', color: '#34D399' }}
+                >
+                  <CheckCircle2 size={19} />
+                </div>
+                <div>
+                  <div className="fw-bold text-white fs-7">
+                    Settled & Recovered Lent Loans ({closedLentLoans.length})
+                  </div>
+                  <div className="fs-8 text-dim">
+                    Fully recovered records are stored separately from active receivables.
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-success fw-bold px-3 py-1.5 rounded-3 text-nowrap flex-shrink-0"
+                onClick={() => {
+                  haptics.light();
+                  setClosedModalType('LENT');
+                }}
+              >
+                View Closed Details →
+              </button>
             </div>
           )}
         </>
@@ -1814,7 +2017,11 @@ export const LoanListView: React.FC<Props> = ({
             <div className="overflow-y-auto pe-1 flex-grow-1" style={{ minHeight: 0, paddingBottom: '16px' }}>
               {scheduleTab === 'history' ? (
                 <div>
-                  {repaymentsHistory.length === 0 ? (
+                  {loadingSchedule ? (
+                    <div className="p-5 text-center text-dim fs-8">
+                      Loading repayment history...
+                    </div>
+                  ) : repaymentsHistory.length === 0 ? (
                     <div className="p-5 text-center text-dim glass-card my-2">
                       <Receipt size={36} className="mb-2 text-dim opacity-50" />
                       <h6 className="fw-bold text-white mb-1">No Payments Logged Yet</h6>
@@ -2270,6 +2477,125 @@ export const LoanListView: React.FC<Props> = ({
             </form>
           </>
         )}
+      </MobileBottomSheet>
+
+      {/* Closed & Paid-Off Loans Separate Details Bottom Sheet */}
+      <MobileBottomSheet
+        isOpen={Boolean(closedModalType)}
+        onClose={() => setClosedModalType(null)}
+        desktopMaxWidth="640px"
+      >
+        {closedModalType && (() => {
+          const closedList = closedModalType === 'LENT' ? closedLentLoans : closedBorrowedLoans;
+          return (
+            <>
+              <div className="d-flex justify-content-between align-items-center mb-3 flex-shrink-0">
+                <div className="d-flex align-items-center gap-2">
+                  <div
+                    className="d-flex align-items-center justify-content-center text-white rounded-4 shadow-sm"
+                    style={{
+                      width: '38px',
+                      height: '38px',
+                      background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)'
+                    }}
+                  >
+                    <Award size={20} />
+                  </div>
+                  <div>
+                    <h6 className="text-white fw-bold mb-0">
+                      {closedModalType === 'LENT' ? 'Settled Lent Loans' : 'Closed & Paid-Off Loans'} ({closedList.length})
+                    </h6>
+                    <span className="text-dim fs-8">100% completed facilities stored separately</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-sm btn-link text-dim p-1"
+                  onClick={() => setClosedModalType(null)}
+                >
+                  <X size={20} />
+                </button>
+              </div>
+
+              <div className="overflow-y-auto pe-1 flex-grow-1 d-flex flex-column gap-2.5" style={{ minHeight: 0, paddingBottom: '16px' }}>
+                {closedList.length === 0 ? (
+                  <div className="p-4 text-center text-dim fs-8">
+                    No closed loans to display.
+                  </div>
+                ) : (
+                  closedList.map(loan => (
+                    <div
+                      key={loan.id}
+                      className="p-3 rounded-3 border border-success border-opacity-25"
+                      style={{ backgroundColor: 'var(--ios-surface-subtle, #1E293B)' }}
+                    >
+                      <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
+                        <div>
+                          <div className="d-flex align-items-center gap-1.5 flex-wrap mb-1">
+                            <span className="badge-soft badge-soft-info">{loan.loanType}</span>
+                            <span className="badge-soft badge-soft-success py-0 px-2" style={{ fontSize: '9px' }}>
+                              {closedModalType === 'LENT' ? '✅ Fully Recovered' : '🏆 Fully Paid Off'}
+                            </span>
+                          </div>
+                          <h6 className="fw-bold text-white mb-0 fs-6">{loan.loanName}</h6>
+                          {loan.borrowerName && (
+                            <span className="text-dim fs-8">Borrower: {loan.borrowerName}</span>
+                          )}
+                        </div>
+                        <span className="badge-soft badge-soft-success mono-font fs-8">100% Cleared</span>
+                      </div>
+
+                      <div className="d-flex justify-content-between align-items-center fs-8 text-dim mb-2.5 pt-2 border-top border-white border-opacity-10">
+                        <div>
+                          <span>Original: <strong className="text-white mono-font">{formatINR(loan.originalPrincipal)}</strong></span>
+                        </div>
+                        <div>
+                          <span>Repaid: <strong className="text-success mono-font">{formatINR(loan.totalPaidSoFar || loan.originalPrincipal)}</strong></span>
+                        </div>
+                      </div>
+
+                      <div className="d-flex align-items-center gap-1.5">
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-info flex-fill py-1.5 d-flex align-items-center justify-content-center gap-1 fs-8 fw-semibold"
+                          onClick={() => {
+                            setClosedModalType(null);
+                            openScheduleModal(loan);
+                          }}
+                        >
+                          <History size={13} />
+                          <span>Repayment History</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-secondary py-1.5 px-2.5 d-flex align-items-center justify-content-center"
+                          title="Edit Loan Details"
+                          onClick={() => {
+                            setClosedModalType(null);
+                            openEditLoanModal(loan);
+                          }}
+                        >
+                          <Edit3 size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-outline-danger py-1.5 px-2.5 d-flex align-items-center justify-content-center"
+                          title="Delete Record"
+                          onClick={() => {
+                            setClosedModalType(null);
+                            handleDeleteLoan(loan);
+                          }}
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+            </>
+          );
+        })()}
       </MobileBottomSheet>
 
       {/* EMI Commitments Configuration Modal */}
