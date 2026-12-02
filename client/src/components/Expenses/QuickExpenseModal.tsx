@@ -32,7 +32,8 @@ import {
   Smartphone,
   ClipboardPaste,
   Users,
-  Repeat
+  Repeat,
+  Trash2
 } from 'lucide-react';
 import { api } from '../../services/api';
 import confetti from 'canvas-confetti';
@@ -54,6 +55,7 @@ interface Props {
   bankAccounts?: BankAccount[];
   onSubmit: (dto: CreateExpenseDTO) => Promise<boolean>;
   onUpdate?: (id: number, dto: CreateExpenseDTO) => Promise<boolean>;
+  onDelete?: (id: number) => void;
   expenseToEdit?: Expense | null;
   dailyTarget?: number;
   spentToday?: number;
@@ -70,6 +72,7 @@ export const QuickExpenseModal: React.FC<Props> = ({
   bankAccounts = [],
   onSubmit,
   onUpdate,
+  onDelete,
   expenseToEdit,
   dailyTarget = 0,
   spentToday = 0,
@@ -1569,14 +1572,39 @@ export const QuickExpenseModal: React.FC<Props> = ({
 
             {/* Sticky Bottom Action Footer */}
             <div
-              className="pt-1 border-top border-white border-opacity-10 mt-auto flex-shrink-0"
+              className="pt-1 border-top border-white border-opacity-10 mt-auto flex-shrink-0 d-flex align-items-center gap-2"
               style={{
                 paddingBottom: 'max(6px, env(safe-area-inset-bottom, 6px))'
               }}
             >
+              {isEditMode && expenseToEdit && onDelete && (
+                <button
+                  type="button"
+                  aria-label="Delete transaction"
+                  title="Delete transaction"
+                  onClick={() => {
+                    haptics.light();
+                    onDelete(expenseToEdit.id);
+                  }}
+                  className="d-flex align-items-center justify-content-center gap-1.5 border-0 text-white cursor-pointer transition active:scale-95 flex-shrink-0 px-3"
+                  style={{
+                    height: '50px',
+                    borderRadius: '12px',
+                    fontSize: '14px',
+                    fontWeight: 600,
+                    background: 'rgba(244, 63, 94, 0.18)',
+                    border: '1px solid rgba(244, 63, 94, 0.45)',
+                    color: '#FB7185'
+                  }}
+                  disabled={isSubmitting}
+                >
+                  <Trash2 size={18} />
+                  <span>Delete</span>
+                </button>
+              )}
               <button
                 type="submit"
-                className="w-100 d-flex align-items-center justify-content-center gap-2 border-0 text-white cursor-pointer transition active:scale-95 shadow-lg"
+                className="flex-grow-1 d-flex align-items-center justify-content-center gap-2 border-0 text-white cursor-pointer transition active:scale-95 shadow-lg"
                 style={{
                   height: '50px',
                   borderRadius: '12px',

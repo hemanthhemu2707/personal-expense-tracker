@@ -1562,6 +1562,11 @@ export const App: React.FC = () => {
             bankAccounts={data.bankAccounts || []}
             onSubmit={handleQuickAdd}
             onUpdate={handleUpdateExpense}
+            onDelete={(id) => {
+              setIsQuickAddOpen(false);
+              setEditingExpense(null);
+              handleDeleteExpense(id);
+            }}
             dailyTarget={data.metrics.dailyTarget}
             spentToday={data.metrics.spentToday}
             onOpenCategoryManager={() => setIsCategoriesOpen(true)}

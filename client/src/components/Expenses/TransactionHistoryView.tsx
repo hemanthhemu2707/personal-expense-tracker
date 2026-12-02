@@ -272,6 +272,50 @@ const SwipeableMobileExpenseCard: React.FC<SwipeRowProps> = ({
           >
             -{formattedAmount}
           </span>
+          <div
+            className="d-flex align-items-center gap-1"
+            onTouchStart={(e) => e.stopPropagation()}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {onEdit && (
+              <button
+                type="button"
+                aria-label="Edit transaction"
+                title="Edit transaction"
+                className="btn btn-sm p-1 d-flex align-items-center justify-content-center rounded-2 border-0"
+                style={{
+                  width: '28px',
+                  height: '28px',
+                  backgroundColor: 'rgba(14, 165, 233, 0.12)',
+                  color: '#38BDF8'
+                }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onEdit(exp);
+                }}
+              >
+                <Pencil size={13} />
+              </button>
+            )}
+            <button
+              type="button"
+              aria-label="Delete transaction"
+              title="Delete transaction"
+              className="btn btn-sm p-1 d-flex align-items-center justify-content-center rounded-2 border-0"
+              style={{
+                width: '28px',
+                height: '28px',
+                backgroundColor: 'rgba(244, 63, 94, 0.14)',
+                color: '#FB7185'
+              }}
+              onClick={(e) => {
+                e.stopPropagation();
+                onDelete(exp);
+              }}
+            >
+              <Trash2 size={13} />
+            </button>
+          </div>
         </div>
       </div>
     </div>

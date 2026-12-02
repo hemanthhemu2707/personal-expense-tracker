@@ -32,7 +32,8 @@ import {
   Award,
   Calendar,
   Clock,
-  AlertTriangle
+  AlertTriangle,
+  Trash2
 } from 'lucide-react';
 import { formatINR, formatDateIndian, isDebtRepaymentExpense, User, TargetMetrics, BankAccount, Expense, Loan, DailySpendingPoint } from '@expense-tracker/shared';
 import { SemanticTheme } from '../../theme/tokens';
@@ -188,6 +189,7 @@ export const BentoDashboardView: React.FC<Props> = ({
   onNavigateToLedger,
   onNavigateToDebts,
   onEditExpense,
+  onDeleteExpense,
   onRefresh,
   isRefreshing,
   toastMessage
@@ -2129,15 +2131,36 @@ export const BentoDashboardView: React.FC<Props> = ({
                     </div>
                   </div>
 
-                  <span
-                    className="text-xs font-bold shrink-0 ml-2"
-                    style={{
-                      color: theme.statusDanger,
-                      fontVariantNumeric: 'tabular-nums',
-                    }}
-                  >
-                    -{formatAmount(item.amount)}
-                  </span>
+                  <div className="d-flex align-items-center gap-2 shrink-0 ml-2">
+                    <span
+                      className="text-xs font-bold"
+                      style={{
+                        color: theme.statusDanger,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      -{formatAmount(item.amount)}
+                    </span>
+                    <button
+                      type="button"
+                      aria-label="Delete transaction"
+                      title="Delete transaction"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        haptics.light();
+                        onDeleteExpense(item.id);
+                      }}
+                      className="border-0 rounded-lg d-flex align-items-center justify-content-center cursor-pointer transition active:scale-90"
+                      style={{
+                        width: '28px',
+                        height: '28px',
+                        backgroundColor: 'rgba(244, 63, 94, 0.14)',
+                        color: '#FB7185'
+                      }}
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </div>
                 </div>
               );
             })
