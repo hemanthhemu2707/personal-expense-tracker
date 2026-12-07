@@ -14,6 +14,9 @@ let isPostgres = false;
 let connectionError: string | null = null;
 let lastPostgresError: string | null = null;
 let attemptedPgUrl: string | null = null;
+let activePgHost: string = 'unknown';
+let activePgDatabase: string = 'postgres';
+let activePgEngine: string = 'PostgreSQL';
 
 // ============================================================================
 // RESILIENT IN-MEMORY FALLBACK STORE (Pre-seeded with Exact Seed Data)
@@ -335,10 +338,17 @@ export const fallbackStore: FallbackStore = {
 // INITIALIZE DATABASE POOL (PostgreSQL Only - MSSQL is strictly disabled)
 // ============================================================================
 export async function initializeDatabase(): Promise<boolean> {
-  // EXCLUSIVELY Zoophost PostgreSQL 18.7 (MSSQL connection is strictly disabled)
   const rawPgUrl = ENV.POSTGRES_URL;
   attemptedPgUrl = rawPgUrl ? rawPgUrl.replace(/:[^:@]+@/, ':***@') : null;
-  console.log(`🔌 Connecting to Zoophost PostgreSQL (${attemptedPgUrl})...`);
+  try {
+    const parsed = new URL(rawPgUrl);
+    activePgHost = parsed.port ? `${parsed.hostname}:${parsed.port}` : parsed.hostname;
+    activePgDatabase = parsed.pathname.replace(/^\//, '') || 'postgres';
+  } catch {
+    activePgHost = 'postgres-host';
+    activePgDatabase = 'postgres';
+  }
+  console.log(`🔌 Connecting to PostgreSQL (${attemptedPgUrl})...`);
   try {
     const pgWrapper = await createPostgresPool(rawPgUrl);
     pool = pgWrapper;
@@ -346,7 +356,8 @@ export async function initializeDatabase(): Promise<boolean> {
     isPostgres = true;
     connectionError = null;
     lastPostgresError = null;
-    console.log(`✅ Connected successfully to Zoophost PostgreSQL: ${attemptedPgUrl}`);
+    activePgEngine = pgWrapper.serverVersion || 'PostgreSQL';
+    console.log(`✅ Connected successfully to PostgreSQL (${activePgHost}/${activePgDatabase})`);
     return true;
   } catch (pgErr: any) {
     isConnected = false;
@@ -379,11 +390,16 @@ export function isUsingPostgres(): boolean {
 }
 
 export function getDbStatus() {
+  const provider = activePgHost.includes('neon.tech')
+    ? 'Neon Serverless'
+    : activePgHost.includes('supabase')
+    ? 'Supabase'
+    : 'PostgreSQL Host';
   return {
     connected: isConnected,
-    server: '5.231.2.131:54320',
-    database: 'postgres',
-    engine: isConnected ? 'PostgreSQL (Zoophost Alpine 18.7)' : 'PostgreSQL (Disconnected)',
+    server: activePgHost,
+    database: activePgDatabase,
+    engine: isConnected ? `${activePgEngine} (${provider})` : `PostgreSQL (Disconnected)`,
     error: connectionError,
     attemptedPgUrl,
     lastPostgresError

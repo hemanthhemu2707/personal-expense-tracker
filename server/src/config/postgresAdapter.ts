@@ -305,10 +305,12 @@ export class PostgresTransaction {
 
 export class PostgresPoolWrapper {
   public rawPool: Pool;
+  public serverVersion: string = '';
   public Transaction = PostgresTransaction;
 
-  constructor(pool: Pool) {
+  constructor(pool: Pool, serverVersion: string = '') {
     this.rawPool = pool;
+    this.serverVersion = serverVersion;
   }
 
   request(): PostgresRequest {
@@ -329,9 +331,14 @@ export class PostgresPoolWrapper {
 }
 
 export async function createPostgresPool(connectionString: string): Promise<PostgresPoolWrapper> {
+  const cleanUrl = connectionString.trim();
+  const requiresSsl =
+    /sslmode=(require|verify-full|verify-ca|prefer)/i.test(cleanUrl) ||
+    /neon\.tech|supabase\./i.test(cleanUrl);
+
   const pool = new Pool({
-    connectionString: connectionString.trim(),
-    ssl: false,
+    connectionString: cleanUrl,
+    ssl: requiresSsl ? { rejectUnauthorized: false } : false,
     max: 8,
     min: 1,
     idleTimeoutMillis: 30000,
@@ -348,13 +355,15 @@ export async function createPostgresPool(connectionString: string): Promise<Post
   });
 
   // Verify connection
+  let serverVersion = 'PostgreSQL';
   const client = await pool.connect();
   try {
     const res = await client.query('SELECT version();');
-    console.log(`✅ Connected successfully to Zoophost PostgreSQL: ${res.rows[0].version.split(' on ')[0]}`);
+    serverVersion = (res.rows[0]?.version || 'PostgreSQL').split(' on ')[0];
+    console.log(`✅ Connected successfully to PostgreSQL: ${serverVersion}`);
   } finally {
     client.release();
   }
 
-  return new PostgresPoolWrapper(pool);
+  return new PostgresPoolWrapper(pool, serverVersion);
 }
