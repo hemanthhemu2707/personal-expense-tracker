@@ -1,8 +1,10 @@
 import dotenv from 'dotenv';
 import path from 'path';
 
-// Load .env from server or workspace root
+// Load .env.local and .env from workspace root or server directory
+dotenv.config({ path: path.resolve(__dirname, '../../../.env.local') });
 dotenv.config({ path: path.resolve(__dirname, '../../../.env') });
+dotenv.config({ path: '.env.local' });
 dotenv.config();
 
 export const ENV = {

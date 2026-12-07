@@ -63,6 +63,7 @@ import {
 } from '../controllers/documentController';
 import { authMiddleware } from '../middleware/authMiddleware';
 import { getDbStatus } from '../config/db';
+import { isBlobStorageConfigured } from '../services/blobStorageService';
 
 const router = Router();
 
@@ -71,7 +72,8 @@ router.get('/health', (req, res) => {
   res.json({
     status: 'online',
     timestamp: new Date().toISOString(),
-    database: getDbStatus()
+    database: getDbStatus(),
+    fileStorage: isBlobStorageConfigured() ? 'Vercel Blob (Private Store)' : 'PostgreSQL Fallback'
   });
 });
 

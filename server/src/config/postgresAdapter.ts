@@ -69,6 +69,7 @@ const COLUMN_MAP: Record<string, string> = {
   'FileType': 'file_type',
   'FileSize': 'file_size',
   'FileData': 'file_data',
+  'BlobUrl': 'blob_url',
   'FolderName': 'folder_name',
   'MonthlyIncome': 'monthly_income',
   'SalaryDay': 'salary_day',

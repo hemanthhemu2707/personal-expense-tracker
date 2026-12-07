@@ -442,6 +442,8 @@ export interface UserDocument {
   fileType: string; // e.g. 'application/pdf', 'image/png', 'image/jpeg', 'image/webp'
   fileSize: number; // in bytes
   fileData?: string; // Base64 Data URL (omitted in compact list queries for high speed)
+  blobUrl?: string; // Private Vercel Blob URL when stored in object storage
+  storageProvider?: 'vercel-blob' | 'database';
   folderName: string; // e.g. 'General', 'Bills & Invoices', 'Salary & Tax', 'ID Proofs', 'Bank & Loans'
   category: string; // e.g. 'Invoice', 'Receipt', 'Salary Slip', 'Tax Document', 'ID Card', 'Bank Statement', 'Other'
   notes?: string;

@@ -2,9 +2,22 @@ import { Response } from 'express';
 import { AuthenticatedRequest } from '../middleware/authMiddleware';
 import { getPool, fallbackStore, sql } from '../config/db';
 import { UserDocument, CreateDocumentDTO, UpdateDocumentDTO, DocumentFolderSummary } from '@expense-tracker/shared';
+import {
+  isBlobStorageConfigured,
+  uploadDataUrlToBlob,
+  fetchBlobAsDataUrl,
+  deleteBlobIfExists
+} from '../services/blobStorageService';
+
+let userDocsSchemaEnsured = false;
+
+function isImageMime(fileType: string): boolean {
+  const t = (fileType || '').toLowerCase();
+  return t.includes('image') || t.includes('png') || t.includes('jpg') || t.includes('jpeg') || t.includes('webp');
+}
 
 // Helper to format document from DB row
-function formatDoc(row: any, includeData = false): UserDocument {
+function formatDoc(row: any, includeData = false, hydratedData?: string | null): UserDocument {
   let tags: string[] = [];
   if (row.Tags) {
     try {
@@ -14,6 +27,7 @@ function formatDoc(row: any, includeData = false): UserDocument {
     }
   }
 
+  const hasBlob = Boolean(row.BlobUrl || row.blobUrl);
   const doc: UserDocument = {
     id: row.Id || row.id,
     userId: row.UserId || row.userId,
@@ -21,6 +35,7 @@ function formatDoc(row: any, includeData = false): UserDocument {
     originalFileName: row.OriginalFileName || row.originalFileName,
     fileType: row.FileType || row.fileType,
     fileSize: Number(row.FileSize || row.fileSize),
+    storageProvider: hasBlob ? 'vercel-blob' : 'database',
     folderName: row.FolderName || row.folderName || 'General',
     category: row.Category || row.category || 'Other',
     notes: row.Notes || row.notes || undefined,
@@ -29,15 +44,19 @@ function formatDoc(row: any, includeData = false): UserDocument {
     updatedAt: row.UpdatedAt ? new Date(row.UpdatedAt).toISOString() : undefined
   };
 
-  if (includeData && (row.FileData || row.fileData)) {
-    doc.fileData = row.FileData || row.fileData;
+  if (includeData) {
+    const rawData = hydratedData ?? row.FileData ?? row.fileData;
+    if (rawData) {
+      doc.fileData = rawData;
+    }
   }
 
   return doc;
 }
 
-// Self-healing table check helper (PostgreSQL compatible)
+// Self-healing table & column check helper (PostgreSQL compatible)
 export async function ensureUserDocumentsTable(pool: any): Promise<void> {
+  if (userDocsSchemaEnsured || !pool) return;
   try {
     await pool.request().query(`
       CREATE TABLE IF NOT EXISTS UserDocuments (
@@ -48,6 +67,7 @@ export async function ensureUserDocumentsTable(pool: any): Promise<void> {
         FileType VARCHAR(100) NOT NULL,
         FileSize INT NOT NULL,
         FileData TEXT NOT NULL,
+        BlobUrl TEXT NULL,
         FolderName VARCHAR(100) NOT NULL DEFAULT 'General',
         Category VARCHAR(100) NOT NULL DEFAULT 'Other',
         Notes TEXT NULL,
@@ -55,7 +75,9 @@ export async function ensureUserDocumentsTable(pool: any): Promise<void> {
         CreatedAt TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
         UpdatedAt TIMESTAMPTZ NULL
       );
+      ALTER TABLE user_documents ADD COLUMN IF NOT EXISTS blob_url TEXT NULL;
     `);
+    userDocsSchemaEnsured = true;
   } catch (e: any) {
     console.warn('ensureUserDocumentsTable warning:', e.message);
   }
@@ -74,6 +96,7 @@ export async function getDocuments(req: AuthenticatedRequest, res: Response) {
 
   if (pool) {
     try {
+      await ensureUserDocumentsTable(pool);
       let query = `
         SELECT
           Id,
@@ -82,6 +105,7 @@ export async function getDocuments(req: AuthenticatedRequest, res: Response) {
           OriginalFileName,
           FileType,
           FileSize,
+          BlobUrl,
           FolderName,
           Category,
           Notes,
@@ -128,13 +152,33 @@ export async function getDocuments(req: AuthenticatedRequest, res: Response) {
       query += ` ORDER BY CreatedAt DESC`;
 
       const result = await request.query(query);
-      const docs = (result.recordset || []).map((r: any) => formatDoc(r, includeData));
+      const rows = result.recordset || [];
+
+      if (includeData) {
+        const docs = await Promise.all(
+          rows.map(async (r: any) => {
+            const rawInline = r.FileData || r.fileData;
+            const blobUrl = r.BlobUrl || r.blobUrl;
+            const mime = r.FileType || r.fileType || '';
+            // Hydrate image thumbnails on list load; PDFs hydrate on demand via getDocumentById
+            if (!rawInline && blobUrl && isImageMime(mime) && isBlobStorageConfigured()) {
+              try {
+                const hydrated = await fetchBlobAsDataUrl(blobUrl, mime);
+                return formatDoc(r, true, hydrated);
+              } catch {
+                return formatDoc(r, false);
+              }
+            }
+            return formatDoc(r, true);
+          })
+        );
+        return res.json(docs);
+      }
+
+      const docs = rows.map((r: any) => formatDoc(r, false));
       return res.json(docs);
     } catch (err: any) {
       console.error('getDocuments DB error:', err.message);
-      if (err.message && (err.message.includes('Invalid object name') || err.message.includes('UserDocuments'))) {
-        ensureUserDocumentsTable(pool).catch(() => {});
-      }
     }
   }
 
@@ -190,6 +234,7 @@ export async function getDocumentById(req: AuthenticatedRequest, res: Response) 
   const pool = getPool();
   if (pool) {
     try {
+      await ensureUserDocumentsTable(pool);
       const result = await pool.request()
         .input('Id', sql.Int, id)
         .input('UserId', sql.Int, userId)
@@ -200,7 +245,13 @@ export async function getDocumentById(req: AuthenticatedRequest, res: Response) 
         `);
 
       if (result.recordset && result.recordset.length > 0) {
-        return res.json(formatDoc(result.recordset[0], true));
+        const row = result.recordset[0];
+        let hydrated: string | null = row.FileData || row.fileData || null;
+        const blobUrl = row.BlobUrl || row.blobUrl;
+        if (!hydrated && blobUrl && isBlobStorageConfigured()) {
+          hydrated = await fetchBlobAsDataUrl(blobUrl, row.FileType || row.fileType || 'application/octet-stream');
+        }
+        return res.json(formatDoc(row, true, hydrated));
       }
       return res.status(404).json({ error: 'Document not found' });
     } catch (err: any) {
@@ -244,25 +295,35 @@ export async function createDocument(req: AuthenticatedRequest, res: Response) {
 
   const pool = getPool();
   if (pool) {
+    let uploadedBlobUrl: string | null = null;
     try {
+      await ensureUserDocumentsTable(pool);
+
+      let storedFileData = fileData;
+      if (isBlobStorageConfigured()) {
+        uploadedBlobUrl = await uploadDataUrlToBlob(userId, originalFileName, fileType, fileData);
+        storedFileData = '';
+      }
+
       const result = await pool.request()
         .input('UserId', sql.Int, userId)
         .input('Title', sql.NVarChar, title)
         .input('OriginalFileName', sql.NVarChar, originalFileName)
         .input('FileType', sql.NVarChar, fileType)
         .input('FileSize', sql.Int, fileSize)
-        .input('FileData', sql.NVarChar(sql.MAX), fileData)
+        .input('FileData', sql.NVarChar(sql.MAX), storedFileData)
+        .input('BlobUrl', sql.NVarChar(sql.MAX), uploadedBlobUrl)
         .input('FolderName', sql.NVarChar, folderName)
         .input('Category', sql.NVarChar, category)
         .input('Notes', sql.NVarChar(sql.MAX), notes)
         .input('Tags', sql.NVarChar, tagsStr)
         .query(`
           INSERT INTO UserDocuments (
-            UserId, Title, OriginalFileName, FileType, FileSize, FileData, FolderName, Category, Notes, Tags, CreatedAt
+            UserId, Title, OriginalFileName, FileType, FileSize, FileData, BlobUrl, FolderName, Category, Notes, Tags, CreatedAt
           )
           OUTPUT INSERTED.*
           VALUES (
-            @UserId, @Title, @OriginalFileName, @FileType, @FileSize, @FileData, @FolderName, @Category, @Notes, @Tags, SYSUTCDATETIME()
+            @UserId, @Title, @OriginalFileName, @FileType, @FileSize, @FileData, @BlobUrl, @FolderName, @Category, @Notes, @Tags, SYSUTCDATETIME()
           );
         `);
 
@@ -270,38 +331,11 @@ export async function createDocument(req: AuthenticatedRequest, res: Response) {
         return res.status(201).json(formatDoc(result.recordset[0], false));
       }
     } catch (err: any) {
-      console.error('createDocument DB error:', err.message);
-      if (err.message && (err.message.includes('Invalid object name') || err.message.includes('UserDocuments'))) {
-        try {
-          await ensureUserDocumentsTable(pool);
-          const retryRes = await pool.request()
-            .input('UserId', sql.Int, userId)
-            .input('Title', sql.NVarChar, title)
-            .input('OriginalFileName', sql.NVarChar, originalFileName)
-            .input('FileType', sql.NVarChar, fileType)
-            .input('FileSize', sql.Int, fileSize)
-            .input('FileData', sql.NVarChar(sql.MAX), fileData)
-            .input('FolderName', sql.NVarChar, folderName)
-            .input('Category', sql.NVarChar, category)
-            .input('Notes', sql.NVarChar(sql.MAX), notes)
-            .input('Tags', sql.NVarChar, tagsStr)
-            .query(`
-              INSERT INTO UserDocuments (
-                UserId, Title, OriginalFileName, FileType, FileSize, FileData, FolderName, Category, Notes, Tags, CreatedAt
-              )
-              OUTPUT INSERTED.*
-              VALUES (
-                @UserId, @Title, @OriginalFileName, @FileType, @FileSize, @FileData, @FolderName, @Category, @Notes, @Tags, SYSUTCDATETIME()
-              );
-            `);
-          if (retryRes.recordset && retryRes.recordset.length > 0) {
-            return res.status(201).json(formatDoc(retryRes.recordset[0], false));
-          }
-        } catch (retryErr: any) {
-          console.error('Self-healing retry failed:', retryErr.message);
-        }
+      if (uploadedBlobUrl) {
+        await deleteBlobIfExists(uploadedBlobUrl);
       }
-      return res.status(500).json({ error: 'Failed to save document to database: ' + err.message });
+      console.error('createDocument DB error:', err.message);
+      return res.status(500).json({ error: 'Failed to save document: ' + err.message });
     }
   }
 
@@ -339,15 +373,20 @@ export async function updateDocument(req: AuthenticatedRequest, res: Response) {
 
   const pool = getPool();
   if (pool) {
+    let newBlobUrl: string | null = null;
     try {
+      await ensureUserDocumentsTable(pool);
       const check = await pool.request()
         .input('Id', sql.Int, id)
         .input('UserId', sql.Int, userId)
-        .query(`SELECT Id FROM UserDocuments WHERE Id = @Id AND UserId = @UserId`);
+        .query(`SELECT Id, BlobUrl, OriginalFileName, FileType FROM UserDocuments WHERE Id = @Id AND UserId = @UserId`);
 
       if (!check.recordset || check.recordset.length === 0) {
         return res.status(404).json({ error: 'Document not found or unauthorized' });
       }
+
+      const existingRow = check.recordset[0];
+      const oldBlobUrl = existingRow.BlobUrl || existingRow.blobUrl;
 
       let updateQuery = `
         UPDATE UserDocuments
@@ -385,8 +424,17 @@ export async function updateDocument(req: AuthenticatedRequest, res: Response) {
       }
 
       if (dto.fileData) {
-        updateQuery += `, FileData = @FileData`;
-        request.input('FileData', sql.NVarChar(sql.MAX), dto.fileData);
+        if (isBlobStorageConfigured()) {
+          const targetName = (dto.originalFileName || existingRow.OriginalFileName || 'document').trim();
+          const targetType = (dto.fileType || existingRow.FileType || 'application/octet-stream').trim();
+          newBlobUrl = await uploadDataUrlToBlob(userId, targetName, targetType, dto.fileData);
+          updateQuery += `, BlobUrl = @BlobUrl, FileData = @FileData`;
+          request.input('BlobUrl', sql.NVarChar(sql.MAX), newBlobUrl);
+          request.input('FileData', sql.NVarChar(sql.MAX), '');
+        } else {
+          updateQuery += `, FileData = @FileData`;
+          request.input('FileData', sql.NVarChar(sql.MAX), dto.fileData);
+        }
       }
 
       if (dto.originalFileName) {
@@ -405,15 +453,27 @@ export async function updateDocument(req: AuthenticatedRequest, res: Response) {
       }
 
       updateQuery += `
-        OUTPUT INSERTED.*
         WHERE Id = @Id AND UserId = @UserId;
       `;
 
-      const result = await request.query(updateQuery);
-      if (result.recordset && result.recordset.length > 0) {
-        return res.json(formatDoc(result.recordset[0], false));
+      await request.query(updateQuery);
+
+      if (newBlobUrl && oldBlobUrl && oldBlobUrl !== newBlobUrl) {
+        await deleteBlobIfExists(oldBlobUrl);
+      }
+
+      const updatedRes = await pool.request()
+        .input('Id', sql.Int, id)
+        .input('UserId', sql.Int, userId)
+        .query(`SELECT * FROM UserDocuments WHERE Id = @Id AND UserId = @UserId`);
+
+      if (updatedRes.recordset && updatedRes.recordset.length > 0) {
+        return res.json(formatDoc(updatedRes.recordset[0], false));
       }
     } catch (err: any) {
+      if (newBlobUrl) {
+        await deleteBlobIfExists(newBlobUrl);
+      }
       console.error('updateDocument DB error:', err.message);
       return res.status(500).json({ error: 'Failed to update document: ' + err.message });
     }
@@ -457,12 +517,24 @@ export async function deleteDocument(req: AuthenticatedRequest, res: Response) {
   const pool = getPool();
   if (pool) {
     try {
+      await ensureUserDocumentsTable(pool);
+      const existing = await pool.request()
+        .input('Id', sql.Int, id)
+        .input('UserId', sql.Int, userId)
+        .query(`SELECT Id, BlobUrl FROM UserDocuments WHERE Id = @Id AND UserId = @UserId`);
+
+      if (!existing.recordset || existing.recordset.length === 0) {
+        return res.status(404).json({ error: 'Document not found or unauthorized' });
+      }
+
+      const blobUrl = existing.recordset[0].BlobUrl || existing.recordset[0].blobUrl;
       const result = await pool.request()
         .input('Id', sql.Int, id)
         .input('UserId', sql.Int, userId)
         .query(`DELETE FROM UserDocuments WHERE Id = @Id AND UserId = @UserId`);
 
       if (result.rowsAffected && result.rowsAffected[0] > 0) {
+        await deleteBlobIfExists(blobUrl);
         return res.json({ success: true, message: 'Document deleted successfully' });
       }
       return res.status(404).json({ error: 'Document not found or unauthorized' });
