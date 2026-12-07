@@ -1148,66 +1148,84 @@ export const App: React.FC = () => {
               </div>
             </div>
 
-            <div className="d-flex align-items-center gap-1">
+            <div className="d-flex align-items-center gap-0.5">
+              <button
+                type="button"
+                onClick={() => {
+                  haptics.light();
+                  setActiveTab(activeTab === 'documents' ? 'dashboard' : 'documents');
+                }}
+                className="btn btn-sm p-1.5 rounded-circle border-0 cursor-pointer"
+                style={{
+                  backgroundColor: activeTab === 'documents' ? theme.accentSoft : 'transparent',
+                  color: activeTab === 'documents' ? theme.accentPrimary : theme.textSecondary,
+                }}
+                title="Secure Document Vault"
+                aria-label="Open Document Vault"
+              >
+                <FolderLock size={17} />
+              </button>
+
               <button
                 type="button"
                 onClick={() => {
                   haptics.light();
                   setActiveTab(activeTab === 'analytics' ? 'dashboard' : 'analytics');
                 }}
-                className="btn btn-sm p-2 rounded-circle border-0 cursor-pointer"
+                className="btn btn-sm p-1.5 rounded-circle border-0 cursor-pointer"
                 style={{
                   backgroundColor: activeTab === 'analytics' ? theme.accentSoft : 'transparent',
                   color: activeTab === 'analytics' ? theme.accentPrimary : theme.textSecondary,
                 }}
                 title="Analytics & Reports"
+                aria-label="Open Analytics"
               >
-                <BarChart3 size={18} />
+                <BarChart3 size={17} />
               </button>
 
               <button
                 type="button"
                 onClick={togglePrivacyMode}
-                className="btn btn-sm p-2 rounded-circle border-0 cursor-pointer"
+                className="btn btn-sm p-1.5 rounded-circle border-0 cursor-pointer"
                 style={{
                   backgroundColor: isPrivacyMode ? theme.accentSoft : 'transparent',
                   color: isPrivacyMode ? theme.accentPrimary : theme.textSecondary,
                 }}
                 title="Toggle Privacy Mode"
               >
-                {isPrivacyMode ? <EyeOff size={18} /> : <Eye size={18} />}
+                {isPrivacyMode ? <EyeOff size={17} /> : <Eye size={17} />}
               </button>
 
               <button
                 type="button"
                 onClick={handleToggleTheme}
-                className="btn btn-sm p-2 rounded-circle border-0 cursor-pointer"
+                className="btn btn-sm p-1.5 rounded-circle border-0 cursor-pointer"
                 style={{
                   backgroundColor: 'transparent',
                   color: theme.textSecondary,
                 }}
                 title="Toggle Theme"
               >
-                {resolvedThemeName === 'phonepe' ? <Sparkles size={18} className="text-purple-400" /> : resolvedThemeName === 'dark' ? <Sun size={18} className="text-amber-400" /> : <Moon size={18} className="text-indigo-400" />}
+                {resolvedThemeName === 'phonepe' ? <Sparkles size={17} className="text-purple-400" /> : resolvedThemeName === 'dark' ? <Sun size={17} className="text-amber-400" /> : <Moon size={17} className="text-indigo-400" />}
               </button>
 
               <button
                 type="button"
                 onClick={() => loadData(false)}
-                className="btn btn-sm p-2 rounded-circle border-0 cursor-pointer"
+                className="btn btn-sm p-1.5 rounded-circle border-0 cursor-pointer"
                 style={{
                   backgroundColor: 'transparent',
                   color: theme.textSecondary,
                 }}
                 title="Refresh"
               >
-                <RefreshCw size={18} className={refreshing ? 'animate-spin text-purple-400' : ''} />
+                <RefreshCw size={17} className={refreshing ? 'animate-spin text-purple-400' : ''} />
               </button>
 
               <button
                 type="button"
                 onClick={() => setIsProfileOpen(true)}
-                className="rounded-circle border-0 p-0 cursor-pointer"
+                className="rounded-circle border-0 p-0 cursor-pointer ms-0.5"
                 style={{
                   width: '32px',
                   height: '32px',
@@ -1274,6 +1292,7 @@ export const App: React.FC = () => {
                       onOpenSplitBill={() => setIsSplitBillOpen(true)}
                       onNavigateToLedger={() => setActiveTab('expenses')}
                       onNavigateToDebts={() => setActiveTab('debts')}
+                      onNavigateToVault={() => setActiveTab('documents')}
                       onEditExpense={(exp) => {
                         setEditingExpense(exp);
                         setIsQuickAddOpen(true);
@@ -1355,7 +1374,7 @@ export const App: React.FC = () => {
                     <ErrorBoundary fallbackTitle="Could not load document vault">
                       <Suspense fallback={<TabLoadingFallback />}>
                         <div className="pb-24">
-                          <DocumentsView />
+                          <DocumentsView onBack={() => setActiveTab('dashboard')} />
                         </div>
                       </Suspense>
                     </ErrorBoundary>

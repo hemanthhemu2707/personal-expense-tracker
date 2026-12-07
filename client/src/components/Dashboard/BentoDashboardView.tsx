@@ -33,7 +33,8 @@ import {
   Calendar,
   Clock,
   AlertTriangle,
-  Trash2
+  Trash2,
+  FolderLock
 } from 'lucide-react';
 import { formatINR, formatDateIndian, isDebtRepaymentExpense, computeLoanCycleStatus, User, TargetMetrics, BankAccount, Expense, Loan, DailySpendingPoint } from '@expense-tracker/shared';
 import { SemanticTheme } from '../../theme/tokens';
@@ -67,6 +68,7 @@ interface Props {
   onOpenSplitBill: () => void;
   onNavigateToLedger: () => void;
   onNavigateToDebts?: () => void;
+  onNavigateToVault?: () => void;
   onEditExpense: (exp: Expense) => void;
   onDeleteExpense: (id: number) => void;
   onRefresh: () => void;
@@ -188,6 +190,7 @@ export const BentoDashboardView: React.FC<Props> = ({
   onOpenSplitBill,
   onNavigateToLedger,
   onNavigateToDebts,
+  onNavigateToVault,
   onEditExpense,
   onDeleteExpense,
   onRefresh,
@@ -1353,12 +1356,12 @@ export const BentoDashboardView: React.FC<Props> = ({
           >
             Quick Actions &amp; Tools
           </span>
-          <span className="text-[10px] font-semibold text-dim">8 Shortcuts</span>
+          <span className="text-[10px] font-semibold text-dim">9 Shortcuts</span>
         </div>
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
             gap: '8px',
             width: '100%',
           }}
@@ -1442,6 +1445,16 @@ export const BentoDashboardView: React.FC<Props> = ({
               action: () => {
                 haptics.light();
                 onOpenSavingsGoals();
+              },
+            },
+            {
+              label: 'Vault',
+              sub: 'Docs & Bills',
+              icon: FolderLock,
+              color: '#10B981',
+              action: () => {
+                haptics.light();
+                if (onNavigateToVault) onNavigateToVault();
               },
             },
           ].map((act) => {

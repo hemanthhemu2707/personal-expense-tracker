@@ -71,7 +71,7 @@ const PRESET_FOLDERS = [
   'Medical & Health'
 ];
 
-export const DocumentsView: React.FC = () => {
+export const DocumentsView: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
   const [documents, setDocuments] = useState<UserDocument[]>([]);
   const [folders, setFolders] = useState<DocumentFolderSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -329,6 +329,18 @@ export const DocumentsView: React.FC = () => {
     >
       {/* 1. Header Vault Banner */}
       <div className="glass-card p-3 p-md-4 mb-3 border-emerald border-opacity-30">
+        {onBack && (
+          <div className="d-lg-none mb-2">
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-secondary rounded-pill px-2.5 py-1 fs-8 d-inline-flex align-items-center gap-1"
+              onClick={onBack}
+            >
+              <ArrowLeft size={14} />
+              <span>Back to Overview</span>
+            </button>
+          </div>
+        )}
         <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
           <div className="d-flex align-items-center gap-3">
             <div
