@@ -15,9 +15,11 @@ import {
   Loan,
   LoanRepayment,
   BankTransaction,
+  PlannedEvent,
   ExpenseCategory,
   PaymentMethod
 } from '@expense-tracker/shared';
+import { getPlannedEventsForUser } from './plannedEventController';
 
 // High-speed in-memory cache for static reference tables (5-minute TTL)
 interface RefDataCache {
@@ -85,6 +87,7 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
   let dbBankAccounts: any[] = [];
   let dbBankTransactions: BankTransaction[] = [];
   let dbRecentRepayments: LoanRepayment[] = [];
+  let plannedEvents: PlannedEvent[] = [];
 
   if (isDbActive()) {
     try {
@@ -92,7 +95,7 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
       if (pool) {
         // Execute Reference Data + User Queries simultaneously in parallel via Promise.all
         // This cuts down response latency from 7 sequential round trips (~1.8s) to 1 concurrent window (~200ms)!
-        const [refData, userRes, expRes, loanRes, bankRes, repRes, bankTxRes] = await Promise.all([
+        const [refData, userRes, expRes, loanRes, bankRes, repRes, bankTxRes, plannedRes] = await Promise.all([
           getReferenceData(pool),
           pool.request()
             .input('UserId', sql.Int, userId)
@@ -217,13 +220,13 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
                 t.Category AS category,
                 CONVERT(VARCHAR(10), t.TransactionDate, 120) AS transactionDate,
                 t.Notes AS notes,
-                t.Description AS description,
                 t.CreatedAt AS createdAt
               FROM BankTransactions t
               LEFT JOIN BankAccounts b ON t.BankAccountId = b.Id
               WHERE t.UserId = @UserId
               ORDER BY t.TransactionDate DESC, t.Id DESC
-            `).catch(() => ({ recordset: [] }))
+            `).catch(() => ({ recordset: [] })),
+          getPlannedEventsForUser(userId, pool)
         ]);
 
         categories = refData.categories;
@@ -233,6 +236,7 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
         dbBankAccounts = bankRes.recordset || [];
         dbRecentRepayments = repRes.recordset || [];
         dbBankTransactions = bankTxRes.recordset || [];
+        plannedEvents = plannedRes || [];
 
         // Parse UserSettings
         if (userRes.recordset && userRes.recordset.length > 0) {
@@ -390,11 +394,16 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
     ? dbRecentRepayments
     : (fallbackStore.loanRepayments || []) as unknown as LoanRepayment[];
 
+  const effectivePlannedEvents = isDbActive()
+    ? plannedEvents
+    : (fallbackStore.plannedEvents || []).filter(p => p.userId === userId);
+
   const erpForecast = buildErpSpendForecast({
     expenses,
     bankTransactions: effectiveBankTransactions,
     loanRepayments: effectiveLoanRepayments,
     loans,
+    plannedEvents: effectivePlannedEvents,
     monthlyIncome,
     salaryDay,
     targetSavings,
@@ -432,6 +441,7 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
     bankAccounts,
     bankTransactions: effectiveBankTransactions,
     loanRepayments: effectiveLoanRepayments,
+    plannedEvents: effectivePlannedEvents,
     erpForecast,
     dailySpendingHistory,
     categoryDistribution,
@@ -509,7 +519,7 @@ export async function getAnalyticsTrace(req: AuthenticatedRequest, res: Response
             .query(`
               SELECT Id AS id, UserId AS userId, BankAccountId AS bankAccountId, TransactionType AS transactionType,
                 CAST(Amount AS FLOAT) AS amount, SourceOrRecipient AS sourceOrRecipient, Category AS category,
-                CONVERT(VARCHAR(10), TransactionDate, 120) AS transactionDate, Description AS description, CreatedAt AS createdAt
+                CONVERT(VARCHAR(10), TransactionDate, 120) AS transactionDate, Notes AS notes, CreatedAt AS createdAt
               FROM BankTransactions
               WHERE UserId = @UserId
             `).catch(() => ({ recordset: [] }))

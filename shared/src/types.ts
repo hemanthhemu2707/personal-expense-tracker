@@ -98,12 +98,35 @@ export interface ErpCategoryForecastItem {
   currentStageSpend: number;
   lastCycleStageSpend: number;
   lastCycleFullSpend: number;
+  last3CyclesAvg?: number;
+  cycleSeries?: number[];
+  cycleTrend?: 'UP' | 'DOWN' | 'FLAT';
   seasonMultiplier: number;
   seasonalForecast: number;
   budgetTarget: number;
   suggestedCapPerDay: number;
   pctVsLastStage: number;
   status: 'OVER_PACE' | 'WATCH' | 'ON_TRACK';
+}
+
+export interface PlannedEvent {
+  id: number;
+  userId: number;
+  title: string;
+  eventDate: string; // 'YYYY-MM-DD'
+  estimatedAmount: number;
+  categoryName: string;
+  notes?: string;
+  isCompleted: boolean;
+  createdAt?: string;
+}
+
+export interface CreatePlannedEventDTO {
+  title: string;
+  eventDate: string;
+  estimatedAmount: number;
+  categoryName?: string;
+  notes?: string;
 }
 
 export interface ErpStageBucketSummary {
@@ -132,6 +155,10 @@ export interface ErpStageSnapshot {
   paceDiffPct: number;
   projectedCycleEndOther: number;
   projectedCycleSaved: number;
+  plannedEventsInCycleTotal?: number;
+  plannedEventsUpcomingTotal?: number;
+  plannedEventsCount?: number;
+  recommendedCycleCapAdjust?: number;
   seasonalContext: {
     seasonKey: string;
     title: string;
@@ -405,6 +432,7 @@ export interface DashboardPayload {
   bankAccounts?: BankAccount[];
   bankTransactions?: BankTransaction[];
   loanRepayments?: LoanRepayment[];
+  plannedEvents?: PlannedEvent[];
   erpForecast?: ErpStageSnapshot;
   dailySpendingHistory: DailySpendingPoint[];
   categoryDistribution: CategoryDistribution[];

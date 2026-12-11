@@ -1375,6 +1375,7 @@ export const App: React.FC = () => {
                             bankAccounts={data.bankAccounts}
                             bankTransactions={data.bankTransactions || []}
                             loanRepayments={data.loanRepayments || []}
+                            plannedEvents={data.plannedEvents || []}
                             erpForecast={data.erpForecast}
                             dailySpendingHistory={data.dailySpendingHistory || []}
                             categoryDistribution={data.categoryDistribution || []}
@@ -1382,6 +1383,10 @@ export const App: React.FC = () => {
                             allExpenses={data.allExpenses || data.recentExpenses || []}
                             user={data.user}
                             initialSection={analyticsSection}
+                            onRefresh={() => loadData(false)}
+                            onDeleteExpense={handleDeleteExpense}
+                            onOpenSavingsGoals={() => setIsSavingsGoalsOpen(true)}
+                            onOpenDebtSimulator={() => setActiveTab('debts')}
                           />
                         </div>
                       </Suspense>
@@ -1608,6 +1613,7 @@ export const App: React.FC = () => {
             }}
             dailyTarget={data.metrics.dailyTarget}
             spentToday={data.metrics.spentToday}
+            erpForecast={data.erpForecast}
             onOpenCategoryManager={() => setIsCategoriesOpen(true)}
             onOpenSplitBill={(amt) => {
               setSplitBillAmount(amt);

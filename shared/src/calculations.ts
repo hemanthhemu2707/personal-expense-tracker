@@ -21,6 +21,7 @@ import {
   ErpCategoryForecastItem,
   ErpStageBucketSummary,
   ErpStageSnapshot,
+  PlannedEvent,
   CashflowTraceDayRow,
   CashflowCategoryRank,
   CashflowTraceReport
@@ -1104,6 +1105,7 @@ export function buildErpSpendForecast(params: {
   bankTransactions?: BankTransaction[];
   loanRepayments?: LoanRepayment[];
   loans: Loan[];
+  plannedEvents?: PlannedEvent[];
   monthlyIncome?: number;
   salaryDay?: number;
   targetSavings?: number;
@@ -1114,6 +1116,7 @@ export function buildErpSpendForecast(params: {
     bankTransactions = [],
     loanRepayments = [],
     loans = [],
+    plannedEvents = [],
     monthlyIncome = 0,
     salaryDay = 1,
     targetSavings = 0,
@@ -1124,6 +1127,7 @@ export function buildErpSpendForecast(params: {
   const curStart = new Date(`${curCycle.cycleStartStr}T00:00:00`);
   const curEnd = new Date(`${curCycle.cycleEndStr}T00:00:00`);
   const todayMid = new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate());
+  const todayStr = formatLocalDateYMD(todayMid);
 
   const dayInCycle = Math.min(
     curCycle.totalDaysInCycle,
@@ -1131,7 +1135,7 @@ export function buildErpSpendForecast(params: {
   );
   const remainingDays = Math.max(0, curCycle.totalDaysInCycle - dayInCycle);
 
-  // Previous Salary Cycle window + matching "up to Day N" window
+  // Previous 3 Salary Cycles + matching "up to Day N" window in previous cycle
   const prevCycleAnchor = new Date(curStart.getTime());
   prevCycleAnchor.setDate(prevCycleAnchor.getDate() - 1);
   const prevCycle = getSalaryCycle(prevCycleAnchor, salaryDay);
@@ -1139,6 +1143,15 @@ export function buildErpSpendForecast(params: {
   const prevSameStageEnd = new Date(prevStart.getTime());
   prevSameStageEnd.setDate(prevSameStageEnd.getDate() + (dayInCycle - 1));
   const prevSameStageEndStr = formatLocalDateYMD(prevSameStageEnd);
+
+  const prev2Anchor = new Date(prevStart.getTime());
+  prev2Anchor.setDate(prev2Anchor.getDate() - 1);
+  const prevCycle2 = getSalaryCycle(prev2Anchor, salaryDay);
+  const prev2Start = new Date(`${prevCycle2.cycleStartStr}T00:00:00`);
+
+  const prev3Anchor = new Date(prev2Start.getTime());
+  prev3Anchor.setDate(prev3Anchor.getDate() - 1);
+  const prevCycle3 = getSalaryCycle(prev3Anchor, salaryDay);
 
   const stageNumber: 1 | 2 | 3 | 4 =
     dayInCycle <= 7 ? 1 : dayInCycle <= 15 ? 2 : dayInCycle <= 23 ? 3 : 4;
@@ -1169,12 +1182,14 @@ export function buildErpSpendForecast(params: {
     curStage: number;
     lastStage: number;
     lastFull: number;
+    prev2Full: number;
+    prev3Full: number;
   }>();
 
   const ensureCat = (name: string, icon: string) => {
     let c = catStats.get(name);
     if (!c) {
-      c = { icon, curStage: 0, lastStage: 0, lastFull: 0 };
+      c = { icon, curStage: 0, lastStage: 0, lastFull: 0, prev2Full: 0, prev3Full: 0 };
       catStats.set(name, c);
     }
     return c;
@@ -1226,6 +1241,10 @@ export function buildErpSpendForecast(params: {
         lastSameStageOther += amt;
         stat.lastStage += amt;
       }
+    } else if (d >= prevCycle2.cycleStartStr && d <= prevCycle2.cycleEndStr) {
+      stat.prev2Full += amt;
+    } else if (d >= prevCycle3.cycleStartStr && d <= prevCycle3.cycleEndStr) {
+      stat.prev3Full += amt;
     }
   }
 
@@ -1235,8 +1254,24 @@ export function buildErpSpendForecast(params: {
     .reduce((s, l) => s + Number(l.monthlyEMI || 0), 0);
   const expectedCycleLoans = Math.max(curLoans, fixedEmiTotal);
 
+  const activeUpcomingEvents = plannedEvents.filter(
+    ev => !ev.isCompleted && ev.eventDate >= todayStr && Number(ev.estimatedAmount || 0) > 0
+  );
+  const plannedEventsInCycleTotal = Math.round(
+    activeUpcomingEvents
+      .filter(ev => ev.eventDate <= curCycle.cycleEndStr)
+      .reduce((s, ev) => s + Number(ev.estimatedAmount || 0), 0)
+  );
+  const plannedEventsUpcomingTotal = Math.round(
+    activeUpcomingEvents.reduce((s, ev) => s + Number(ev.estimatedAmount || 0), 0)
+  );
+
   const seasonal = getSeasonalProfile(currentDate.getMonth());
   const safePool = Math.max(0, effectiveSalary - expectedCycleLoans - targetSavings);
+  const recommendedCycleCapAdjust =
+    remainingDays > 0
+      ? Math.max(0, Math.round((safePool - curOther - plannedEventsInCycleTotal) / remainingDays))
+      : 0;
 
   const paceDiffAmount = Math.round((curOther - lastSameStageOther) * 100) / 100;
   const paceDiffPct = lastSameStageOther > 0
@@ -1249,16 +1284,39 @@ export function buildErpSpendForecast(params: {
     ? (baseProjection * 0.65) + (lastFullOther * (1 + seasonal.expectedBumpPct / 200) * 0.35)
     : baseProjection;
   const projectedCycleEndOther = Math.round(blendedProjection);
-  const projectedCycleSaved = Math.round(effectiveSalary - expectedCycleLoans - projectedCycleEndOther);
+  const projectedCycleSaved = Math.round(
+    effectiveSalary - expectedCycleLoans - projectedCycleEndOther - plannedEventsInCycleTotal
+  );
 
   const categoryForecasts: ErpCategoryForecastItem[] = Array.from(catStats.entries())
     .map(([catName, s]) => {
       const seasonMultiplier = getCategorySeasonMult(catName, seasonal.categoryMultipliers);
       const rawRunRate = (s.curStage / Math.max(1, dayInCycle)) * curCycle.totalDaysInCycle;
       const seasonalForecast = Math.round(rawRunRate * seasonMultiplier);
+
+      const nonZeroHist = [s.prev3Full, s.prev2Full, s.lastFull].filter(v => v > 0);
+      const last3CyclesAvg =
+        nonZeroHist.length > 0
+          ? Math.round(nonZeroHist.reduce((sum, v) => sum + v, 0) / nonZeroHist.length)
+          : 0;
+      const cycleSeries = [
+        Math.round(s.prev3Full),
+        Math.round(s.prev2Full),
+        Math.round(s.lastFull),
+        Math.round(s.curStage)
+      ];
+
+      let cycleTrend: 'UP' | 'DOWN' | 'FLAT' = 'FLAT';
+      if (last3CyclesAvg > 0) {
+        const refVal = seasonalForecast > 0 ? seasonalForecast : s.lastFull;
+        const deltaRatio = (refVal - last3CyclesAvg) / last3CyclesAvg;
+        if (deltaRatio >= 0.1) cycleTrend = 'UP';
+        else if (deltaRatio <= -0.1) cycleTrend = 'DOWN';
+      }
+
       const defaultShareCap = safePool > 0 && lastFullOther > 0 && s.lastFull > 0
         ? Math.round((s.lastFull / lastFullOther) * safePool)
-        : Math.round(s.lastFull > 0 ? s.lastFull : Math.max(2000, safePool * 0.25));
+        : Math.round(last3CyclesAvg > 0 ? last3CyclesAvg : Math.max(2000, safePool * 0.25));
       const budgetTarget = Math.max(1000, defaultShareCap);
       const remainingAllow = Math.max(0, budgetTarget - s.curStage);
       const suggestedCapPerDay = remainingDays > 0 ? Math.round(remainingAllow / remainingDays) : 0;
@@ -1279,6 +1337,9 @@ export function buildErpSpendForecast(params: {
         currentStageSpend: Math.round(s.curStage),
         lastCycleStageSpend: Math.round(s.lastStage),
         lastCycleFullSpend: Math.round(s.lastFull),
+        last3CyclesAvg,
+        cycleSeries,
+        cycleTrend,
         seasonMultiplier,
         seasonalForecast,
         budgetTarget,
@@ -1287,7 +1348,7 @@ export function buildErpSpendForecast(params: {
         status
       };
     })
-    .filter(c => c.currentStageSpend > 0 || c.lastCycleFullSpend > 0)
+    .filter(c => c.currentStageSpend > 0 || c.lastCycleFullSpend > 0 || (c.last3CyclesAvg || 0) > 0)
     .sort((a, b) => b.currentStageSpend - a.currentStageSpend || b.seasonalForecast - a.seasonalForecast);
 
   const topDriver =
@@ -1319,6 +1380,10 @@ export function buildErpSpendForecast(params: {
     paceDiffPct,
     projectedCycleEndOther,
     projectedCycleSaved,
+    plannedEventsInCycleTotal,
+    plannedEventsUpcomingTotal,
+    plannedEventsCount: activeUpcomingEvents.length,
+    recommendedCycleCapAdjust,
     seasonalContext: {
       seasonKey: seasonal.seasonKey,
       title: seasonal.title,

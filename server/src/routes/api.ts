@@ -61,6 +61,12 @@ import {
   deleteDocument,
   getDocumentFolders
 } from '../controllers/documentController';
+import {
+  getPlannedEvents,
+  createPlannedEvent,
+  togglePlannedEvent,
+  deletePlannedEvent
+} from '../controllers/plannedEventController';
 import { authMiddleware } from '../middleware/authMiddleware';
 import { getDbStatus } from '../config/db';
 import { isBlobStorageConfigured } from '../services/blobStorageService';
@@ -159,5 +165,11 @@ router.get('/documents/:id', authMiddleware, getDocumentById);
 router.post('/documents', authMiddleware, createDocument);
 router.put('/documents/:id', authMiddleware, updateDocument);
 router.delete('/documents/:id', authMiddleware, deleteDocument);
+
+// Planned Events & ERP Custom Spikes
+router.get('/planned-events', authMiddleware, getPlannedEvents);
+router.post('/planned-events', authMiddleware, createPlannedEvent);
+router.patch('/planned-events/:id', authMiddleware, togglePlannedEvent);
+router.delete('/planned-events/:id', authMiddleware, deletePlannedEvent);
 
 export default router;

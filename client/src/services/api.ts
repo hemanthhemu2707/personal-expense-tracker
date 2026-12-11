@@ -28,7 +28,9 @@ import {
   UpdateDocumentDTO,
   DocumentFolderSummary,
   CashflowTraceReport,
-  ErpStageSnapshot
+  ErpStageSnapshot,
+  PlannedEvent,
+  CreatePlannedEventDTO
 } from '@expense-tracker/shared';
 import { queueOfflineExpense, flushOfflineQueue, OfflinePendingExpense } from './offlineSync';
 
@@ -435,6 +437,26 @@ export const api = {
     }),
 
   getDocumentFolders: () => request<DocumentFolderSummary[]>('/documents/folders'),
+
+  // Planned Events (Custom ERP Spikes)
+  getPlannedEvents: () => request<PlannedEvent[]>('/planned-events'),
+
+  createPlannedEvent: (dto: CreatePlannedEventDTO) =>
+    request<PlannedEvent>('/planned-events', {
+      method: 'POST',
+      body: JSON.stringify(dto)
+    }),
+
+  togglePlannedEvent: (id: number, isCompleted: boolean) =>
+    request<PlannedEvent>(`/planned-events/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ isCompleted })
+    }),
+
+  deletePlannedEvent: (id: number) =>
+    request<{ success: boolean }>(`/planned-events/${id}`, {
+      method: 'DELETE'
+    }),
 
   // Offline queue trigger
   flushOffline: () => flushOfflineQueue(items => api.syncOfflineBatch(items))

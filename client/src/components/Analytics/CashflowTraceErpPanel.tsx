@@ -7,39 +7,59 @@ import {
   Expense,
   Loan,
   LoanRepayment,
+  PlannedEvent,
   buildCashflowTraceReport,
   buildErpSpendForecast,
   formatDateIndian,
   formatINR,
-  isDebtRepaymentExpense
+  isDebtRepaymentExpense,
+  isExternalCreditInflow
 } from '@expense-tracker/shared';
 import {
   AlertTriangle,
   ArrowDownLeft,
   ArrowUpRight,
   Calendar,
+  CalendarPlus,
+  Check,
+  CheckCircle2,
+  ChevronRight,
   Compass,
+  Download,
+  FileText,
   Filter,
   Landmark,
   Layers,
   PiggyBank,
   RotateCcw,
   ShoppingBag,
+  Sliders,
   Sparkles,
+  Trash2,
+  TrendingDown,
   TrendingUp,
-  Wallet
+  Wallet,
+  X
 } from 'lucide-react';
 import { haptics } from '../../utils/haptics';
+import { api } from '../../services/api';
+import { exportTraceStatementPDF, exportTraceToCSV } from '../../services/exportService';
+import { MobileBottomSheet } from '../Layout/MobileBottomSheet';
 
 interface Props {
   expenses: Expense[];
   bankTransactions: BankTransaction[];
   loanRepayments: LoanRepayment[];
   loans: Loan[];
+  plannedEvents?: PlannedEvent[];
   erpForecast?: ErpStageSnapshot;
   monthlyIncome: number;
   salaryDay: number;
   targetSavings: number;
+  onRefresh?: () => void | Promise<void>;
+  onDeleteExpense?: (id: number) => void;
+  onOpenSavingsGoals?: () => void;
+  onOpenDebtSimulator?: () => void;
 }
 
 type TracePreset = 'cycle' | 'month' | '30d' | '90d' | 'custom';
@@ -66,15 +86,57 @@ function getErpStatusMeta(status: ErpCategoryForecastItem['status']) {
   return { label: 'On Track', badgeClass: 'badge-soft badge-soft-success' };
 }
 
+const MiniSparkline: React.FC<{ series?: number[]; trend?: 'UP' | 'DOWN' | 'FLAT' }> = ({
+  series = [],
+  trend = 'FLAT'
+}) => {
+  const pts = series.length >= 2 ? series : [0, 0];
+  const maxVal = Math.max(...pts, 1);
+  const w = 54;
+  const h = 18;
+  const stepX = w / Math.max(1, pts.length - 1);
+  const coords = pts.map((v, idx) => {
+    const x = Math.round(idx * stepX);
+    const y = Math.round(h - 3 - ((v / maxVal) * (h - 6)));
+    return `${x},${y}`;
+  });
+  const strokeColor = trend === 'UP' ? '#f87171' : trend === 'DOWN' ? '#34d399' : '#38bdf8';
+
+  return (
+    <div className="d-inline-flex align-items-center gap-1" title={`Recent cycles: ${pts.map(v => formatINR(v)).join(' -> ')}`}>
+      <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true">
+        <polyline
+          fill="none"
+          stroke={strokeColor}
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          points={coords.join(' ')}
+        />
+      </svg>
+      {trend === 'UP' ? (
+        <TrendingUp size={11} className="text-danger" />
+      ) : trend === 'DOWN' ? (
+        <TrendingDown size={11} className="text-emerald" />
+      ) : null}
+    </div>
+  );
+};
+
 export const CashflowTraceErpPanel: React.FC<Props> = ({
   expenses,
   bankTransactions,
   loanRepayments,
   loans,
+  plannedEvents = [],
   erpForecast,
   monthlyIncome,
   salaryDay,
-  targetSavings
+  targetSavings,
+  onRefresh,
+  onDeleteExpense,
+  onOpenSavingsGoals,
+  onOpenDebtSimulator
 }) => {
   const erp = useMemo<ErpStageSnapshot>(
     () =>
@@ -84,17 +146,46 @@ export const CashflowTraceErpPanel: React.FC<Props> = ({
         bankTransactions,
         loanRepayments,
         loans,
+        plannedEvents,
         monthlyIncome,
         salaryDay,
         targetSavings
       }),
-    [erpForecast, expenses, bankTransactions, loanRepayments, loans, monthlyIncome, salaryDay, targetSavings]
+    [
+      erpForecast,
+      expenses,
+      bankTransactions,
+      loanRepayments,
+      loans,
+      plannedEvents,
+      monthlyIncome,
+      salaryDay,
+      targetSavings
+    ]
   );
 
   const [preset, setPreset] = useState<TracePreset>('cycle');
   const [fromDate, setFromDate] = useState<string>(erp.cycleStartStr);
   const [toDate, setToDate] = useState<string>(erp.cycleEndStr);
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
+
+  // What-If Cap Adherence Simulator (0 - 100%)
+  const [capAdherencePct, setCapAdherencePct] = useState<number>(80);
+
+  // Sync MRP Category Budgets confirmation
+  const [budgetsSyncedToast, setBudgetsSyncedToast] = useState<boolean>(false);
+
+  // Selected Day Drill-Down Sheet
+  const [selectedDayDate, setSelectedDayDate] = useState<string | null>(null);
+
+  // Planned Event Creation Sheet
+  const [isAddEventOpen, setIsAddEventOpen] = useState(false);
+  const [eventTitle, setEventTitle] = useState('');
+  const [eventDate, setEventDate] = useState(() => formatLocalYmd(new Date()));
+  const [eventAmount, setEventAmount] = useState('');
+  const [eventCategory, setEventCategory] = useState('Planned Event');
+  const [eventNotes, setEventNotes] = useState('');
+  const [isSavingEvent, setIsSavingEvent] = useState(false);
 
   const otherCategories = useMemo(() => {
     const names = new Set<string>();
@@ -151,6 +242,109 @@ export const CashflowTraceErpPanel: React.FC<Props> = ({
     [fromDate, toDate, expenses, bankTransactions, loanRepayments, categoryFilter, monthlyIncome, salaryDay]
   );
 
+  // What-If potential savings unlocked when adhering to MRP category caps
+  const maxRecoverableSpend = useMemo(() => {
+    const rawDiff = erp.categoryForecasts.reduce((sum, cat) => {
+      const targetEnd = Math.max(cat.currentStageSpend, Math.min(cat.seasonalForecast, cat.budgetTarget));
+      return sum + Math.max(0, cat.seasonalForecast - targetEnd);
+    }, 0);
+    if (rawDiff > 0) return Math.round(rawDiff);
+    if (erp.remainingDays > 0 && erp.currentCycleOtherSpend > 0) {
+      return Math.round(erp.projectedCycleEndOther * 0.12);
+    }
+    return 0;
+  }, [erp]);
+
+  const simulatedExtraSaved = Math.round((maxRecoverableSpend * capAdherencePct) / 100);
+  const simulatedCycleSaved = erp.projectedCycleSaved + simulatedExtraSaved;
+
+  // Sync ERP Category Targets directly to localStorage Monthly Category Caps
+  const handleSyncMrpBudgets = () => {
+    haptics.success();
+    try {
+      const saved = localStorage.getItem('finTracker_category_caps_v1');
+      const existing: Record<string, number> = saved ? JSON.parse(saved) : {};
+      const nextCaps = { ...existing };
+      for (const cat of erp.categoryForecasts) {
+        if (cat.budgetTarget > 0) {
+          nextCaps[cat.categoryName] = Math.round(cat.budgetTarget);
+        }
+      }
+      localStorage.setItem('finTracker_category_caps_v1', JSON.stringify(nextCaps));
+      window.dispatchEvent(new Event('finTracker:categoryCapsUpdated'));
+      setBudgetsSyncedToast(true);
+      setTimeout(() => setBudgetsSyncedToast(false), 3000);
+    } catch {}
+  };
+
+  const handleCreatePlannedEvent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const amt = Number(eventAmount);
+    if (!eventTitle.trim() || !eventDate || amt <= 0) return;
+    setIsSavingEvent(true);
+    try {
+      await api.createPlannedEvent({
+        title: eventTitle.trim(),
+        eventDate,
+        estimatedAmount: amt,
+        categoryName: eventCategory.trim() || 'Planned Event',
+        notes: eventNotes.trim() || undefined
+      });
+      haptics.success();
+      setIsAddEventOpen(false);
+      setEventTitle('');
+      setEventAmount('');
+      setEventNotes('');
+      await onRefresh?.();
+    } catch (err) {
+      console.error('Failed to add planned event:', err);
+    } finally {
+      setIsSavingEvent(false);
+    }
+  };
+
+  const handleTogglePlannedEvent = async (ev: PlannedEvent) => {
+    haptics.light();
+    try {
+      await api.togglePlannedEvent(ev.id, !ev.isCompleted);
+      await onRefresh?.();
+    } catch {}
+  };
+
+  const handleDeletePlannedEvent = async (id: number) => {
+    haptics.light();
+    try {
+      await api.deletePlannedEvent(id);
+      await onRefresh?.();
+    } catch {}
+  };
+
+  // Detailed Drill-Down Items for Selected Date
+  const dayDrilldown = useMemo(() => {
+    if (!selectedDayDate) return null;
+    const dayExpenses = expenses.filter(e => e.isActive && (e.expenseDate || '').slice(0, 10) === selectedDayDate);
+    const dayDebtExpenses = dayExpenses.filter(isDebtRepaymentExpense);
+    const dayOtherExpenses = dayExpenses.filter(
+      e => !isDebtRepaymentExpense(e) && (categoryFilter === 'all' || e.categoryName === categoryFilter)
+    );
+    const dayCredits = bankTransactions.filter(
+      t => (t.transactionDate || t.createdAt || '').slice(0, 10) === selectedDayDate && isExternalCreditInflow(t)
+    );
+    const dayRepayments = loanRepayments.filter(
+      r => r.direction !== 'LENT' && (r.paymentDate || '').slice(0, 10) === selectedDayDate
+    );
+    const summaryRow = trace.dailyRows.find(r => r.date === selectedDayDate);
+
+    return {
+      date: selectedDayDate,
+      summaryRow,
+      dayOtherExpenses,
+      dayDebtExpenses,
+      dayCredits,
+      dayRepayments
+    };
+  }, [selectedDayDate, expenses, bankTransactions, loanRepayments, categoryFilter, trace.dailyRows]);
+
   const toggleCategoryDrilldown = (categoryName: string) => {
     haptics.light();
     setCategoryFilter(prev => (prev === categoryName ? 'all' : categoryName));
@@ -162,34 +356,59 @@ export const CashflowTraceErpPanel: React.FC<Props> = ({
 
   return (
     <div className="d-flex flex-column gap-3">
-      {/* 1. DATE-WISE TRACE FILTER FORM */}
+      {/* 1. DATE-WISE TRACE FILTER & EXPORT FORM */}
       <div className="glass-card p-3 p-md-4">
         <div className="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
-          <div>
-            <div className="d-flex align-items-center gap-2">
-              <div className="p-2 rounded-3 bg-emerald bg-opacity-10 text-emerald">
-                <Calendar size={18} />
-              </div>
-              <div>
-                <h5 className="fw-bold text-white mb-0">Date-Wise Cashflow Trace</h5>
-                <span className="text-dim fs-8">
-                  Salary inflows, loans paid, other spends &amp; retained surplus per day
-                </span>
-              </div>
+          <div className="d-flex align-items-center gap-2">
+            <div className="p-2 rounded-3 bg-emerald bg-opacity-10 text-emerald">
+              <Calendar size={18} />
+            </div>
+            <div>
+              <h5 className="fw-bold text-white mb-0">Date-Wise Cashflow Trace</h5>
+              <span className="text-dim fs-8">
+                Salary inflows, loans paid, other spends &amp; retained surplus per day
+              </span>
             </div>
           </div>
-          <span
-            className={`badge-soft fs-8 fw-semibold ${
-              trace.usedSalaryFallback ? 'badge-soft-warning' : 'badge-soft-success'
-            }`}
-            title={
-              trace.usedSalaryFallback
-                ? 'No credit bank transaction recorded in range; showing configured monthly salary baseline'
-                : 'Showing actual recorded bank credit inflows'
-            }
-          >
-            {trace.usedSalaryFallback ? 'Cycle Salary Baseline' : 'Bank Credits Live'}
-          </span>
+
+          <div className="d-flex flex-wrap align-items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                haptics.light();
+                exportTraceToCSV(trace, categoryFilter);
+              }}
+              className="btn btn-sm btn-outline-success rounded-pill px-2.5 py-1 fs-8 fw-semibold d-flex align-items-center gap-1"
+              title="Download filtered cashflow trace CSV"
+            >
+              <Download size={12} />
+              <span>CSV</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                haptics.light();
+                exportTraceStatementPDF(trace, erp, categoryFilter);
+              }}
+              className="btn btn-sm btn-outline-info rounded-pill px-2.5 py-1 fs-8 fw-semibold d-flex align-items-center gap-1"
+              title="Download date-range PDF statement"
+            >
+              <FileText size={12} />
+              <span>PDF</span>
+            </button>
+            <span
+              className={`badge-soft fs-8 fw-semibold ${
+                trace.usedSalaryFallback ? 'badge-soft-warning' : 'badge-soft-success'
+              }`}
+              title={
+                trace.usedSalaryFallback
+                  ? 'No credit bank transaction recorded in range; showing configured monthly salary baseline'
+                  : 'Showing actual recorded bank credit inflows'
+              }
+            >
+              {trace.usedSalaryFallback ? 'Salary Baseline' : 'Bank Credits Live'}
+            </span>
+          </div>
         </div>
 
         {/* Preset Pills */}
@@ -462,7 +681,7 @@ export const CashflowTraceErpPanel: React.FC<Props> = ({
         )}
       </div>
 
-      {/* 4. ERP / MRP CYCLE-STAGE & SEASONAL FORECAST */}
+      {/* 4. ERP / MRP CYCLE-STAGE, MULTI-CYCLE SPARKLINES, WHAT-IF & BUDGET SYNC */}
       <div className="glass-card p-3 p-md-4">
         <div className="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
           <div className="d-flex align-items-center gap-2">
@@ -477,18 +696,35 @@ export const CashflowTraceErpPanel: React.FC<Props> = ({
               </span>
             </div>
           </div>
-          <span
-            className={`badge-soft fs-8 fw-bold d-inline-flex align-items-center gap-1 ${
-              paceUp ? 'badge-soft-danger' : paceDown ? 'badge-soft-success' : 'badge-soft-info'
-            }`}
-          >
-            {paceUp ? <ArrowUpRight size={12} /> : <TrendingUp size={12} />}
-            {erp.paceDiffAmount === 0
-              ? 'On Last-Cycle Pace'
-              : `${paceUp ? '+' : '-'}${formatINR(Math.abs(erp.paceDiffAmount))} (${Math.abs(
-                  erp.paceDiffPct
-                ).toFixed(0)}%) vs Last @ Day ${erp.dayInCycle}`}
-          </span>
+
+          <div className="d-flex flex-wrap align-items-center gap-1.5">
+            {erp.categoryForecasts.length > 0 && (
+              <button
+                type="button"
+                onClick={handleSyncMrpBudgets}
+                className={`btn btn-sm rounded-pill px-2.5 py-1 fs-8 fw-semibold d-flex align-items-center gap-1 ${
+                  budgetsSyncedToast ? 'btn-success text-white' : 'btn-outline-info'
+                }`}
+                title="Apply ERP category targets to monthly budget alerts"
+              >
+                {budgetsSyncedToast ? <CheckCircle2 size={12} /> : <Sliders size={12} />}
+                <span>{budgetsSyncedToast ? 'Budgets Synced!' : 'Sync MRP Budgets'}</span>
+              </button>
+            )}
+
+            <span
+              className={`badge-soft fs-8 fw-bold d-inline-flex align-items-center gap-1 ${
+                paceUp ? 'badge-soft-danger' : paceDown ? 'badge-soft-success' : 'badge-soft-info'
+              }`}
+            >
+              {paceUp ? <ArrowUpRight size={12} /> : <TrendingUp size={12} />}
+              {erp.paceDiffAmount === 0
+                ? 'On Last-Cycle Pace'
+                : `${paceUp ? '+' : '-'}${formatINR(Math.abs(erp.paceDiffAmount))} (${Math.abs(
+                    erp.paceDiffPct
+                  ).toFixed(0)}%) vs Last @ Day ${erp.dayInCycle}`}
+            </span>
+          </div>
         </div>
 
         {/* This Cycle vs Last Cycle Comparison */}
@@ -513,7 +749,9 @@ export const CashflowTraceErpPanel: React.FC<Props> = ({
           </div>
           <div className="col-6 col-md-3">
             <div className="p-2.5 rounded-4 bg-dark bg-opacity-40 border border-secondary border-opacity-20 h-100">
-              <div className="text-dim fs-8">Projected Cycle Saved</div>
+              <div className="text-dim fs-8">
+                Projected Saved {(erp.plannedEventsInCycleTotal || 0) > 0 ? '(After Planned)' : ''}
+              </div>
               <div
                 className={`fs-6 fw-bold mono-font ${
                   erp.projectedCycleSaved >= 0 ? 'text-emerald' : 'text-danger'
@@ -581,6 +819,78 @@ export const CashflowTraceErpPanel: React.FC<Props> = ({
           <p className="text-dim fs-8 mb-0">{erp.seasonalContext.advisory}</p>
         </div>
 
+        {/* Interactive What-If Cap Simulator + Action Shortcuts */}
+        <div
+          className="p-3 rounded-4 mb-3"
+          style={{
+            background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.11) 0%, rgba(56, 189, 248, 0.05) 100%)',
+            border: '1px solid rgba(16, 185, 129, 0.3)'
+          }}
+        >
+          <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+            <div>
+              <div className="fw-bold text-white fs-7 d-flex align-items-center gap-1.5">
+                <PiggyBank size={15} className="text-emerald" />
+                <span>What-If MRP Cap Simulator</span>
+              </div>
+              <span className="text-dim fs-8">
+                Follow suggested daily caps ({capAdherencePct}%) for remaining {erp.remainingDays} days
+              </span>
+            </div>
+            <div className="text-end">
+              <div className="mono-font fw-bold text-emerald fs-6">
+                +{formatINR(simulatedExtraSaved)} unlocked
+              </div>
+              <div className="text-dim mono-font" style={{ fontSize: '11px' }}>
+                Cycle Saved: {formatINR(simulatedCycleSaved)}
+              </div>
+            </div>
+          </div>
+
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={10}
+            value={capAdherencePct}
+            onChange={e => setCapAdherencePct(Number(e.target.value))}
+            className="form-range mb-2"
+            aria-label="MRP cap adherence percentage"
+          />
+
+          <div className="d-flex flex-wrap gap-2 justify-content-between align-items-center">
+            <span className="text-dim" style={{ fontSize: '11px' }}>
+              Put extra surplus to work immediately:
+            </span>
+            <div className="d-flex flex-wrap gap-1.5">
+              {onOpenSavingsGoals && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptics.light();
+                    onOpenSavingsGoals();
+                  }}
+                  className="btn btn-sm btn-outline-success rounded-pill px-2.5 py-1 fs-8 fw-semibold"
+                >
+                  Move to Savings Goal →
+                </button>
+              )}
+              {onOpenDebtSimulator && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptics.light();
+                    onOpenDebtSimulator();
+                  }}
+                  className="btn btn-sm btn-outline-info rounded-pill px-2.5 py-1 fs-8 fw-semibold"
+                >
+                  Simulate Debt Prepay →
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+
         {/* Top Driver Cap Alert */}
         {erp.topDriver && (
           <div
@@ -604,7 +914,7 @@ export const CashflowTraceErpPanel: React.FC<Props> = ({
           </div>
         )}
 
-        {/* MRP Category Forecast List (Mobile Cards + Desktop Table) */}
+        {/* MRP Category Forecast List (with 3-Cycle Sparklines) */}
         {erp.categoryForecasts.length > 0 && (
           <>
             <div className="d-md-none d-flex flex-column gap-2">
@@ -615,13 +925,16 @@ export const CashflowTraceErpPanel: React.FC<Props> = ({
                     key={cat.categoryName}
                     className="p-2.5 rounded-4 border border-secondary border-opacity-20 bg-dark bg-opacity-30"
                   >
-                    <div className="d-flex justify-content-between align-items-center mb-1.5">
-                      <span className="fw-bold text-white fs-7">
+                    <div className="d-flex justify-content-between align-items-center mb-1.5 gap-2">
+                      <span className="fw-bold text-white fs-7 text-truncate">
                         {cat.categoryIcon || '📦'} {cat.categoryName}
                       </span>
-                      <span className={statusMeta.badgeClass} style={{ fontSize: '10px' }}>
-                        {statusMeta.label}
-                      </span>
+                      <div className="d-flex align-items-center gap-2 flex-shrink-0">
+                        <MiniSparkline series={cat.cycleSeries} trend={cat.cycleTrend} />
+                        <span className={statusMeta.badgeClass} style={{ fontSize: '10px' }}>
+                          {statusMeta.label}
+                        </span>
+                      </div>
                     </div>
                     <div className="row g-1 text-center mono-font" style={{ fontSize: '11px' }}>
                       <div className="col-3">
@@ -629,8 +942,8 @@ export const CashflowTraceErpPanel: React.FC<Props> = ({
                         <div className="fw-bold text-white">{formatINR(cat.currentStageSpend)}</div>
                       </div>
                       <div className="col-3">
-                        <div className="text-dim">Last Stg</div>
-                        <div className="text-light">{formatINR(cat.lastCycleStageSpend)}</div>
+                        <div className="text-dim">3-Cyc Avg</div>
+                        <div className="text-light">{formatINR(cat.last3CyclesAvg || cat.lastCycleFullSpend)}</div>
                       </div>
                       <div className="col-3">
                         <div className="text-dim">Season Est</div>
@@ -651,8 +964,10 @@ export const CashflowTraceErpPanel: React.FC<Props> = ({
                 <thead>
                   <tr className="text-dim">
                     <th>Category</th>
+                    <th>3-Cycle Trend</th>
                     <th className="text-end">This Stage</th>
                     <th className="text-end">Last @ Stage</th>
+                    <th className="text-end">3-Cyc Avg</th>
                     <th className="text-end">Seasonal Est.</th>
                     <th className="text-end">MRP Cap/Day</th>
                     <th className="text-end">Status</th>
@@ -666,11 +981,17 @@ export const CashflowTraceErpPanel: React.FC<Props> = ({
                         <td className="fw-semibold text-white">
                           {cat.categoryIcon || '📦'} {cat.categoryName}
                         </td>
+                        <td>
+                          <MiniSparkline series={cat.cycleSeries} trend={cat.cycleTrend} />
+                        </td>
                         <td className="text-end mono-font fw-bold text-white">
                           {formatINR(cat.currentStageSpend)}
                         </td>
                         <td className="text-end mono-font text-dim">
                           {formatINR(cat.lastCycleStageSpend)}
+                        </td>
+                        <td className="text-end mono-font text-light">
+                          {formatINR(cat.last3CyclesAvg || cat.lastCycleFullSpend)}
                         </td>
                         <td className="text-end mono-font text-info">
                           {formatINR(cat.seasonalForecast)}
@@ -693,14 +1014,115 @@ export const CashflowTraceErpPanel: React.FC<Props> = ({
         )}
       </div>
 
-      {/* 5. COMPLETE DATE-WISE TRACE LEDGER */}
+      {/* 5. PERSONAL PLANNED EVENTS CALENDAR (CUSTOM ERP SPIKES) */}
+      <div className="glass-card p-3 p-md-4">
+        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div className="d-flex align-items-center gap-2">
+            <div className="p-2 rounded-3 bg-purple bg-opacity-10 text-purple">
+              <CalendarPlus size={17} />
+            </div>
+            <div>
+              <h6 className="fw-bold text-white mb-0">Planned Events &amp; Custom ERP Reserves</h6>
+              <span className="text-dim fs-8">
+                Log upcoming spikes (insurance, gifts, trips) so ERP reserves cash before they hit
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              haptics.light();
+              setIsAddEventOpen(true);
+            }}
+            className="btn btn-sm btn-primary rounded-pill px-3 py-1 fs-8 fw-semibold d-flex align-items-center gap-1"
+          >
+            <CalendarPlus size={13} />
+            <span>Plan Event</span>
+          </button>
+        </div>
+
+        {(erp.plannedEventsInCycleTotal || 0) > 0 && (
+          <div
+            className="p-2.5 rounded-4 mb-2.5 d-flex justify-content-between align-items-center flex-wrap gap-2 fs-8"
+            style={{
+              background: 'rgba(168, 85, 247, 0.1)',
+              border: '1px solid rgba(168, 85, 247, 0.28)'
+            }}
+          >
+            <span className="text-light">
+              Reserved for upcoming events in this cycle:{' '}
+              <strong className="text-purple mono-font">{formatINR(erp.plannedEventsInCycleTotal || 0)}</strong>
+            </span>
+            <span className="badge-soft badge-soft-info mono-font">
+              Adjusted Safe Spend: {formatINR(erp.recommendedCycleCapAdjust || 0)}/day
+            </span>
+          </div>
+        )}
+
+        {plannedEvents.length === 0 ? (
+          <div className="p-3 rounded-4 bg-dark bg-opacity-30 text-center text-dim fs-8">
+            No upcoming planned expenses added yet. Tap <strong>Plan Event</strong> to reserve future renewals or events.
+          </div>
+        ) : (
+          <div className="d-flex flex-column gap-2">
+            {plannedEvents.map(ev => (
+              <div
+                key={ev.id}
+                className="p-2.5 rounded-4 border border-secondary border-opacity-20 bg-dark bg-opacity-30 d-flex justify-content-between align-items-center gap-2"
+                style={{ opacity: ev.isCompleted ? 0.6 : 1 }}
+              >
+                <div className="d-flex align-items-center gap-2.5 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => handleTogglePlannedEvent(ev)}
+                    className={`btn btn-sm rounded-circle p-1 d-flex align-items-center justify-content-center ${
+                      ev.isCompleted ? 'btn-success text-white' : 'btn-outline-secondary text-dim'
+                    }`}
+                    style={{ width: '26px', height: '26px' }}
+                    title={ev.isCompleted ? 'Mark upcoming' : 'Mark completed'}
+                  >
+                    <Check size={13} />
+                  </button>
+                  <div className="min-w-0">
+                    <div
+                      className={`fw-bold text-white fs-7 text-truncate ${
+                        ev.isCompleted ? 'text-decoration-line-through' : ''
+                      }`}
+                    >
+                      {ev.title}
+                    </div>
+                    <div className="text-dim" style={{ fontSize: '11px' }}>
+                      {formatDateIndian(ev.eventDate)} · {ev.categoryName}
+                      {ev.notes ? ` · ${ev.notes}` : ''}
+                    </div>
+                  </div>
+                </div>
+                <div className="d-flex align-items-center gap-2 flex-shrink-0">
+                  <span className="mono-font fw-bold text-purple fs-7">{formatINR(ev.estimatedAmount)}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleDeletePlannedEvent(ev.id)}
+                    className="btn btn-sm btn-link text-danger p-1"
+                    title="Delete planned event"
+                  >
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* 6. COMPLETE DATE-WISE TRACE LEDGER (TAP ANY DAY TO DRILL DOWN) */}
       <div className="glass-card p-3 p-md-4">
         <div className="d-flex justify-content-between align-items-center mb-3">
           <div>
             <h6 className="fw-bold text-white mb-0">Date-Wise Cashflow Ledger</h6>
             <span className="text-dim fs-8">
               Showing {trace.dailyRows.length} active day{trace.dailyRows.length === 1 ? '' : 's'}
-              {categoryFilter !== 'all' ? ` · Filtered: ${categoryFilter}` : ''}
+              {categoryFilter !== 'all' ? ` · Filtered: ${categoryFilter}` : ''} · Tap any day for full breakdown
             </span>
           </div>
           <span className="badge-soft badge-soft-info mono-font fs-8">
@@ -717,16 +1139,22 @@ export const CashflowTraceErpPanel: React.FC<Props> = ({
             {/* Mobile Card List */}
             <div className="d-md-none d-flex flex-column gap-2">
               {trace.dailyRows.map(row => (
-                <div
+                <button
                   key={row.date}
-                  className="p-3 rounded-4 border border-secondary border-opacity-20 bg-dark bg-opacity-35"
+                  type="button"
+                  onClick={() => {
+                    haptics.light();
+                    setSelectedDayDate(row.date);
+                  }}
+                  className="text-start p-3 rounded-4 border border-secondary border-opacity-20 bg-dark bg-opacity-35 w-100"
                 >
                   <div className="d-flex justify-content-between align-items-center mb-2">
-                    <div>
+                    <div className="d-flex align-items-center gap-1.5">
                       <span className="fw-bold text-white fs-7">{formatDateIndian(row.date)}</span>
-                      <span className="text-dim ms-1.5" style={{ fontSize: '11px' }}>
+                      <span className="text-dim" style={{ fontSize: '11px' }}>
                         ({row.itemsCount} item{row.itemsCount === 1 ? '' : 's'})
                       </span>
+                      <ChevronRight size={14} className="text-dim" />
                     </div>
                     <div className="text-end">
                       <span
@@ -770,7 +1198,7 @@ export const CashflowTraceErpPanel: React.FC<Props> = ({
                       )}
                     </div>
                   )}
-                </div>
+                </button>
               ))}
             </div>
 
@@ -786,11 +1214,19 @@ export const CashflowTraceErpPanel: React.FC<Props> = ({
                     <th>Top Category &amp; Note</th>
                     <th className="text-end">Day Net</th>
                     <th className="text-end">Cum. Saved</th>
+                    <th></th>
                   </tr>
                 </thead>
                 <tbody>
                   {trace.dailyRows.map(row => (
-                    <tr key={row.date}>
+                    <tr
+                      key={row.date}
+                      onClick={() => {
+                        haptics.light();
+                        setSelectedDayDate(row.date);
+                      }}
+                      style={{ cursor: 'pointer' }}
+                    >
                       <td className="fw-semibold text-white text-nowrap">{formatDateIndian(row.date)}</td>
                       <td className="text-end mono-font text-emerald">
                         {row.salaryInflow > 0 ? formatINR(row.salaryInflow) : '—'}
@@ -826,6 +1262,9 @@ export const CashflowTraceErpPanel: React.FC<Props> = ({
                         {formatINR(row.dayNetSaved)}
                       </td>
                       <td className="text-end mono-font text-light">{formatINR(row.cumulativeSaved)}</td>
+                      <td className="text-end text-dim">
+                        <ChevronRight size={14} />
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -834,6 +1273,255 @@ export const CashflowTraceErpPanel: React.FC<Props> = ({
           </>
         )}
       </div>
+
+      {/* MOBILE BOTTOM SHEET: FULL DAY DRILL-DOWN */}
+      <MobileBottomSheet
+        isOpen={Boolean(dayDrilldown)}
+        onClose={() => setSelectedDayDate(null)}
+        desktopMaxWidth="620px"
+      >
+        {dayDrilldown && (
+          <div className="px-3 pb-4 d-flex flex-column gap-3 overflow-y-auto" style={{ maxHeight: '78vh' }}>
+            <div className="d-flex justify-content-between align-items-center border-bottom border-secondary border-opacity-25 pb-2">
+              <div>
+                <h6 className="fw-bold text-white mb-0">
+                  Cashflow Breakdown · {formatDateIndian(dayDrilldown.date)}
+                </h6>
+                <span className="text-dim fs-8">
+                  Day Net:{' '}
+                  <strong className={(dayDrilldown.summaryRow?.dayNetSaved || 0) >= 0 ? 'text-emerald' : 'text-danger'}>
+                    {formatINR(dayDrilldown.summaryRow?.dayNetSaved || 0)}
+                  </strong>
+                </span>
+              </div>
+              <button
+                type="button"
+                className="btn btn-sm btn-link text-dim p-1"
+                onClick={() => setSelectedDayDate(null)}
+                aria-label="Close day details"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            {dayDrilldown.dayCredits.length > 0 && (
+              <div>
+                <div className="text-emerald fs-8 fw-bold text-uppercase mb-1.5">Salary &amp; Bank Inflows</div>
+                <div className="d-flex flex-column gap-1.5">
+                  {dayDrilldown.dayCredits.map(tx => (
+                    <div
+                      key={tx.id}
+                      className="p-2.5 rounded-3 bg-dark bg-opacity-40 border border-success border-opacity-25 d-flex justify-content-between align-items-center"
+                    >
+                      <div>
+                        <div className="fw-semibold text-white fs-8">{tx.sourceOrRecipient}</div>
+                        <div className="text-dim" style={{ fontSize: '11px' }}>
+                          {tx.category} {tx.notes ? `· ${tx.notes}` : ''}
+                        </div>
+                      </div>
+                      <span className="mono-font fw-bold text-emerald fs-7">+{formatINR(tx.amount)}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {(dayDrilldown.dayRepayments.length > 0 || dayDrilldown.dayDebtExpenses.length > 0) && (
+              <div>
+                <div className="text-purple fs-8 fw-bold text-uppercase mb-1.5">Loans &amp; Debt Payments</div>
+                <div className="d-flex flex-column gap-1.5">
+                  {dayDrilldown.dayRepayments.map(rep => (
+                    <div
+                      key={`rep-${rep.id}`}
+                      className="p-2.5 rounded-3 bg-dark bg-opacity-40 border border-secondary border-opacity-25 d-flex justify-content-between align-items-center"
+                    >
+                      <div>
+                        <div className="fw-semibold text-white fs-8">{rep.loanName || 'Loan Repayment'}</div>
+                        <div className="text-dim" style={{ fontSize: '11px' }}>
+                          {rep.repaymentType} {rep.notes ? `· ${rep.notes}` : ''}
+                        </div>
+                      </div>
+                      <span className="mono-font fw-bold text-purple fs-7">-{formatINR(rep.totalPaid)}</span>
+                    </div>
+                  ))}
+                  {dayDrilldown.dayDebtExpenses.map(exp => (
+                    <div
+                      key={`dexp-${exp.id}`}
+                      className="p-2.5 rounded-3 bg-dark bg-opacity-40 border border-secondary border-opacity-25 d-flex justify-content-between align-items-center gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="fw-semibold text-white fs-8 text-truncate">
+                          {exp.categoryIcon || '🏦'} {exp.description || exp.categoryName}
+                        </div>
+                        <div className="text-dim" style={{ fontSize: '11px' }}>
+                          {exp.categoryName} · {exp.paymentMethodName || 'UPI'}
+                        </div>
+                      </div>
+                      <div className="d-flex align-items-center gap-2 flex-shrink-0">
+                        <span className="mono-font fw-bold text-purple fs-7">-{formatINR(exp.amount)}</span>
+                        {onDeleteExpense && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onDeleteExpense(exp.id);
+                              setSelectedDayDate(null);
+                            }}
+                            className="btn btn-sm btn-link text-danger p-0"
+                            title="Delete transaction"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div>
+              <div className="text-warning fs-8 fw-bold text-uppercase mb-1.5">
+                Other Expenses ({dayDrilldown.dayOtherExpenses.length})
+              </div>
+              {dayDrilldown.dayOtherExpenses.length === 0 ? (
+                <div className="p-3 rounded-3 bg-dark bg-opacity-30 text-center text-dim fs-8">
+                  No variable expenses recorded on this date.
+                </div>
+              ) : (
+                <div className="d-flex flex-column gap-1.5">
+                  {dayDrilldown.dayOtherExpenses.map(exp => (
+                    <div
+                      key={exp.id}
+                      className="p-2.5 rounded-3 bg-dark bg-opacity-40 border border-secondary border-opacity-25 d-flex justify-content-between align-items-center gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="fw-semibold text-white fs-8 text-truncate">
+                          {exp.categoryIcon || '📦'} {exp.description || exp.categoryName}
+                        </div>
+                        <div className="text-dim" style={{ fontSize: '11px' }}>
+                          {exp.categoryName} · {exp.paymentMethodName || 'UPI'}
+                          {exp.bankName ? ` · ${exp.bankName}` : ''}
+                        </div>
+                      </div>
+                      <div className="d-flex align-items-center gap-2 flex-shrink-0">
+                        <span className="mono-font fw-bold text-warning fs-7">-{formatINR(exp.amount)}</span>
+                        {onDeleteExpense && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onDeleteExpense(exp.id);
+                              setSelectedDayDate(null);
+                            }}
+                            className="btn btn-sm btn-link text-danger p-0"
+                            title="Delete transaction"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </MobileBottomSheet>
+
+      {/* MOBILE BOTTOM SHEET: ADD PLANNED EVENT */}
+      <MobileBottomSheet
+        isOpen={isAddEventOpen}
+        onClose={() => setIsAddEventOpen(false)}
+        desktopMaxWidth="480px"
+      >
+        <form onSubmit={handleCreatePlannedEvent} className="px-3 pb-4 d-flex flex-column gap-3">
+          <div className="d-flex justify-content-between align-items-center border-bottom border-secondary border-opacity-25 pb-2">
+            <h6 className="fw-bold text-white mb-0">Add Planned Expense / Spike</h6>
+            <button
+              type="button"
+              className="btn btn-sm btn-link text-dim p-1"
+              onClick={() => setIsAddEventOpen(false)}
+            >
+              <X size={18} />
+            </button>
+          </div>
+
+          <div>
+            <label className="form-label text-dim fs-8 fw-semibold mb-1">Event / Bill Title</label>
+            <input
+              type="text"
+              className="form-control form-control-custom"
+              placeholder="e.g., Car Insurance Renewal, Goa Trip, Gift"
+              value={eventTitle}
+              onChange={e => setEventTitle(e.target.value)}
+              required
+              autoFocus
+            />
+          </div>
+
+          <div className="row g-2">
+            <div className="col-6">
+              <label className="form-label text-dim fs-8 fw-semibold mb-1">Target Date</label>
+              <input
+                type="date"
+                className="form-control form-control-custom ios-date-picker"
+                value={eventDate}
+                onChange={e => setEventDate(e.target.value)}
+                required
+              />
+            </div>
+            <div className="col-6">
+              <label className="form-label text-dim fs-8 fw-semibold mb-1">Estimated Amount (₹)</label>
+              <input
+                type="number"
+                min={1}
+                step="any"
+                inputMode="decimal"
+                className="form-control form-control-custom mono-font"
+                placeholder="5000"
+                value={eventAmount}
+                onChange={e => setEventAmount(e.target.value)}
+                required
+              />
+            </div>
+          </div>
+
+          <div>
+            <label className="form-label text-dim fs-8 fw-semibold mb-1">Category</label>
+            <select
+              className="form-select form-control-custom"
+              value={eventCategory}
+              onChange={e => setEventCategory(e.target.value)}
+            >
+              <option value="Planned Event">Planned Event</option>
+              {otherCategories.map(c => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="form-label text-dim fs-8 fw-semibold mb-1">Notes (Optional)</label>
+            <input
+              type="text"
+              className="form-control form-control-custom"
+              placeholder="Any details or policy number"
+              value={eventNotes}
+              onChange={e => setEventNotes(e.target.value)}
+            />
+          </div>
+
+          <button
+            type="submit"
+            disabled={isSavingEvent}
+            className="btn btn-primary rounded-4 py-2.5 fw-bold w-100"
+          >
+            {isSavingEvent ? 'Saving Reserve...' : 'Save & Reserve in ERP'}
+          </button>
+        </form>
+      </MobileBottomSheet>
     </div>
   );
 };

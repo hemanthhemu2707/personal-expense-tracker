@@ -40,6 +40,21 @@ export const CategoryBudgetAlertBanner: React.FC<Props> = ({
     haptics.light();
   };
 
+  useEffect(() => {
+    const syncFromStorage = () => {
+      try {
+        const saved = localStorage.getItem('finTracker_category_caps_v1');
+        if (saved) setCategoryCaps(JSON.parse(saved));
+      } catch {}
+    };
+    window.addEventListener('finTracker:categoryCapsUpdated', syncFromStorage);
+    window.addEventListener('storage', syncFromStorage);
+    return () => {
+      window.removeEventListener('finTracker:categoryCapsUpdated', syncFromStorage);
+      window.removeEventListener('storage', syncFromStorage);
+    };
+  }, []);
+
   if (isDismissed || categoryDistribution.length === 0) return null;
 
   // Identify categories exceeding >= 85% or >= 100%

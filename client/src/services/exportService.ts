@@ -11,6 +11,8 @@ import {
   BankAccount,
   CategoryDistribution,
   Loan,
+  CashflowTraceReport,
+  ErpStageSnapshot,
   formatINR,
   formatDateIndian
 } from '@expense-tracker/shared';
@@ -267,4 +269,143 @@ export async function exportMonthlyFinancialDigestPDF(data: MonthlyDigestData, f
   }
 
   doc.save(actualFilename);
+}
+
+export function exportTraceToCSV(
+  trace: CashflowTraceReport,
+  categoryFilter = 'all',
+  filename?: string
+) {
+  const esc = (val: string | number) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+  const lines: string[] = [
+    ['Cashflow Trace Report', `${trace.fromDate} to ${trace.toDate}`, `Category: ${categoryFilter}`].map(esc).join(','),
+    ['Summary', 'Salary / Inflow', 'Loans Paid', 'Other Expenses', 'Total Outflow', 'Net Saved', 'Savings Rate %'].map(esc).join(','),
+    ['Totals', trace.totalSalaryInflow, trace.totalLoansPaid, trace.totalOtherExpenses, trace.totalSpentAll, trace.netSaved, `${trace.savingsRatePct.toFixed(1)}%`].map(esc).join(','),
+    '',
+    ['Date', 'Salary Inflow', 'Loans Paid', 'Other Expenses', 'Top Category', 'Top Item', 'Top Item Amount', 'Day Net Saved', 'Cumulative Saved', 'Notes'].map(esc).join(',')
+  ];
+
+  for (const r of trace.dailyRows) {
+    const notes = [r.salaryNote, r.loanNote].filter(Boolean).join(' | ');
+    lines.push([
+      r.date,
+      r.salaryInflow,
+      r.loansPaid,
+      r.otherExpenses,
+      r.topCategory || '',
+      r.topItemDesc || '',
+      r.topItemAmount || 0,
+      r.dayNetSaved,
+      r.cumulativeSaved,
+      notes
+    ].map(esc).join(','));
+  }
+
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename || `Cashflow_Trace_${trace.fromDate}_to_${trace.toDate}.csv`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export async function exportTraceStatementPDF(
+  trace: CashflowTraceReport,
+  erp?: ErpStageSnapshot,
+  categoryFilter = 'all'
+) {
+  const [{ default: jsPDF }, { default: autoTable }] = await Promise.all([
+    import('jspdf'),
+    import('jspdf-autotable')
+  ]);
+
+  const doc = new jsPDF();
+  doc.setFontSize(17);
+  doc.setTextColor(15, 23, 42);
+  doc.text('Date-Wise Cashflow & ERP Trace Statement', 14, 18);
+
+  doc.setFontSize(9.5);
+  doc.setTextColor(100, 116, 139);
+  doc.text(
+    `Range: ${formatDateIndian(trace.fromDate)} - ${formatDateIndian(trace.toDate)}  |  Filter: ${
+      categoryFilter === 'all' ? 'All Other Categories' : categoryFilter
+    }`,
+    14,
+    25
+  );
+
+  autoTable(doc, {
+    startY: 31,
+    head: [['Metric', 'Amount', 'Notes']],
+    body: [
+      ['Salary / Inflows', formatINR(trace.totalSalaryInflow), trace.usedSalaryFallback ? 'Configured salary baseline' : 'Bank credit inflows'],
+      ['Loans / EMIs Paid', formatINR(trace.totalLoansPaid), 'Repayments & debt categories'],
+      ['Other Variable Expenses', formatINR(trace.totalOtherExpenses), `${trace.otherCategoryBreakdown.length} active categories`],
+      ['Total Spent', formatINR(trace.totalSpentAll), 'Loans + Other'],
+      ['Net Retained / Saved', formatINR(trace.netSaved), `${trace.savingsRatePct.toFixed(1)}% savings rate`],
+      ...(erp
+        ? [[
+            'ERP Stage Projection',
+            formatINR(erp.projectedCycleSaved),
+            `${erp.stageLabel} (Day ${erp.dayInCycle}/${erp.totalCycleDays})`
+          ]]
+        : [])
+    ],
+    theme: 'grid',
+    headStyles: { fillColor: [16, 185, 129], textColor: 255, fontSize: 8.5 },
+    bodyStyles: { fontSize: 8.5, cellPadding: 2.5 }
+  });
+
+  let nextY = (doc as any).lastAutoTable.finalY + 8;
+
+  if (trace.otherCategoryBreakdown.length > 0) {
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Ranked Other Expenses Breakdown', 14, nextY);
+    autoTable(doc, {
+      startY: nextY + 3,
+      head: [['Rank', 'Category', 'Amount', 'Share', 'Txns', 'Top Item']],
+      body: trace.otherCategoryBreakdown.map((c, idx) => [
+        `#${idx + 1}`,
+        c.categoryName,
+        formatINR(c.totalAmount),
+        `${c.sharePct.toFixed(1)}%`,
+        String(c.count),
+        `${c.topItemDesc} (${formatINR(c.topItemAmount)})`
+      ]),
+      theme: 'striped',
+      headStyles: { fillColor: [99, 102, 241], textColor: 255, fontSize: 8 },
+      bodyStyles: { fontSize: 8, cellPadding: 2 }
+    });
+    nextY = (doc as any).lastAutoTable.finalY + 8;
+  }
+
+  if (trace.dailyRows.length > 0) {
+    if (nextY > 230) {
+      doc.addPage();
+      nextY = 18;
+    }
+    doc.setFontSize(11);
+    doc.setTextColor(15, 23, 42);
+    doc.text('Date-Wise Cashflow Ledger', 14, nextY);
+    autoTable(doc, {
+      startY: nextY + 3,
+      head: [['Date', 'Inflow', 'Loans', 'Other', 'Top Spend / Note', 'Day Net', 'Cum. Saved']],
+      body: trace.dailyRows.map(r => [
+        formatDateIndian(r.date),
+        r.salaryInflow > 0 ? formatINR(r.salaryInflow) : '-',
+        r.loansPaid > 0 ? formatINR(r.loansPaid) : '-',
+        r.otherExpenses > 0 ? formatINR(r.otherExpenses) : '-',
+        r.topCategory ? `${r.topCategory} (${formatINR(r.topItemAmount)})` : r.loanNote || r.salaryNote || '-',
+        formatINR(r.dayNetSaved),
+        formatINR(r.cumulativeSaved)
+      ]),
+      theme: 'striped',
+      headStyles: { fillColor: [15, 23, 42], textColor: 255, fontSize: 7.5 },
+      bodyStyles: { fontSize: 7.5, cellPadding: 2 }
+    });
+  }
+
+  doc.save(`Cashflow_Trace_${trace.fromDate}_to_${trace.toDate}.pdf`);
 }

@@ -5,7 +5,7 @@
 
 import sql from 'mssql';
 import { ENV } from './env';
-import { EmailNotificationConfig, EmailLogEntry, BankAccount, BankTransaction, UserDocument } from '@expense-tracker/shared';
+import { EmailNotificationConfig, EmailLogEntry, BankAccount, BankTransaction, UserDocument, PlannedEvent } from '@expense-tracker/shared';
 import { createPostgresPool, PostgresPoolWrapper } from './postgresAdapter';
 
 let pool: any = null;
@@ -99,6 +99,7 @@ export interface FallbackStore {
   emailConfigs: Record<number, EmailNotificationConfig>;
   emailLogs: EmailLogEntry[];
   documents: UserDocument[];
+  plannedEvents: PlannedEvent[];
 }
 
 export const fallbackStore: FallbackStore = {
@@ -331,7 +332,8 @@ export const fallbackStore: FallbackStore = {
       createdAt: '2026-11-06T13:50:40.000Z'
     }
   ],
-  documents: []
+  documents: [],
+  plannedEvents: []
 };
 
 // ============================================================================

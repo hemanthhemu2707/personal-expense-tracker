@@ -6,6 +6,7 @@ import {
   PaymentMethod,
   BankAccount,
   CreateExpenseDTO,
+  ErpStageSnapshot,
   formatINR,
   formatDateIndian,
   isDebtRepaymentExpense
@@ -59,6 +60,7 @@ interface Props {
   expenseToEdit?: Expense | null;
   dailyTarget?: number;
   spentToday?: number;
+  erpForecast?: ErpStageSnapshot;
   onOpenCategoryManager: () => void;
   onOpenSplitBill?: (amount?: number) => void;
   onOpenSubscriptions?: () => void;
@@ -76,6 +78,7 @@ export const QuickExpenseModal: React.FC<Props> = ({
   expenseToEdit,
   dailyTarget = 0,
   spentToday = 0,
+  erpForecast,
   onOpenCategoryManager,
   onOpenSplitBill,
   onOpenSubscriptions
@@ -414,6 +417,28 @@ export const QuickExpenseModal: React.FC<Props> = ({
   const currentAccBalance = selectedAccount ? Number(selectedAccount.currentBalance) : 0;
   const remainingBalance = Math.round((currentAccBalance - numAmount) * 100) / 100;
   const hasInsufficientFunds = !isCreditCard && numAmount > 0 && remainingBalance < 0;
+
+  const matchedCatMrp = !isDebtRepaymentCat && selectedCategory && erpForecast
+    ? erpForecast.categoryForecasts.find(
+        c => c.categoryName.toLowerCase() === selectedCategory.name.toLowerCase()
+      )
+    : undefined;
+  const projectedCatStageSpend = matchedCatMrp
+    ? matchedCatMrp.currentStageSpend + (isEditMode ? 0 : numAmount)
+    : 0;
+  const catPaceExceeded = Boolean(
+    matchedCatMrp &&
+      numAmount > 0 &&
+      (projectedCatStageSpend > matchedCatMrp.budgetTarget ||
+        (matchedCatMrp.lastCycleStageSpend > 0 &&
+          projectedCatStageSpend > matchedCatMrp.lastCycleStageSpend * 1.15))
+  );
+  const catPaceWatch = Boolean(
+    matchedCatMrp &&
+      !catPaceExceeded &&
+      numAmount > 0 &&
+      projectedCatStageSpend > matchedCatMrp.budgetTarget * 0.85
+  );
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -1388,7 +1413,7 @@ export const QuickExpenseModal: React.FC<Props> = ({
                   </div>
                 )}
 
-                {isDebtRepaymentCat && (
+                {isDebtRepaymentCat ? (
                   <div
                     className="mt-2 px-2.5 py-1.5 rounded-3 d-flex align-items-center gap-2"
                     style={{
@@ -1401,6 +1426,45 @@ export const QuickExpenseModal: React.FC<Props> = ({
                     <span>🏦</span>
                     <span>
                       <strong>Loan / Debt Repayment:</strong> Debits bank account &amp; tracks in Debt graphs. Excluded from Daily Spend Split.
+                    </span>
+                  </div>
+                ) : matchedCatMrp && (
+                  <div
+                    className="mt-2 px-2.5 py-1.5 rounded-3 d-flex align-items-center justify-content-between gap-2 flex-wrap"
+                    style={{
+                      backgroundColor: catPaceExceeded
+                        ? 'rgba(239, 68, 68, 0.15)'
+                        : catPaceWatch
+                        ? 'rgba(245, 158, 11, 0.14)'
+                        : 'rgba(16, 185, 129, 0.12)',
+                      border: catPaceExceeded
+                        ? '1px solid rgba(239, 68, 68, 0.4)'
+                        : catPaceWatch
+                        ? '1px solid rgba(245, 158, 11, 0.35)'
+                        : '1px solid rgba(16, 185, 129, 0.3)',
+                      fontSize: '11px',
+                      color: catPaceExceeded ? '#FCA5A5' : catPaceWatch ? '#FCD34D' : '#6EE7B7'
+                    }}
+                  >
+                    <span className="d-flex align-items-center gap-1.5">
+                      {catPaceExceeded && <AlertTriangle size={13} className="flex-shrink-0" />}
+                      <span>
+                        <strong>
+                          {catPaceExceeded
+                            ? 'Over Stage Pace'
+                            : catPaceWatch
+                            ? 'Near MRP Limit'
+                            : 'MRP On Track'}
+                        </strong>
+                        {' · '}
+                        Stage total: {formatINR(projectedCatStageSpend)}
+                        {matchedCatMrp.lastCycleStageSpend > 0
+                          ? ` (Last: ${formatINR(matchedCatMrp.lastCycleStageSpend)})`
+                          : ''}
+                      </span>
+                    </span>
+                    <span className="mono-font fw-bold">
+                      Cap &le; {formatINR(matchedCatMrp.suggestedCapPerDay)}/d
                     </span>
                   </div>
                 )}

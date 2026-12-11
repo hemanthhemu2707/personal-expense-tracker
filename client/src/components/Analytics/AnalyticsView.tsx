@@ -5,6 +5,7 @@ import {
   BankAccount,
   BankTransaction,
   LoanRepayment,
+  PlannedEvent,
   ErpStageSnapshot,
   DailySpendingPoint,
   CategoryDistribution,
@@ -76,6 +77,7 @@ interface Props {
   bankAccounts?: BankAccount[];
   bankTransactions?: BankTransaction[];
   loanRepayments?: LoanRepayment[];
+  plannedEvents?: PlannedEvent[];
   erpForecast?: ErpStageSnapshot;
   dailySpendingHistory: DailySpendingPoint[];
   categoryDistribution: CategoryDistribution[];
@@ -83,6 +85,10 @@ interface Props {
   allExpenses?: Expense[];
   user?: User;
   initialSection?: 'trace' | 'charts';
+  onRefresh?: () => void | Promise<void>;
+  onDeleteExpense?: (id: number) => void;
+  onOpenSavingsGoals?: () => void;
+  onOpenDebtSimulator?: () => void;
 }
 
 export const AnalyticsView: React.FC<Props> = ({
@@ -91,13 +97,18 @@ export const AnalyticsView: React.FC<Props> = ({
   bankAccounts,
   bankTransactions = [],
   loanRepayments = [],
+  plannedEvents = [],
   erpForecast,
   dailySpendingHistory,
   categoryDistribution,
   debtRepaymentDistribution = [],
   allExpenses,
   user,
-  initialSection = 'trace'
+  initialSection = 'trace',
+  onRefresh,
+  onDeleteExpense,
+  onOpenSavingsGoals,
+  onOpenDebtSimulator
 }) => {
   const [activeSection, setActiveSection] = useState<'trace' | 'charts'>(initialSection);
 
@@ -331,10 +342,15 @@ export const AnalyticsView: React.FC<Props> = ({
           bankTransactions={bankTransactions}
           loanRepayments={loanRepayments}
           loans={loans}
+          plannedEvents={plannedEvents}
           erpForecast={erpForecast}
           monthlyIncome={metrics.monthlyIncome}
           salaryDay={metrics.salaryDay || 1}
           targetSavings={metrics.targetSavings}
+          onRefresh={onRefresh}
+          onDeleteExpense={onDeleteExpense}
+          onOpenSavingsGoals={onOpenSavingsGoals}
+          onOpenDebtSimulator={onOpenDebtSimulator}
         />
       ) : (
         <>
