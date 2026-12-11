@@ -34,9 +34,26 @@ import {
   Clock,
   AlertTriangle,
   Trash2,
-  FolderLock
+  FolderLock,
+  TrendingUp,
+  BarChart3
 } from 'lucide-react';
-import { formatINR, formatDateIndian, isDebtRepaymentExpense, computeLoanCycleStatus, User, TargetMetrics, BankAccount, Expense, Loan, DailySpendingPoint } from '@expense-tracker/shared';
+import {
+  formatINR,
+  formatDateIndian,
+  isDebtRepaymentExpense,
+  computeLoanCycleStatus,
+  buildErpSpendForecast,
+  User,
+  TargetMetrics,
+  BankAccount,
+  BankTransaction,
+  LoanRepayment,
+  ErpStageSnapshot,
+  Expense,
+  Loan,
+  DailySpendingPoint
+} from '@expense-tracker/shared';
 import { SemanticTheme } from '../../theme/tokens';
 import { haptics } from '../../utils/haptics';
 import { AppBrandingConfig } from '../../services/brandingService';
@@ -60,7 +77,11 @@ interface Props {
   onOpenBillRadar: () => void;
   onOpenReceiptScanner: () => void;
   onOpenInfographicShare: () => void;
-  onOpenMonthRecap?: () => void;
+  onNavigateToAnalytics?: (section?: 'trace' | 'charts') => void;
+  erpForecast?: ErpStageSnapshot;
+  allExpenses?: Expense[];
+  bankTransactions?: BankTransaction[];
+  loanRepayments?: LoanRepayment[];
   dailySpendingHistory?: DailySpendingPoint[];
   onOpenProfile: () => void;
   onOpenBudgetConfig: () => void;
@@ -182,7 +203,11 @@ export const BentoDashboardView: React.FC<Props> = ({
   onOpenBillRadar,
   onOpenReceiptScanner,
   onOpenInfographicShare,
-  onOpenMonthRecap,
+  onNavigateToAnalytics,
+  erpForecast,
+  allExpenses,
+  bankTransactions = [],
+  loanRepayments = [],
   dailySpendingHistory = [],
   onOpenProfile,
   onOpenBudgetConfig,
@@ -251,6 +276,20 @@ export const BentoDashboardView: React.FC<Props> = ({
 
   // Privacy Mode Formatting Helper (Apple Wallet / Revolut style)
   const formatAmount = (val: number | string) => (isPrivacyMode ? '₹••••••' : formatINR(val));
+
+  // ERP Stage & Seasonal Forecast Snapshot
+  const forecast = React.useMemo(() => {
+    if (erpForecast) return erpForecast;
+    return buildErpSpendForecast({
+      expenses: allExpenses || recentExpenses || [],
+      bankTransactions,
+      loanRepayments,
+      loans: loans || [],
+      monthlyIncome: metrics?.monthlyIncome || user?.monthlyIncome || 0,
+      salaryDay: user?.salaryDay || 1,
+      targetSavings: user?.targetSavings || 0
+    });
+  }, [erpForecast, allExpenses, recentExpenses, bankTransactions, loanRepayments, loans, metrics?.monthlyIncome, user?.monthlyIncome, user?.salaryDay, user?.targetSavings]);
 
   // Upcoming 7-Day Bills & EMI Commitments (excludes closed, paused, lent, and already-paid cycles)
   const upcomingBills = React.useMemo(() => {
@@ -449,13 +488,13 @@ export const BentoDashboardView: React.FC<Props> = ({
             boxShadow: theme.cardShadow,
           }}
         >
-          {/* Month in Review Story Recap */}
-          {onOpenMonthRecap && (
+          {/* Trace & ERP Forecast Shortcut */}
+          {onNavigateToAnalytics && (
             <button
               type="button"
               onClick={() => {
                 haptics.light();
-                onOpenMonthRecap();
+                onNavigateToAnalytics('trace');
               }}
               className="rounded-full d-flex align-items-center justify-content-center border-0 cursor-pointer transition active:scale-90"
               style={{
@@ -464,9 +503,9 @@ export const BentoDashboardView: React.FC<Props> = ({
                 backgroundColor: 'transparent',
                 color: '#8B5CF6',
               }}
-              title="View Monthly Executive Story Recap"
+              title="Date-Wise Trace & ERP Forecast"
             >
-              <Award size={18} />
+              <BarChart3 size={18} />
             </button>
           )}
 
@@ -1671,44 +1710,221 @@ export const BentoDashboardView: React.FC<Props> = ({
         </div>
       </div>
 
-      {/* 7. MONTHLY RECAP STORY BANNER */}
-      {onOpenMonthRecap && (
-        <div
-          onClick={() => {
-            haptics.light();
-            onOpenMonthRecap();
-          }}
-          className="rounded-2xl border p-2.5 d-flex align-items-center justify-content-between cursor-pointer transition active:scale-[0.99]"
-          style={{
-            backgroundColor: theme.surfaceCard,
-            borderColor: theme.borderHairline,
-            background: 'linear-gradient(135deg, rgba(139, 92, 246, 0.12) 0%, rgba(59, 130, 246, 0.08) 100%)',
-          }}
-        >
-          <div className="d-flex align-items-center gap-2.5 min-w-0">
+      {/* 7. ERP CYCLE-STAGE & SEASONAL FORECAST CARD (Replaces Monthly Recap) */}
+      <div
+        className="rounded-3xl border d-flex flex-column gap-2.5"
+        style={{
+          backgroundColor: theme.surfaceCard,
+          borderColor: theme.borderHairline,
+          boxShadow: theme.cardShadow,
+          padding: '16px',
+        }}
+      >
+        {/* Header */}
+        <div className="d-flex align-items-center justify-content-between gap-2">
+          <div className="d-flex align-items-center gap-2 min-w-0">
             <div
               className="w-8 h-8 rounded-xl d-flex align-items-center justify-content-center text-white flex-shrink-0"
               style={{ background: 'linear-gradient(135deg, #8B5CF6 0%, #6D28D9 100%)' }}
             >
-              <Award size={16} />
+              <TrendingUp size={16} />
             </div>
             <div className="min-w-0">
-              <div className="d-flex align-items-center gap-1.5">
-                <span className="fw-bold fs-8" style={{ color: theme.textPrimary }}>
-                  Monthly Executive Story Recap
-                </span>
-                <span className="badge-soft badge-soft-success py-0 px-1.5 fs-9 fw-bold">
-                  Story
-                </span>
+              <div className="text-[11px] font-bold uppercase tracking-wider" style={{ color: theme.textMuted }}>
+                ERP Spend Forecast
               </div>
-              <span className="fs-9 text-truncate d-block" style={{ color: theme.textSecondary }}>
-                See your net savings rate, clean streaks &amp; debt progress ➔
-              </span>
+              <div className="text-xs font-bold truncate" style={{ color: theme.textPrimary }}>
+                {forecast.stageLabel} · Day {forecast.dayInCycle}/{forecast.totalCycleDays}
+              </div>
             </div>
           </div>
-          <ArrowRight size={16} style={{ color: theme.textSecondary }} className="flex-shrink-0 ms-2" />
+
+          <span
+            className={`badge-soft py-0.5 px-2 fs-9 fw-bold text-nowrap ${
+              forecast.lastCycleSameStageSpend <= 0
+                ? 'badge-soft-info'
+                : forecast.paceDiffAmount <= 0
+                ? 'badge-soft-success'
+                : 'badge-soft-danger'
+            }`}
+          >
+            {forecast.lastCycleSameStageSpend <= 0
+              ? 'Baseline Active'
+              : `${forecast.paceDiffPct > 0 ? '+' : ''}${forecast.paceDiffPct}% vs Last Stage`}
+          </span>
         </div>
-      )}
+
+        {/* Last Cycle @ Same Stage Comparison */}
+        <div className="d-flex gap-2" style={{ width: '100%' }}>
+          <div
+            className="flex-fill rounded-2xl p-2.5 border"
+            style={{ backgroundColor: theme.surfaceSubtle, borderColor: theme.borderHairline }}
+          >
+            <div className="text-[10px] font-medium" style={{ color: theme.textMuted }}>
+              This Cycle (Day 1–{forecast.dayInCycle})
+            </div>
+            <div
+              className="text-sm font-bold mt-0.5"
+              style={{ color: theme.textPrimary, fontVariantNumeric: 'tabular-nums' }}
+            >
+              {formatAmount(forecast.currentCycleOtherSpend)}
+            </div>
+            <div
+              className="text-[10px] font-semibold mt-0.5"
+              style={{
+                color: forecast.paceDiffAmount <= 0 ? '#10B981' : '#EF4444',
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              {forecast.lastCycleSameStageSpend > 0
+                ? `${forecast.paceDiffAmount <= 0 ? '' : '+'}${formatAmount(forecast.paceDiffAmount)} vs last`
+                : `${forecast.remainingDays}d left in cycle`}
+            </div>
+          </div>
+
+          <div
+            className="flex-fill rounded-2xl p-2.5 border"
+            style={{ backgroundColor: theme.surfaceSubtle, borderColor: theme.borderHairline }}
+          >
+            <div className="text-[10px] font-medium" style={{ color: theme.textMuted }}>
+              Last Cycle @ Day {forecast.dayInCycle}
+            </div>
+            <div
+              className="text-sm font-bold mt-0.5"
+              style={{ color: theme.textPrimary, fontVariantNumeric: 'tabular-nums' }}
+            >
+              {formatAmount(forecast.lastCycleSameStageSpend)}
+            </div>
+            <div
+              className="text-[10px] mt-0.5"
+              style={{ color: theme.textMuted, fontVariantNumeric: 'tabular-nums' }}
+            >
+              Full cycle: {formatAmount(forecast.lastCycleFullOtherSpend)}
+            </div>
+          </div>
+        </div>
+
+        {/* 4-Stage Cycle Strip */}
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+            gap: '6px',
+            width: '100%',
+          }}
+        >
+          {forecast.stagesSummary.map((st) => (
+            <div
+              key={st.stageNumber}
+              className="rounded-xl p-1.5 border text-center"
+              style={{
+                backgroundColor: st.isCurrent ? theme.accentSoft : theme.surfaceSubtle,
+                borderColor: st.isCurrent ? theme.accentPrimary : theme.borderHairline,
+              }}
+            >
+              <div
+                className="text-[10px] font-bold"
+                style={{ color: st.isCurrent ? theme.accentPrimary : theme.textSecondary }}
+              >
+                {st.label}
+              </div>
+              <div className="text-[9px]" style={{ color: theme.textMuted }}>
+                {st.rangeLabel}
+              </div>
+              <div
+                className="text-[11px] font-bold mt-0.5 truncate"
+                style={{ color: theme.textPrimary, fontVariantNumeric: 'tabular-nums' }}
+              >
+                {formatAmount(st.currentSpend)}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Seasonal MRP Advisory */}
+        <div
+          className="rounded-xl p-2.5 border"
+          style={{
+            backgroundColor: 'rgba(245, 158, 11, 0.08)',
+            borderColor: 'rgba(245, 158, 11, 0.25)',
+          }}
+        >
+          <div className="text-[11px] font-bold" style={{ color: '#F59E0B' }}>
+            🌦️ {forecast.seasonalContext.title} (+{forecast.seasonalContext.expectedBumpPct}% seasonal factor)
+          </div>
+          <div className="text-[11px] mt-0.5" style={{ color: theme.textSecondary }}>
+            {forecast.seasonalContext.advisory}
+          </div>
+        </div>
+
+        {/* Top Other-Expense Category Driver */}
+        {forecast.topDriver && (
+          <div
+            className="rounded-xl p-2.5 border d-flex align-items-center justify-content-between gap-2"
+            style={{ backgroundColor: theme.surfaceSubtle, borderColor: theme.borderHairline }}
+          >
+            <div className="min-w-0">
+              <div className="text-[11px] font-bold truncate" style={{ color: theme.textPrimary }}>
+                {forecast.topDriver.categoryIcon} Top Driver: {forecast.topDriver.categoryName}
+              </div>
+              <div className="text-[10px]" style={{ color: theme.textMuted }}>
+                {formatAmount(forecast.topDriver.currentStageSpend)} spent · Cap ≤ {formatAmount(forecast.topDriver.suggestedCapPerDay)}/day ({forecast.remainingDays}d left)
+              </div>
+            </div>
+            <span
+              className={`badge-soft py-0.5 px-2 fs-9 fw-bold flex-shrink-0 ${
+                forecast.topDriver.status === 'OVER_PACE'
+                  ? 'badge-soft-danger'
+                  : forecast.topDriver.status === 'WATCH'
+                  ? 'badge-soft-warning'
+                  : 'badge-soft-success'
+              }`}
+            >
+              {forecast.topDriver.status === 'OVER_PACE'
+                ? 'Cap Alert'
+                : forecast.topDriver.status === 'WATCH'
+                ? 'Watch'
+                : 'On Track'}
+            </span>
+          </div>
+        )}
+
+        {/* Footer: Projected Savings + Open Full Trace Menu */}
+        <div
+          className="pt-2 border-top d-flex align-items-center justify-content-between gap-2"
+          style={{ borderColor: theme.borderHairline }}
+        >
+          <div className="text-[11px]" style={{ color: theme.textSecondary }}>
+            Est. Cycle Saved:{' '}
+            <strong
+              style={{
+                color: forecast.projectedCycleSaved >= 0 ? '#10B981' : '#EF4444',
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
+              {formatAmount(forecast.projectedCycleSaved)}
+            </strong>
+          </div>
+          {onNavigateToAnalytics && (
+            <button
+              type="button"
+              onClick={() => {
+                haptics.light();
+                onNavigateToAnalytics('trace');
+              }}
+              className="btn btn-sm fw-bold border-0 rounded-xl px-3 py-1.5 d-flex align-items-center gap-1 cursor-pointer"
+              style={{
+                backgroundColor: theme.accentSoft,
+                color: theme.accentPrimary,
+                fontSize: '11px',
+              }}
+            >
+              <span>Full Trace &amp; MRP</span>
+              <ArrowRight size={13} />
+            </button>
+          )}
+        </div>
+      </div>
 
       {/* 8. DEBT SNAPSHOT & SAVINGS GOALS (2-Column Cards) */}
       <div

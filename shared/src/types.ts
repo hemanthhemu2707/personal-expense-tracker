@@ -92,6 +92,99 @@ export interface Loan {
   daysUntilNextEmi?: number;
 }
 
+export interface ErpCategoryForecastItem {
+  categoryName: string;
+  categoryIcon: string;
+  currentStageSpend: number;
+  lastCycleStageSpend: number;
+  lastCycleFullSpend: number;
+  seasonMultiplier: number;
+  seasonalForecast: number;
+  budgetTarget: number;
+  suggestedCapPerDay: number;
+  pctVsLastStage: number;
+  status: 'OVER_PACE' | 'WATCH' | 'ON_TRACK';
+}
+
+export interface ErpStageBucketSummary {
+  stageNumber: 1 | 2 | 3 | 4;
+  label: string;
+  rangeLabel: string;
+  currentSpend: number;
+  lastCycleSpend: number;
+  isCurrent: boolean;
+}
+
+export interface ErpStageSnapshot {
+  stageNumber: 1 | 2 | 3 | 4;
+  stageLabel: string;
+  cycleStartStr: string;
+  cycleEndStr: string;
+  dayInCycle: number;
+  totalCycleDays: number;
+  remainingDays: number;
+  currentCycleSalaryReceived: number;
+  currentCycleLoansPaid: number;
+  currentCycleOtherSpend: number;
+  lastCycleSameStageSpend: number;
+  lastCycleFullOtherSpend: number;
+  paceDiffAmount: number;
+  paceDiffPct: number;
+  projectedCycleEndOther: number;
+  projectedCycleSaved: number;
+  seasonalContext: {
+    seasonKey: string;
+    title: string;
+    advisory: string;
+    expectedBumpPct: number;
+  };
+  topDriver: ErpCategoryForecastItem | null;
+  categoryForecasts: ErpCategoryForecastItem[];
+  stagesSummary: ErpStageBucketSummary[];
+}
+
+export interface CashflowTraceDayRow {
+  date: string;
+  salaryInflow: number;
+  salaryNote: string;
+  loansPaid: number;
+  loanNote: string;
+  otherExpenses: number;
+  topCategory: string;
+  topCategoryIcon: string;
+  topItemDesc: string;
+  topItemAmount: number;
+  dayNetSaved: number;
+  cumulativeSaved: number;
+  itemsCount: number;
+}
+
+export interface CashflowCategoryRank {
+  categoryName: string;
+  categoryIcon: string;
+  totalAmount: number;
+  sharePct: number;
+  count: number;
+  topItemDesc: string;
+  topItemAmount: number;
+}
+
+export interface CashflowTraceReport {
+  fromDate: string;
+  toDate: string;
+  totalSalaryInflow: number;
+  loggedBankCreditInflow: number;
+  expectedSalaryFallback: number;
+  usedSalaryFallback: boolean;
+  totalLoansPaid: number;
+  totalOtherExpenses: number;
+  totalSpentAll: number;
+  netSaved: number;
+  savingsRatePct: number;
+  otherCategoryBreakdown: CashflowCategoryRank[];
+  dailyRows: CashflowTraceDayRow[];
+}
+
 export type RepaymentType = 'Monthly EMI' | 'Prepayment' | 'Lump Sum' | 'Interest Only' | 'Payment Received';
 
 export interface LoanRepayment {
@@ -311,6 +404,8 @@ export interface DashboardPayload {
   loanCategories?: LoanCategory[];
   bankAccounts?: BankAccount[];
   bankTransactions?: BankTransaction[];
+  loanRepayments?: LoanRepayment[];
+  erpForecast?: ErpStageSnapshot;
   dailySpendingHistory: DailySpendingPoint[];
   categoryDistribution: CategoryDistribution[];
   debtRepaymentDistribution?: CategoryDistribution[];

@@ -26,7 +26,9 @@ import {
   UserDocument,
   CreateDocumentDTO,
   UpdateDocumentDTO,
-  DocumentFolderSummary
+  DocumentFolderSummary,
+  CashflowTraceReport,
+  ErpStageSnapshot
 } from '@expense-tracker/shared';
 import { queueOfflineExpense, flushOfflineQueue, OfflinePendingExpense } from './offlineSync';
 
@@ -129,6 +131,18 @@ export const api = {
 
   // Dashboard Aggregates
   getDashboard: () => request<DashboardPayload & { dbStatus: any }>('/dashboard'),
+
+  // Date-Range Cashflow Trace & ERP Forecast
+  getAnalyticsTrace: (from?: string, to?: string, category?: string) => {
+    const query = new URLSearchParams();
+    if (from) query.append('from', from);
+    if (to) query.append('to', to);
+    if (category) query.append('category', category);
+    const qs = query.toString();
+    return request<{ trace: CashflowTraceReport; forecast: ErpStageSnapshot }>(
+      `/analytics/trace${qs ? `?${qs}` : ''}`
+    );
+  },
 
   // Expenses
   getExpenses: (filters: Record<string, any> = {}) => {

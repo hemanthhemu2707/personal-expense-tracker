@@ -111,7 +111,6 @@ const SavingsGoalsModal = lazy(() => import('./components/Goals/SavingsGoalsModa
 const BillRadarModal = lazy(() => import('./components/Subscriptions/BillRadarModal').then(m => ({ default: m.BillRadarModal })));
 const ReceiptScannerModal = lazy(() => import('./components/Receipts/ReceiptScannerModal').then(m => ({ default: m.ReceiptScannerModal })));
 const InfographicShareModal = lazy(() => import('./components/Share/InfographicShareModal').then(m => ({ default: m.InfographicShareModal })));
-const MonthInReviewModal = lazy(() => import('./components/Dashboard/MonthInReviewModal').then(m => ({ default: m.MonthInReviewModal })));
 const PhonePeSuccessModal = lazy(() => import('./components/Common/PhonePeSuccessModal').then(m => ({ default: m.PhonePeSuccessModal })));
 import { PwaInstallBanner } from './components/Common/PwaInstallBanner';
 import type { PhonePeReceiptData } from './components/Common/PhonePeSuccessModal';
@@ -304,7 +303,7 @@ export const App: React.FC = () => {
   const [isBillRadarOpen, setIsBillRadarOpen] = useState(false);
   const [isReceiptScannerOpen, setIsReceiptScannerOpen] = useState(false);
   const [isInfographicShareOpen, setIsInfographicShareOpen] = useState(false);
-  const [isMonthRecapOpen, setIsMonthRecapOpen] = useState(false);
+  const [analyticsSection, setAnalyticsSection] = useState<'trace' | 'charts'>('trace');
   const [phonePeReceipt, setPhonePeReceipt] = useState<PhonePeReceiptData | null>(null);
   const [isAppLocked, setIsAppLocked] = useState(() => {
     if (typeof window === 'undefined') return false;
@@ -366,7 +365,7 @@ export const App: React.FC = () => {
   const isAnyModalOpen = isQuickAddOpen || isAuthOpen || isProfileOpen || isCategoriesOpen ||
     isBudgetConfigOpen || isPaydayModalOpen || isSubscriptionsOpen || isSplitBillOpen ||
     isVoiceLoggerOpen || isSavingsGoalsOpen || isBillRadarOpen || isReceiptScannerOpen ||
-    isInfographicShareOpen || isMonthRecapOpen || isEmailConfigOpen || isCreditMoneyOpen ||
+    isInfographicShareOpen || isEmailConfigOpen || isCreditMoneyOpen ||
     isBankActionOpen || isAppLocked;
 
   // Reset scroll position to top whenever active tab changes
@@ -1053,16 +1052,20 @@ export const App: React.FC = () => {
             <div className="d-flex align-items-center gap-2">
               <button
                 type="button"
-                onClick={() => setIsMonthRecapOpen(true)}
+                onClick={() => {
+                  haptics.light();
+                  setAnalyticsSection('trace');
+                  setActiveTab('analytics');
+                }}
                 className="btn btn-sm d-flex align-items-center gap-1.5 px-3 py-2 rounded-3 fs-8 fw-semibold cursor-pointer border-0"
                 style={{
-                  backgroundColor: theme.surfaceSubtle,
-                  color: theme.textPrimary,
+                  backgroundColor: activeTab === 'analytics' ? theme.accentSoft : theme.surfaceSubtle,
+                  color: activeTab === 'analytics' ? theme.accentPrimary : theme.textPrimary,
                 }}
-                title="Monthly Financial Review"
+                title="Date-Wise Trace & ERP Forecast"
               >
-                <Sparkles size={14} className="text-purple-400" />
-                <span>Month in Review</span>
+                <BarChart3 size={14} className="text-purple-400" />
+                <span>Trace &amp; Forecast</span>
               </button>
 
               <button
@@ -1170,7 +1173,12 @@ export const App: React.FC = () => {
                 type="button"
                 onClick={() => {
                   haptics.light();
-                  setActiveTab(activeTab === 'analytics' ? 'dashboard' : 'analytics');
+                  if (activeTab !== 'analytics') {
+                    setAnalyticsSection('trace');
+                    setActiveTab('analytics');
+                  } else {
+                    setActiveTab('dashboard');
+                  }
                 }}
                 className="btn btn-sm p-1.5 rounded-circle border-0 cursor-pointer"
                 style={{
@@ -1263,6 +1271,10 @@ export const App: React.FC = () => {
                       metrics={data.metrics}
                       bankAccounts={data.bankAccounts || []}
                       recentExpenses={data.recentExpenses || []}
+                      allExpenses={data.allExpenses || data.recentExpenses || []}
+                      bankTransactions={data.bankTransactions || []}
+                      loanRepayments={data.loanRepayments || []}
+                      erpForecast={data.erpForecast}
                       loans={data.loans || []}
                       categoryDistribution={data.categoryDistribution || []}
                       dailySpendingHistory={data.dailySpendingHistory || []}
@@ -1281,7 +1293,10 @@ export const App: React.FC = () => {
                       onOpenBillRadar={() => setIsBillRadarOpen(true)}
                       onOpenReceiptScanner={() => setIsReceiptScannerOpen(true)}
                       onOpenInfographicShare={() => setIsInfographicShareOpen(true)}
-                      onOpenMonthRecap={() => setIsMonthRecapOpen(true)}
+                      onNavigateToAnalytics={(sec = 'trace') => {
+                        setAnalyticsSection(sec);
+                        setActiveTab('analytics');
+                      }}
                       onOpenProfile={() => setIsProfileOpen(true)}
                       onOpenBudgetConfig={() => setIsBudgetConfigOpen(true)}
                       onOpenBankAction={(tab, bankId) => {
@@ -1358,11 +1373,15 @@ export const App: React.FC = () => {
                             metrics={data.metrics}
                             loans={data.loans || []}
                             bankAccounts={data.bankAccounts}
+                            bankTransactions={data.bankTransactions || []}
+                            loanRepayments={data.loanRepayments || []}
+                            erpForecast={data.erpForecast}
                             dailySpendingHistory={data.dailySpendingHistory || []}
                             categoryDistribution={data.categoryDistribution || []}
                             debtRepaymentDistribution={data.debtRepaymentDistribution || []}
                             allExpenses={data.allExpenses || data.recentExpenses || []}
                             user={data.user}
+                            initialSection={analyticsSection}
                           />
                         </div>
                       </Suspense>
@@ -1822,26 +1841,6 @@ export const App: React.FC = () => {
             categoryDistribution={data.categoryDistribution || []}
             branding={branding}
             theme={theme}
-            isPrivacyMode={isPrivacyMode}
-          />
-        </Suspense>
-      )}
-
-      {/* Feature 7: Executive Month in Review Story Recap */}
-      {isMonthRecapOpen && (
-        <Suspense fallback={null}>
-          <MonthInReviewModal
-            isOpen={isMonthRecapOpen}
-            onClose={() => setIsMonthRecapOpen(false)}
-            user={data.user}
-            metrics={data.metrics}
-            bankAccounts={data.bankAccounts || []}
-            expenses={data.allExpenses || data.recentExpenses || []}
-            loans={data.loans || []}
-            categoryDistribution={data.categoryDistribution || []}
-            dailySpendingHistory={data.dailySpendingHistory || []}
-            theme={theme}
-            branding={branding}
             isPrivacyMode={isPrivacyMode}
           />
         </Suspense>

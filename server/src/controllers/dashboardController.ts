@@ -8,9 +8,13 @@ import {
   calculateDebtRepaymentDistribution,
   computeLoanCycleStatus,
   isDebtRepaymentExpense,
+  buildErpSpendForecast,
+  buildCashflowTraceReport,
   DashboardPayload,
   Expense,
   Loan,
+  LoanRepayment,
+  BankTransaction,
   ExpenseCategory,
   PaymentMethod
 } from '@expense-tracker/shared';
@@ -79,7 +83,8 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
   let loanCategories: any[] = [];
   let paymentMethods: PaymentMethod[] = [];
   let dbBankAccounts: any[] = [];
-  let dbRecentRepayments: Array<{ loanId: number; paymentDate: string; totalPaid: number; repaymentType: any }> = [];
+  let dbBankTransactions: BankTransaction[] = [];
+  let dbRecentRepayments: LoanRepayment[] = [];
 
   if (isDbActive()) {
     try {
@@ -87,7 +92,7 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
       if (pool) {
         // Execute Reference Data + User Queries simultaneously in parallel via Promise.all
         // This cuts down response latency from 7 sequential round trips (~1.8s) to 1 concurrent window (~200ms)!
-        const [refData, userRes, expRes, loanRes, bankRes, repRes] = await Promise.all([
+        const [refData, userRes, expRes, loanRes, bankRes, repRes, bankTxRes] = await Promise.all([
           getReferenceData(pool),
           pool.request()
             .input('UserId', sql.Int, userId)
@@ -182,14 +187,42 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
             .input('UserId', sql.Int, userId)
             .query(`
               SELECT
+                r.Id AS id,
                 r.LoanId AS loanId,
+                l.LoanName AS loanName,
+                l.LoanType AS loanType,
+                ISNULL(l.Direction, 'BORROWED') AS direction,
                 CONVERT(VARCHAR(10), r.PaymentDate, 120) AS paymentDate,
                 CAST(r.TotalPaid AS FLOAT) AS totalPaid,
-                r.RepaymentType AS repaymentType
+                CAST(r.PrincipalComponent AS FLOAT) AS principalComponent,
+                CAST(r.InterestComponent AS FLOAT) AS interestComponent,
+                r.RepaymentType AS repaymentType,
+                r.Notes AS notes
               FROM LoanRepayments r
               JOIN Loans l ON r.LoanId = l.Id
               WHERE l.UserId = @UserId AND l.IsActive = 1
               ORDER BY r.PaymentDate DESC, r.Id DESC
+            `).catch(() => ({ recordset: [] })),
+          pool.request()
+            .input('UserId', sql.Int, userId)
+            .query(`
+              SELECT
+                t.Id AS id,
+                t.UserId AS userId,
+                t.BankAccountId AS bankAccountId,
+                b.BankName AS bankName,
+                t.TransactionType AS transactionType,
+                CAST(t.Amount AS FLOAT) AS amount,
+                t.SourceOrRecipient AS sourceOrRecipient,
+                t.Category AS category,
+                CONVERT(VARCHAR(10), t.TransactionDate, 120) AS transactionDate,
+                t.Notes AS notes,
+                t.Description AS description,
+                t.CreatedAt AS createdAt
+              FROM BankTransactions t
+              LEFT JOIN BankAccounts b ON t.BankAccountId = b.Id
+              WHERE t.UserId = @UserId
+              ORDER BY t.TransactionDate DESC, t.Id DESC
             `).catch(() => ({ recordset: [] }))
         ]);
 
@@ -199,6 +232,7 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
         expenses = expRes.recordset || [];
         dbBankAccounts = bankRes.recordset || [];
         dbRecentRepayments = repRes.recordset || [];
+        dbBankTransactions = bankTxRes.recordset || [];
 
         // Parse UserSettings
         if (userRes.recordset && userRes.recordset.length > 0) {
@@ -348,6 +382,25 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
   const categoryDistribution = calculateCategoryDistribution(expenses);
   const debtRepaymentDistribution = calculateDebtRepaymentDistribution(expenses);
 
+  const effectiveBankTransactions = isDbActive()
+    ? dbBankTransactions
+    : (fallbackStore.bankTransactions || []).filter(t => t.userId === userId);
+
+  const effectiveLoanRepayments = isDbActive()
+    ? dbRecentRepayments
+    : (fallbackStore.loanRepayments || []) as unknown as LoanRepayment[];
+
+  const erpForecast = buildErpSpendForecast({
+    expenses,
+    bankTransactions: effectiveBankTransactions,
+    loanRepayments: effectiveLoanRepayments,
+    loans,
+    monthlyIncome,
+    salaryDay,
+    targetSavings,
+    currentDate: new Date()
+  });
+
   const payload: DashboardPayload & { dbStatus: any } = {
     user: {
       id: userId,
@@ -377,6 +430,9 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
     paymentMethods,
     loans,
     bankAccounts,
+    bankTransactions: effectiveBankTransactions,
+    loanRepayments: effectiveLoanRepayments,
+    erpForecast,
     dailySpendingHistory,
     categoryDistribution,
     debtRepaymentDistribution,
@@ -384,4 +440,138 @@ export async function getDashboardData(req: AuthenticatedRequest, res: Response)
   };
 
   return res.json(payload);
+}
+
+/**
+ * Standalone Date-Range Cashflow Trace & ERP Forecast API
+ * GET /api/analytics/trace?from=YYYY-MM-DD&to=YYYY-MM-DD&category=...
+ */
+export async function getAnalyticsTrace(req: AuthenticatedRequest, res: Response) {
+  const userId = req.user?.id || 1;
+  const now = new Date();
+  const defaultFrom = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
+  const defaultTo = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+
+  const fromDate = ((req.query.from as string) || defaultFrom).slice(0, 10);
+  const toDate = ((req.query.to as string) || defaultTo).slice(0, 10);
+  const categoryFilter = (req.query.category as string) || 'ALL';
+
+  let expenses: Expense[] = [];
+  let bankTransactions: BankTransaction[] = [];
+  let loanRepayments: LoanRepayment[] = [];
+  let loans: Loan[] = [];
+  let monthlyIncome = 0;
+  let salaryDay = 1;
+  let targetSavings = 0;
+
+  if (isDbActive()) {
+    try {
+      const pool = getPool();
+      if (pool) {
+        const [userRes, expRes, loanRes, repRes, bankTxRes] = await Promise.all([
+          pool.request()
+            .input('UserId', sql.Int, userId)
+            .query(`SELECT TOP 1 CAST(MonthlyIncome AS FLOAT) AS MonthlyIncome, ISNULL(SalaryDay, 1) AS SalaryDay, CAST(ISNULL(TargetSavings, 0) AS FLOAT) AS TargetSavings FROM UserSettings WHERE UserId = @UserId`)
+            .catch(() => ({ recordset: [] })),
+          pool.request()
+            .input('UserId', sql.Int, userId)
+            .query(`
+              SELECT e.Id AS id, e.UserId AS userId, CAST(e.Amount AS FLOAT) AS amount,
+                e.CategoryId AS categoryId, e.PaymentMethodId AS paymentMethodId, e.BankAccountId AS bankAccountId,
+                CONVERT(VARCHAR(10), e.ExpenseDate, 120) AS expenseDate, e.Description AS description,
+                e.CreatedAt AS createdAt, e.IsActive AS isActive,
+                c.Name AS categoryName, c.Icon AS categoryIcon, c.Type AS categoryType,
+                COALESCE(c.IsDebtRepayment, FALSE) AS isDebtRepayment
+              FROM Expenses e
+              JOIN ExpenseCategories c ON e.CategoryId = c.Id
+              WHERE e.UserId = @UserId AND e.IsActive = 1
+              ORDER BY e.ExpenseDate DESC
+            `).catch(() => ({ recordset: [] })),
+          pool.request()
+            .input('UserId', sql.Int, userId)
+            .query(`SELECT Id AS id, UserId AS userId, LoanName AS loanName, LoanType AS loanType, ISNULL(Direction, 'BORROWED') AS direction, CAST(CurrentOutstanding AS FLOAT) AS currentOutstanding, CAST(MonthlyEMI AS FLOAT) AS monthlyEMI, ISNULL(IsEmiActive, 1) AS isEmiActive, IsActive AS isActive FROM Loans WHERE UserId = @UserId AND IsActive = 1`)
+            .catch(() => ({ recordset: [] })),
+          pool.request()
+            .input('UserId', sql.Int, userId)
+            .query(`
+              SELECT r.Id AS id, r.LoanId AS loanId, l.LoanName AS loanName, ISNULL(l.Direction, 'BORROWED') AS direction,
+                CONVERT(VARCHAR(10), r.PaymentDate, 120) AS paymentDate,
+                CAST(r.TotalPaid AS FLOAT) AS totalPaid,
+                CAST(r.PrincipalComponent AS FLOAT) AS principalComponent,
+                CAST(r.InterestComponent AS FLOAT) AS interestComponent,
+                r.RepaymentType AS repaymentType
+              FROM LoanRepayments r
+              JOIN Loans l ON r.LoanId = l.Id
+              WHERE l.UserId = @UserId AND l.IsActive = 1
+            `).catch(() => ({ recordset: [] })),
+          pool.request()
+            .input('UserId', sql.Int, userId)
+            .query(`
+              SELECT Id AS id, UserId AS userId, BankAccountId AS bankAccountId, TransactionType AS transactionType,
+                CAST(Amount AS FLOAT) AS amount, SourceOrRecipient AS sourceOrRecipient, Category AS category,
+                CONVERT(VARCHAR(10), TransactionDate, 120) AS transactionDate, Description AS description, CreatedAt AS createdAt
+              FROM BankTransactions
+              WHERE UserId = @UserId
+            `).catch(() => ({ recordset: [] }))
+        ]);
+
+        if (userRes.recordset?.[0]) {
+          monthlyIncome = Number(userRes.recordset[0].MonthlyIncome || 0);
+          salaryDay = Number(userRes.recordset[0].SalaryDay || 1);
+          targetSavings = Number(userRes.recordset[0].TargetSavings || 0);
+        }
+        expenses = expRes.recordset || [];
+        loans = loanRes.recordset || [];
+        loanRepayments = repRes.recordset || [];
+        bankTransactions = bankTxRes.recordset || [];
+      }
+    } catch (err: any) {
+      console.error('getAnalyticsTrace DB error:', err.message);
+    }
+  } else {
+    const fbUser = fallbackStore.users.find(u => u.id === userId);
+    monthlyIncome = fbUser?.monthlyIncome || 0;
+    salaryDay = fbUser?.salaryDay || 1;
+    targetSavings = fbUser?.targetSavings || 0;
+    const fbCats = fallbackStore.categories || [];
+    expenses = (fallbackStore.expenses || [])
+      .filter(e => e.userId === userId && e.isActive)
+      .map(e => {
+        const cat = fbCats.find(c => c.id === e.categoryId);
+        return {
+          ...e,
+          categoryName: cat?.name || 'Other',
+          categoryIcon: cat?.icon || '📦',
+          categoryType: cat?.type || 'Expense',
+          isDebtRepayment: Boolean(cat?.isDebtRepayment)
+        };
+      }) as any;
+    loans = (fallbackStore.loans || []).filter(l => l.userId === userId && l.isActive) as any;
+    loanRepayments = (fallbackStore.loanRepayments || []) as any;
+    bankTransactions = (fallbackStore.bankTransactions || []).filter(t => t.userId === userId);
+  }
+
+  const trace = buildCashflowTraceReport({
+    fromDate,
+    toDate,
+    expenses,
+    bankTransactions,
+    loanRepayments,
+    categoryFilter,
+    monthlyIncome,
+    salaryDay
+  });
+
+  const forecast = buildErpSpendForecast({
+    expenses,
+    bankTransactions,
+    loanRepayments,
+    loans,
+    monthlyIncome,
+    salaryDay,
+    targetSavings,
+    currentDate: now
+  });
+
+  return res.json({ trace, forecast });
 }

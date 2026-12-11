@@ -26,7 +26,7 @@ import {
   getBankTransactions,
   deleteBankTransaction
 } from '../controllers/bankAccountController';
-import { getDashboardData } from '../controllers/dashboardController';
+import { getDashboardData, getAnalyticsTrace } from '../controllers/dashboardController';
 import {
   getCategories,
   getPaymentMethods,
@@ -86,6 +86,7 @@ router.put('/auth/budget-config', authMiddleware, updateBudgetConfig);
 
 // Dashboard Aggregations & Metrics
 router.get('/dashboard', authMiddleware, getDashboardData);
+router.get('/analytics/trace', authMiddleware, getAnalyticsTrace);
 
 // Expenses
 router.get('/expenses', authMiddleware, getExpenses);

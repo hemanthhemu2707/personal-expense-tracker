@@ -1,8 +1,11 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   TargetMetrics,
   Loan,
   BankAccount,
+  BankTransaction,
+  LoanRepayment,
+  ErpStageSnapshot,
   DailySpendingPoint,
   CategoryDistribution,
   Expense,
@@ -52,6 +55,7 @@ import {
 } from 'lucide-react';
 import { SpendingCharts } from '../Dashboard/SpendingCharts';
 import { MonthOverMonthVarianceCard } from './MonthOverMonthVarianceCard';
+import { CashflowTraceErpPanel } from './CashflowTraceErpPanel';
 import { exportMonthlyFinancialDigestPDF } from '../../services/exportService';
 import { haptics } from '../../utils/haptics';
 
@@ -70,23 +74,36 @@ interface Props {
   metrics: TargetMetrics;
   loans: Loan[];
   bankAccounts?: BankAccount[];
+  bankTransactions?: BankTransaction[];
+  loanRepayments?: LoanRepayment[];
+  erpForecast?: ErpStageSnapshot;
   dailySpendingHistory: DailySpendingPoint[];
   categoryDistribution: CategoryDistribution[];
   debtRepaymentDistribution?: CategoryDistribution[];
   allExpenses?: Expense[];
   user?: User;
+  initialSection?: 'trace' | 'charts';
 }
 
 export const AnalyticsView: React.FC<Props> = ({
   metrics,
   loans,
   bankAccounts,
+  bankTransactions = [],
+  loanRepayments = [],
+  erpForecast,
   dailySpendingHistory,
   categoryDistribution,
   debtRepaymentDistribution = [],
   allExpenses,
-  user
+  user,
+  initialSection = 'trace'
 }) => {
+  const [activeSection, setActiveSection] = useState<'trace' | 'charts'>(initialSection);
+
+  useEffect(() => {
+    setActiveSection(initialSection);
+  }, [initialSection]);
   // Strictly dynamic bank accounts from DB
   const accounts = bankAccounts || [];
   const totalLiquid = accounts.reduce((sum, a) => sum + Number(a.currentBalance || 0), 0);
@@ -278,6 +295,49 @@ export const AnalyticsView: React.FC<Props> = ({
         paddingBottom: '120px',
       }}
     >
+      {/* Mobile-First Sub-View Switcher */}
+      <div className="ios-segmented-control" role="tablist" aria-label="Analytics sections">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeSection === 'trace'}
+          onClick={() => {
+            haptics.light();
+            setActiveSection('trace');
+          }}
+          className={`ios-segment-btn ${activeSection === 'trace' ? 'active' : ''}`}
+        >
+          <Compass size={14} />
+          <span>Trace &amp; MRP Forecast</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeSection === 'charts'}
+          onClick={() => {
+            haptics.light();
+            setActiveSection('charts');
+          }}
+          className={`ios-segment-btn ${activeSection === 'charts' ? 'active' : ''}`}
+        >
+          <BarChart2 size={14} />
+          <span>Debt &amp; Charts</span>
+        </button>
+      </div>
+
+      {activeSection === 'trace' ? (
+        <CashflowTraceErpPanel
+          expenses={allExpenses || []}
+          bankTransactions={bankTransactions}
+          loanRepayments={loanRepayments}
+          loans={loans}
+          erpForecast={erpForecast}
+          monthlyIncome={metrics.monthlyIncome}
+          salaryDay={metrics.salaryDay || 1}
+          targetSavings={metrics.targetSavings}
+        />
+      ) : (
+        <>
       {/* 1. NET POSITION & LIQUIDITY HERO */}
       <div className="glass-card p-3 p-xl-4 mb-4">
         <div className="d-flex justify-content-between align-items-center mb-3">
@@ -1001,6 +1061,8 @@ export const AnalyticsView: React.FC<Props> = ({
         debtRepaymentDistribution={debtRepaymentDistribution}
         dailyTarget={dailyCap}
       />
+        </>
+      )}
     </div>
   );
 };

@@ -6,6 +6,7 @@
 import {
   Loan,
   LoanRepayment,
+  BankTransaction,
   Expense,
   TargetMetrics,
   SalaryCycleInfo,
@@ -16,7 +17,13 @@ import {
   DailySpendingPoint,
   CategoryDistribution,
   WeeklyCycleBucket,
-  FutureMonthForecast
+  FutureMonthForecast,
+  ErpCategoryForecastItem,
+  ErpStageBucketSummary,
+  ErpStageSnapshot,
+  CashflowTraceDayRow,
+  CashflowCategoryRank,
+  CashflowTraceReport
 } from './types';
 import { formatINR } from './currency';
 
@@ -792,5 +799,534 @@ export function computeLoanCycleStatus(
     paidThisCycleAmount: Math.round(paidInWindow * 100) / 100,
     isPaidForCurrentCycle,
     daysUntilNextEmi
+  };
+}
+
+/**
+ * Checks whether a bank CREDIT transaction represents true external inflow
+ * (Salary, Refund, Bonus, Lending Recovery) vs internal self-transfer.
+ */
+export function isExternalCreditInflow(tx: BankTransaction): boolean {
+  if (tx.transactionType !== 'CREDIT') return false;
+  const cat = (tx.category || '').toLowerCase();
+  const src = (tx.sourceOrRecipient || '').toLowerCase();
+  const note = (tx.notes || '').toLowerCase();
+  if (
+    cat.includes('transfer') ||
+    src.includes('transfer from') ||
+    note.includes('transfer from') ||
+    cat.includes('reversal')
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function getSeasonalProfile(monthIndex0: number): {
+  seasonKey: string;
+  title: string;
+  advisory: string;
+  expectedBumpPct: number;
+  categoryMultipliers: Record<string, number>;
+} {
+  if (monthIndex0 === 9 || monthIndex0 === 10) {
+    return {
+      seasonKey: 'festive',
+      title: 'Festive & Gifting Season (Oct–Nov)',
+      advisory: 'Festive months historically drive higher Shopping, Sweets & Travel spends. Reserve a ₹5,000+ buffer early.',
+      expectedBumpPct: 24,
+      categoryMultipliers: { shopping: 1.35, food: 1.2, travel: 1.2, entertainment: 1.2 }
+    };
+  }
+  if (monthIndex0 === 11) {
+    return {
+      seasonKey: 'winter',
+      title: 'Dec Year-End & Holiday Season',
+      advisory: 'Late-December typically sees Year-End outings, gifting & travel spikes. Keep daily food/shopping tightly capped.',
+      expectedBumpPct: 18,
+      categoryMultipliers: { shopping: 1.25, food: 1.15, travel: 1.25, entertainment: 1.2 }
+    };
+  }
+  if (monthIndex0 >= 0 && monthIndex0 <= 2) {
+    return {
+      seasonKey: 'tax',
+      title: 'Tax Saving & Annual Renewals (Jan–Mar)',
+      advisory: 'Q4 triggers annual insurance, 80C tax deposits & renewals. Ring-fence fixed surplus before discretionary spends.',
+      expectedBumpPct: 15,
+      categoryMultipliers: { medical: 1.15, other: 1.15, home: 1.1 }
+    };
+  }
+  if (monthIndex0 >= 3 && monthIndex0 <= 5) {
+    return {
+      seasonKey: 'summer',
+      title: 'Summer & Travel Season (Apr–Jun)',
+      advisory: 'Summer months tend to push Utility/Electricity, Fuel & Travel spends higher (+14%).',
+      expectedBumpPct: 14,
+      categoryMultipliers: { travel: 1.2, petrol: 1.15, home: 1.15, food: 1.1 }
+    };
+  }
+  return {
+    seasonKey: 'monsoon',
+    title: 'Monsoon & Mid-Year Season (Jul–Sep)',
+    advisory: 'Monsoon season often adds unexpected Medical, Commute & Home repair outlays. Maintain a steady emergency buffer.',
+    expectedBumpPct: 10,
+    categoryMultipliers: { medical: 1.15, petrol: 1.1, home: 1.1 }
+  };
+}
+
+function getCategorySeasonMult(catName: string, seasonMults: Record<string, number>): number {
+  const lower = catName.toLowerCase();
+  for (const [key, mult] of Object.entries(seasonMults)) {
+    if (lower.includes(key)) return mult;
+  }
+  return 1.05;
+}
+
+/**
+ * Builds complete Date-Wise Cashflow Trace (Salary/Inflow -> Loans -> Other Expenses -> Saved)
+ * plus ranked "Inside Other Expenses" breakdown.
+ */
+export function buildCashflowTraceReport(params: {
+  fromDate: string;
+  toDate: string;
+  expenses: Expense[];
+  bankTransactions?: BankTransaction[];
+  loanRepayments?: LoanRepayment[];
+  categoryFilter?: string;
+  monthlyIncome?: number;
+  salaryDay?: number;
+}): CashflowTraceReport {
+  const {
+    fromDate,
+    toDate,
+    expenses = [],
+    bankTransactions = [],
+    loanRepayments = [],
+    categoryFilter = 'ALL',
+    monthlyIncome = 0,
+    salaryDay = 1
+  } = params;
+
+  const dayMap = new Map<string, {
+    salaryInflow: number;
+    salaryNotes: string[];
+    loansPaid: number;
+    loanNotes: string[];
+    otherExpenses: number;
+    items: Array<{ cat: string; icon: string; desc: string; amt: number }>;
+  }>();
+
+  const ensureDay = (dateStr: string) => {
+    let entry = dayMap.get(dateStr);
+    if (!entry) {
+      entry = { salaryInflow: 0, salaryNotes: [], loansPaid: 0, loanNotes: [], otherExpenses: 0, items: [] };
+      dayMap.set(dateStr, entry);
+    }
+    return entry;
+  };
+
+  let loggedBankCreditInflow = 0;
+  for (const tx of bankTransactions) {
+    const d = (tx.transactionDate || tx.createdAt || '').slice(0, 10);
+    if (!d || d < fromDate || d > toDate) continue;
+    if (!isExternalCreditInflow(tx)) continue;
+    const amt = Number(tx.amount || 0);
+    if (amt <= 0) continue;
+    loggedBankCreditInflow += amt;
+    const day = ensureDay(d);
+    day.salaryInflow += amt;
+    const label = tx.sourceOrRecipient || tx.category || 'Credit';
+    if (!day.salaryNotes.includes(label)) day.salaryNotes.push(label);
+  }
+
+  let totalLoansPaid = 0;
+  for (const rep of loanRepayments) {
+    if (rep.direction === 'LENT') continue;
+    const d = (rep.paymentDate || '').slice(0, 10);
+    if (!d || d < fromDate || d > toDate) continue;
+    const amt = Number(rep.totalPaid || 0);
+    if (amt <= 0) continue;
+    totalLoansPaid += amt;
+    const day = ensureDay(d);
+    day.loansPaid += amt;
+    const label = rep.loanName || rep.repaymentType || 'Loan Repayment';
+    if (!day.loanNotes.includes(label)) day.loanNotes.push(label);
+  }
+
+  const catAgg = new Map<string, {
+    categoryName: string;
+    categoryIcon: string;
+    totalAmount: number;
+    count: number;
+    topItemDesc: string;
+    topItemAmount: number;
+  }>();
+
+  let totalOtherExpensesAll = 0;
+
+  for (const exp of expenses) {
+    if (!exp.isActive) continue;
+    const d = (exp.expenseDate || '').slice(0, 10);
+    if (!d || d < fromDate || d > toDate) continue;
+    const amt = Number(exp.amount || 0);
+    if (amt <= 0) continue;
+
+    if (isDebtRepaymentExpense(exp)) {
+      totalLoansPaid += amt;
+      const day = ensureDay(d);
+      day.loansPaid += amt;
+      const label = exp.description || exp.categoryName || 'Debt/EMI';
+      if (!day.loanNotes.includes(label)) day.loanNotes.push(label);
+      continue;
+    }
+
+    const catName = exp.categoryName || 'Other';
+    const catIcon = exp.categoryIcon || '📦';
+    const itemDesc = (exp.description || '').trim() || catName;
+    totalOtherExpensesAll += amt;
+
+    const existingCat = catAgg.get(catName) || {
+      categoryName: catName,
+      categoryIcon: catIcon,
+      totalAmount: 0,
+      count: 0,
+      topItemDesc: itemDesc,
+      topItemAmount: 0
+    };
+    existingCat.totalAmount += amt;
+    existingCat.count += 1;
+    if (amt >= existingCat.topItemAmount) {
+      existingCat.topItemAmount = amt;
+      existingCat.topItemDesc = itemDesc;
+    }
+    catAgg.set(catName, existingCat);
+
+    if (categoryFilter === 'ALL' || categoryFilter === catName) {
+      const day = ensureDay(d);
+      day.otherExpenses += amt;
+      day.items.push({ cat: catName, icon: catIcon, desc: itemDesc, amt });
+    }
+  }
+
+  // Determine Salary Fallback if no explicit Bank Credits exist in range
+  const startDt = new Date(`${fromDate}T00:00:00`);
+  const endDt = new Date(`${toDate}T00:00:00`);
+  const spanDays = Math.max(1, Math.round((endDt.getTime() - startDt.getTime()) / 86400000) + 1);
+  const approxCycles = Math.max(1, Math.round(spanDays / 30));
+  const expectedSalaryFallback = monthlyIncome > 0 ? Math.round(monthlyIncome * approxCycles) : 0;
+  const usedSalaryFallback = loggedBankCreditInflow <= 0 && expectedSalaryFallback > 0;
+  const totalSalaryInflow = loggedBankCreditInflow > 0 ? loggedBankCreditInflow : expectedSalaryFallback;
+
+  // If using fallback baseline salary, credit it cleanly on the earliest salaryDay inside window (or fromDate)
+  if (usedSalaryFallback) {
+    const safeDay = Math.min(Math.max(1, salaryDay || 1), 28);
+    let creditDate = fromDate;
+    const scan = new Date(startDt.getTime());
+    while (scan <= endDt) {
+      if (scan.getDate() === safeDay) {
+        creditDate = formatLocalDateYMD(scan);
+        break;
+      }
+      scan.setDate(scan.getDate() + 1);
+    }
+    const day = ensureDay(creditDate);
+    day.salaryInflow += expectedSalaryFallback;
+    day.salaryNotes.push('Profile Salary Baseline');
+  }
+
+  const sortedDates = Array.from(dayMap.keys()).sort((a, b) => a.localeCompare(b));
+  let cumulativeSaved = 0;
+  const dailyRows: CashflowTraceDayRow[] = [];
+
+  for (const d of sortedDates) {
+    const row = dayMap.get(d)!;
+    const dayLoans = categoryFilter === 'ALL' ? row.loansPaid : 0;
+    const dayNetSaved = Math.round((row.salaryInflow - dayLoans - row.otherExpenses) * 100) / 100;
+    cumulativeSaved = Math.round((cumulativeSaved + dayNetSaved) * 100) / 100;
+
+    const topItem = [...row.items].sort((a, b) => b.amt - a.amt)[0];
+    dailyRows.push({
+      date: d,
+      salaryInflow: Math.round(row.salaryInflow * 100) / 100,
+      salaryNote: row.salaryNotes.join(', '),
+      loansPaid: Math.round(dayLoans * 100) / 100,
+      loanNote: row.loanNotes.join(', '),
+      otherExpenses: Math.round(row.otherExpenses * 100) / 100,
+      topCategory: topItem?.cat || (dayLoans > 0 ? 'Loan/EMI' : '—'),
+      topCategoryIcon: topItem?.icon || (dayLoans > 0 ? '🏦' : '•'),
+      topItemDesc: topItem?.desc || row.loanNotes[0] || row.salaryNotes[0] || '—',
+      topItemAmount: topItem?.amt || dayLoans || 0,
+      dayNetSaved,
+      cumulativeSaved,
+      itemsCount: row.items.length
+    });
+  }
+
+  const otherCategoryBreakdown: CashflowCategoryRank[] = Array.from(catAgg.values())
+    .map(c => ({
+      ...c,
+      totalAmount: Math.round(c.totalAmount * 100) / 100,
+      sharePct: totalOtherExpensesAll > 0 ? Math.round((c.totalAmount / totalOtherExpensesAll) * 1000) / 10 : 0
+    }))
+    .sort((a, b) => b.totalAmount - a.totalAmount);
+
+  const visibleOtherTotal = categoryFilter === 'ALL'
+    ? totalOtherExpensesAll
+    : (catAgg.get(categoryFilter)?.totalAmount || 0);
+  const effectiveLoans = categoryFilter === 'ALL' ? totalLoansPaid : 0;
+  const totalSpentAll = Math.round((effectiveLoans + visibleOtherTotal) * 100) / 100;
+  const netSaved = Math.round((totalSalaryInflow - totalSpentAll) * 100) / 100;
+  const savingsRatePct = totalSalaryInflow > 0 ? Math.round((netSaved / totalSalaryInflow) * 1000) / 10 : 0;
+
+  return {
+    fromDate,
+    toDate,
+    totalSalaryInflow: Math.round(totalSalaryInflow * 100) / 100,
+    loggedBankCreditInflow: Math.round(loggedBankCreditInflow * 100) / 100,
+    expectedSalaryFallback,
+    usedSalaryFallback,
+    totalLoansPaid: Math.round(effectiveLoans * 100) / 100,
+    totalOtherExpenses: Math.round(visibleOtherTotal * 100) / 100,
+    totalSpentAll,
+    netSaved,
+    savingsRatePct,
+    otherCategoryBreakdown,
+    dailyRows: dailyRows.reverse()
+  };
+}
+
+/**
+ * Builds ERP / MRP-Style Cycle-Stage & Seasonal Forecasting snapshot
+ * for Home Overview and Detailed Analytics.
+ */
+export function buildErpSpendForecast(params: {
+  expenses: Expense[];
+  bankTransactions?: BankTransaction[];
+  loanRepayments?: LoanRepayment[];
+  loans: Loan[];
+  monthlyIncome?: number;
+  salaryDay?: number;
+  targetSavings?: number;
+  currentDate?: Date;
+}): ErpStageSnapshot {
+  const {
+    expenses = [],
+    bankTransactions = [],
+    loanRepayments = [],
+    loans = [],
+    monthlyIncome = 0,
+    salaryDay = 1,
+    targetSavings = 0,
+    currentDate = new Date()
+  } = params;
+
+  const curCycle = getSalaryCycle(currentDate, salaryDay);
+  const curStart = new Date(`${curCycle.cycleStartStr}T00:00:00`);
+  const curEnd = new Date(`${curCycle.cycleEndStr}T00:00:00`);
+  const todayMid = new Date(currentDate.getFullYear(), currentDate.getMonth(), currentDate.getDate());
+
+  const dayInCycle = Math.min(
+    curCycle.totalDaysInCycle,
+    Math.max(1, Math.round((todayMid.getTime() - curStart.getTime()) / 86400000) + 1)
+  );
+  const remainingDays = Math.max(0, curCycle.totalDaysInCycle - dayInCycle);
+
+  // Previous Salary Cycle window + matching "up to Day N" window
+  const prevCycleAnchor = new Date(curStart.getTime());
+  prevCycleAnchor.setDate(prevCycleAnchor.getDate() - 1);
+  const prevCycle = getSalaryCycle(prevCycleAnchor, salaryDay);
+  const prevStart = new Date(`${prevCycle.cycleStartStr}T00:00:00`);
+  const prevSameStageEnd = new Date(prevStart.getTime());
+  prevSameStageEnd.setDate(prevSameStageEnd.getDate() + (dayInCycle - 1));
+  const prevSameStageEndStr = formatLocalDateYMD(prevSameStageEnd);
+
+  const stageNumber: 1 | 2 | 3 | 4 =
+    dayInCycle <= 7 ? 1 : dayInCycle <= 15 ? 2 : dayInCycle <= 23 ? 3 : 4;
+  const stageNames: Record<1 | 2 | 3 | 4, string> = {
+    1: 'Stage 1 · Bills & Fixed',
+    2: 'Stage 2 · Mid-Cycle Pace',
+    3: 'Stage 3 · Pre-Crunch Control',
+    4: 'Stage 4 · Month-End Stretch'
+  };
+
+  const getStageIndex = (dateStr: string, startDt: Date): 1 | 2 | 3 | 4 => {
+    const dt = new Date(`${dateStr}T00:00:00`);
+    const dayNum = Math.max(1, Math.round((dt.getTime() - startDt.getTime()) / 86400000) + 1);
+    return dayNum <= 7 ? 1 : dayNum <= 15 ? 2 : dayNum <= 23 ? 3 : 4;
+  };
+
+  let curOther = 0;
+  let curLoans = 0;
+  let lastSameStageOther = 0;
+  let lastFullOther = 0;
+  let curSalaryLogged = 0;
+
+  const curStageBuckets = [0, 0, 0, 0];
+  const lastStageBuckets = [0, 0, 0, 0];
+
+  const catStats = new Map<string, {
+    icon: string;
+    curStage: number;
+    lastStage: number;
+    lastFull: number;
+  }>();
+
+  const ensureCat = (name: string, icon: string) => {
+    let c = catStats.get(name);
+    if (!c) {
+      c = { icon, curStage: 0, lastStage: 0, lastFull: 0 };
+      catStats.set(name, c);
+    }
+    return c;
+  };
+
+  for (const tx of bankTransactions) {
+    const d = (tx.transactionDate || tx.createdAt || '').slice(0, 10);
+    if (d >= curCycle.cycleStartStr && d <= curCycle.cycleEndStr && isExternalCreditInflow(tx)) {
+      curSalaryLogged += Number(tx.amount || 0);
+    }
+  }
+
+  for (const rep of loanRepayments) {
+    if (rep.direction === 'LENT') continue;
+    const d = (rep.paymentDate || '').slice(0, 10);
+    if (d >= curCycle.cycleStartStr && d <= curCycle.cycleEndStr) {
+      curLoans += Number(rep.totalPaid || 0);
+    }
+  }
+
+  for (const exp of expenses) {
+    if (!exp.isActive) continue;
+    const d = (exp.expenseDate || '').slice(0, 10);
+    const amt = Number(exp.amount || 0);
+    if (!d || amt <= 0) continue;
+
+    if (isDebtRepaymentExpense(exp)) {
+      if (d >= curCycle.cycleStartStr && d <= curCycle.cycleEndStr) {
+        curLoans += amt;
+      }
+      continue;
+    }
+
+    const catName = exp.categoryName || 'Other';
+    const catIcon = exp.categoryIcon || '📦';
+    const stat = ensureCat(catName, catIcon);
+
+    if (d >= curCycle.cycleStartStr && d <= curCycle.cycleEndStr) {
+      curOther += amt;
+      stat.curStage += amt;
+      const st = getStageIndex(d, curStart);
+      curStageBuckets[st - 1] += amt;
+    } else if (d >= prevCycle.cycleStartStr && d <= prevCycle.cycleEndStr) {
+      lastFullOther += amt;
+      stat.lastFull += amt;
+      const st = getStageIndex(d, prevStart);
+      lastStageBuckets[st - 1] += amt;
+      if (d <= prevSameStageEndStr) {
+        lastSameStageOther += amt;
+        stat.lastStage += amt;
+      }
+    }
+  }
+
+  const effectiveSalary = curSalaryLogged > 0 ? curSalaryLogged : monthlyIncome;
+  const fixedEmiTotal = loans
+    .filter(l => l.isActive && l.direction !== 'LENT' && l.isEmiActive !== false && Number(l.currentOutstanding || 0) > 0)
+    .reduce((s, l) => s + Number(l.monthlyEMI || 0), 0);
+  const expectedCycleLoans = Math.max(curLoans, fixedEmiTotal);
+
+  const seasonal = getSeasonalProfile(currentDate.getMonth());
+  const safePool = Math.max(0, effectiveSalary - expectedCycleLoans - targetSavings);
+
+  const paceDiffAmount = Math.round((curOther - lastSameStageOther) * 100) / 100;
+  const paceDiffPct = lastSameStageOther > 0
+    ? Math.round(((curOther - lastSameStageOther) / lastSameStageOther) * 1000) / 10
+    : 0;
+
+  // Project cycle-end other spend using burn velocity & seasonal factor
+  const baseProjection = (curOther / Math.max(1, dayInCycle)) * curCycle.totalDaysInCycle;
+  const blendedProjection = lastFullOther > 0
+    ? (baseProjection * 0.65) + (lastFullOther * (1 + seasonal.expectedBumpPct / 200) * 0.35)
+    : baseProjection;
+  const projectedCycleEndOther = Math.round(blendedProjection);
+  const projectedCycleSaved = Math.round(effectiveSalary - expectedCycleLoans - projectedCycleEndOther);
+
+  const categoryForecasts: ErpCategoryForecastItem[] = Array.from(catStats.entries())
+    .map(([catName, s]) => {
+      const seasonMultiplier = getCategorySeasonMult(catName, seasonal.categoryMultipliers);
+      const rawRunRate = (s.curStage / Math.max(1, dayInCycle)) * curCycle.totalDaysInCycle;
+      const seasonalForecast = Math.round(rawRunRate * seasonMultiplier);
+      const defaultShareCap = safePool > 0 && lastFullOther > 0 && s.lastFull > 0
+        ? Math.round((s.lastFull / lastFullOther) * safePool)
+        : Math.round(s.lastFull > 0 ? s.lastFull : Math.max(2000, safePool * 0.25));
+      const budgetTarget = Math.max(1000, defaultShareCap);
+      const remainingAllow = Math.max(0, budgetTarget - s.curStage);
+      const suggestedCapPerDay = remainingDays > 0 ? Math.round(remainingAllow / remainingDays) : 0;
+      const pctVsLastStage = s.lastStage > 0
+        ? Math.round(((s.curStage - s.lastStage) / s.lastStage) * 1000) / 10
+        : (s.curStage > 0 ? 100 : 0);
+
+      let status: 'OVER_PACE' | 'WATCH' | 'ON_TRACK' = 'ON_TRACK';
+      if (seasonalForecast > budgetTarget * 1.1 || (s.lastStage > 0 && s.curStage > s.lastStage * 1.2)) {
+        status = 'OVER_PACE';
+      } else if (seasonalForecast > budgetTarget * 0.9 || (s.lastStage > 0 && s.curStage > s.lastStage * 1.05)) {
+        status = 'WATCH';
+      }
+
+      return {
+        categoryName: catName,
+        categoryIcon: s.icon,
+        currentStageSpend: Math.round(s.curStage),
+        lastCycleStageSpend: Math.round(s.lastStage),
+        lastCycleFullSpend: Math.round(s.lastFull),
+        seasonMultiplier,
+        seasonalForecast,
+        budgetTarget,
+        suggestedCapPerDay,
+        pctVsLastStage,
+        status
+      };
+    })
+    .filter(c => c.currentStageSpend > 0 || c.lastCycleFullSpend > 0)
+    .sort((a, b) => b.currentStageSpend - a.currentStageSpend || b.seasonalForecast - a.seasonalForecast);
+
+  const topDriver =
+    categoryForecasts.find(c => c.status === 'OVER_PACE') ||
+    categoryForecasts[0] ||
+    null;
+
+  const stagesSummary: ErpStageBucketSummary[] = [
+    { stageNumber: 1, label: 'Stage 1', rangeLabel: 'Days 1–7', currentSpend: Math.round(curStageBuckets[0]), lastCycleSpend: Math.round(lastStageBuckets[0]), isCurrent: stageNumber === 1 },
+    { stageNumber: 2, label: 'Stage 2', rangeLabel: 'Days 8–15', currentSpend: Math.round(curStageBuckets[1]), lastCycleSpend: Math.round(lastStageBuckets[1]), isCurrent: stageNumber === 2 },
+    { stageNumber: 3, label: 'Stage 3', rangeLabel: 'Days 16–23', currentSpend: Math.round(curStageBuckets[2]), lastCycleSpend: Math.round(lastStageBuckets[2]), isCurrent: stageNumber === 3 },
+    { stageNumber: 4, label: 'Stage 4', rangeLabel: 'Days 24–End', currentSpend: Math.round(curStageBuckets[3]), lastCycleSpend: Math.round(lastStageBuckets[3]), isCurrent: stageNumber === 4 }
+  ];
+
+  return {
+    stageNumber,
+    stageLabel: stageNames[stageNumber],
+    cycleStartStr: curCycle.cycleStartStr,
+    cycleEndStr: curCycle.cycleEndStr,
+    dayInCycle,
+    totalCycleDays: curCycle.totalDaysInCycle,
+    remainingDays,
+    currentCycleSalaryReceived: Math.round(effectiveSalary),
+    currentCycleLoansPaid: Math.round(curLoans),
+    currentCycleOtherSpend: Math.round(curOther),
+    lastCycleSameStageSpend: Math.round(lastSameStageOther),
+    lastCycleFullOtherSpend: Math.round(lastFullOther),
+    paceDiffAmount,
+    paceDiffPct,
+    projectedCycleEndOther,
+    projectedCycleSaved,
+    seasonalContext: {
+      seasonKey: seasonal.seasonKey,
+      title: seasonal.title,
+      advisory: seasonal.advisory,
+      expectedBumpPct: seasonal.expectedBumpPct
+    },
+    topDriver,
+    categoryForecasts: categoryForecasts.slice(0, 8),
+    stagesSummary
   };
 }
